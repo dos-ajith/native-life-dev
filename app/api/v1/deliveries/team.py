@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
@@ -9,6 +10,7 @@ from app.core.openapi_tags import ApiTag
 from app.core.permissions import PermissionName
 from app.models.user import User
 from app.schemas.delivery_team import (
+    CourierPayUpdate,
     DeliveryTeamMemberCreate,
     DeliveryTeamMemberRead,
     PromoterOptionRead,
@@ -50,6 +52,19 @@ def list_my_team(
     return SuccessResponse(
         message=DeliveryTeamMessages.LIST_RETRIEVED,
         data=[DeliveryTeamMemberRead.model_validate(member) for member in members],
+    )
+
+
+@router.put("/{member_id}/pay", response_model=SuccessResponse[DeliveryTeamMemberRead])
+def update_courier_pay(
+    member_id: UUID,
+    payload: CourierPayUpdate,
+    db: DbSessionDep,
+    current_user: VerifiedPromoterDep,
+) -> SuccessResponse[DeliveryTeamMemberRead]:
+    member = DeliveryTeamService(db).update_pay(member_id, payload, current_user)
+    return SuccessResponse(
+        message=DeliveryTeamMessages.PAY_UPDATED, data=DeliveryTeamMemberRead.model_validate(member)
     )
 
 

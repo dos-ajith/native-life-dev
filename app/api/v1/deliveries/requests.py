@@ -2,14 +2,21 @@ import mimetypes
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, status
 from fastapi.responses import FileResponse
 
-from app.api.deps import DbSessionDep
+from app.api.deps import DbSessionDep, PaginationDep
 from app.api.v1.deliveries.permissions import VerifiedPromoterDep
 from app.core.messages import DeliveryRequestMessages
 from app.core.openapi_tags import ApiTag
-from app.schemas.delivery_cash import CashCollectedQuery, CashCollectedRead
+from app.schemas.delivery_cash import (
+    CashCollectedQuery,
+    CashCollectedRead,
+    CashHandoverCreate,
+    CashHandoverListQuery,
+    CashHandoverRead,
+    CashInHandRead,
+)
 from app.schemas.delivery_request import (
     DeliveryRequestAccept,
     DeliveryRequestListQuery,
@@ -17,7 +24,9 @@ from app.schemas.delivery_request import (
     DeliveryStopRead,
     DeliveryStopsQuery,
 )
+from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
+from app.services.delivery_cash_handover_service import DeliveryCashHandoverService
 from app.services.delivery_cash_service import DeliveryCashService
 from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_request_service import DeliveryRequestService
@@ -91,4 +100,42 @@ def get_team_cash_collected(
     return SuccessResponse(
         message=DeliveryRequestMessages.CASH_RETRIEVED,
         data=DeliveryCashService(db).for_promoter(current_user, query.collected_on),
+    )
+
+
+@router.get("/me/delivery-cash/in-hand", response_model=SuccessResponse[CashInHandRead])
+def get_team_cash_in_hand(
+    db: DbSessionDep, current_user: VerifiedPromoterDep
+) -> SuccessResponse[CashInHandRead]:
+    return SuccessResponse(
+        message=DeliveryRequestMessages.CASH_IN_HAND_RETRIEVED,
+        data=DeliveryCashService(db).in_hand_for_promoter(current_user),
+    )
+
+
+@router.post(
+    "/me/delivery-cash/handovers",
+    response_model=SuccessResponse[CashHandoverRead],
+    status_code=status.HTTP_201_CREATED,
+)
+def receive_courier_cash(
+    payload: CashHandoverCreate, db: DbSessionDep, current_user: VerifiedPromoterDep
+) -> SuccessResponse[CashHandoverRead]:
+    return SuccessResponse(
+        message=DeliveryRequestMessages.CASH_HANDOVER_RECORDED,
+        data=DeliveryCashHandoverService(db).receive(payload, current_user),
+    )
+
+
+@router.get("/me/delivery-cash/handovers", response_model=SuccessResponse[Page[CashHandoverRead]])
+def list_team_cash_handovers(
+    db: DbSessionDep,
+    current_user: VerifiedPromoterDep,
+    params: PaginationDep,
+    query: Annotated[CashHandoverListQuery, Query()],
+) -> SuccessResponse[Page[CashHandoverRead]]:
+    items, total = DeliveryCashHandoverService(db).list_for_promoter(current_user, query, params)
+    return SuccessResponse(
+        message=DeliveryRequestMessages.CASH_HANDOVERS_RETRIEVED,
+        data=Page[CashHandoverRead].create(items=items, total=total, params=params),
     )

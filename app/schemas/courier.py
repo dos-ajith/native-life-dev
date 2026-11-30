@@ -27,6 +27,7 @@ class CourierProfileRead(BaseModel):
     phone: str | None
     promoter: CourierPromoterRead | None
     vehicle: DeliveryVehicleRead | None
+    courier_pay_per_delivery: Decimal | None
 
 
 class CourierRequestListQuery(BaseModel):

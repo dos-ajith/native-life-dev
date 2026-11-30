@@ -25,6 +25,7 @@ from app.models.deal_item import DealItem
 from app.models.deal_native import DealNative
 from app.models.deal_participant import DealParticipant
 from app.models.delivery_attempt import DeliveryAttempt
+from app.models.delivery_cash_handover import DeliveryCashHandover
 from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route import DeliveryRoute
 from app.models.delivery_route_run import DeliveryRouteRun
@@ -150,6 +151,7 @@ __all__ = [
     "PluginInstallation",
     "PopularPlace",
     "DeliveryAttempt",
+    "DeliveryCashHandover",
     "DeliveryRequest",
     "DeliveryRoute",
     "DeliveryRouteRun",

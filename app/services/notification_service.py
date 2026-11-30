@@ -51,6 +51,8 @@ DELIVERY_DATE_METADATA_KEY = "delivery_date"
 ROUTE_NAME_METADATA_KEY = "route_name"
 STOP_COUNT_METADATA_KEY = "stop_count"
 DELIVERY_ROUTE_ENTITY_TYPE = "delivery_route"
+DELIVERY_CASH_HANDOVER_ENTITY_TYPE = "delivery_cash_handover"
+COLLECTION_COUNT_METADATA_KEY = "collection_count"
 LOST_FOUND_ENTITY_TYPE = "lost_found_item"
 LOST_ITEM_KIND = "lost"
 ITEM_TITLE_METADATA_KEY = "item_title"
@@ -131,6 +133,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_ROUTE_ASSIGNED: NotificationMessages.DELIVERY_ROUTE_ASSIGNED,
     NotificationType.DELIVERY_ROUTE_UNASSIGNED: NotificationMessages.DELIVERY_ROUTE_UNASSIGNED,
     NotificationType.DELIVERY_STOP_RESCHEDULED: NotificationMessages.DELIVERY_STOP_RESCHEDULED,
+    NotificationType.DELIVERY_CASH_RECEIVED: NotificationMessages.DELIVERY_CASH_RECEIVED,
     NotificationType.DELIVERY_REJECTED: NotificationMessages.DELIVERY_REJECTED,
     NotificationType.DELIVERY_EXPIRED: NotificationMessages.DELIVERY_EXPIRED,
     NotificationType.LOST_FOUND_NEARBY: NotificationMessages.LOST_FOUND_NEARBY,
@@ -690,6 +693,27 @@ class NotificationService:
             metadata=metadata,
         )
 
+    def notify_cash_received(
+        self,
+        recipient_id: UUID,
+        actor_id: UUID,
+        handover_id: UUID,
+        amount: str,
+        collection_count: int,
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor_id,
+            type_=NotificationType.DELIVERY_CASH_RECEIVED,
+            entity_type=DELIVERY_CASH_HANDOVER_ENTITY_TYPE,
+            entity_id=handover_id,
+            is_enabled=lambda settings: settings.delivery_alerts,
+            metadata={
+                AMOUNT_METADATA_KEY: amount,
+                COLLECTION_COUNT_METADATA_KEY: collection_count,
+            },
+        )
+
     def delivery_notified_since(
         self, recipient_id: UUID, type_: NotificationType, request_id: UUID, since: datetime
     ) -> bool:
@@ -965,6 +989,7 @@ class NotificationService:
             delivery_date=metadata.get(DELIVERY_DATE_METADATA_KEY, ""),
             route_name=metadata.get(ROUTE_NAME_METADATA_KEY, ""),
             stop_count=metadata.get(STOP_COUNT_METADATA_KEY, ""),
+            collection_count=metadata.get(COLLECTION_COUNT_METADATA_KEY, ""),
         )
         note = metadata.get(RESPONSE_NOTE_METADATA_KEY)
         if note:

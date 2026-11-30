@@ -29,6 +29,7 @@ class EarningBeneficiary(enum.StrEnum):
     PROMOTER_COMMISSION = "promoter_commission"
     NATIVE_ADMIN = "native_admin"
     PLATFORM = "platform"
+    COURIER = "courier"
 
 
 class EarningSource(enum.StrEnum):

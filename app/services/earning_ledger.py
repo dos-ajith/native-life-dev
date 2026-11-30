@@ -24,6 +24,7 @@ from app.models.user import User
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.business_repository import BusinessRepository
 from app.repositories.deal_repository import DealRepository
+from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.earning_repository import EarningRepository
 from app.repositories.order_repository import OrderRepository
 from app.services.activity_log_service import ActivityLogService
@@ -40,6 +41,7 @@ CLOSED_BOOKING_STATUSES = frozenset({BookingStatus.CANCELLED, BookingStatus.REJE
 SELLER_BENEFICIARIES = frozenset(
     {EarningBeneficiary.BUSINESS, EarningBeneficiary.INDIVIDUAL_SELLER}
 )
+DUES_BENEFICIARIES = SELLER_BENEFICIARIES | {EarningBeneficiary.PROMOTER}
 LOCKED_DUES_STATUSES = frozenset({DuesStatus.PAID, DuesStatus.OFFSET})
 
 
@@ -192,6 +194,7 @@ class EarningLedger:
         self._orders = OrderRepository(db)
         self._bookings = BookingRepository(db)
         self._deals = DealRepository(db)
+        self._delivery_requests = DeliveryRequestRepository(db)
         self._businesses = BusinessRepository(db)
         self._finance = FinanceSettingsService(db)
         self._notifications = NotificationService(db)
@@ -238,15 +241,7 @@ class EarningLedger:
             order.promoter_id,
         )
         if order.promoter_id is not None and order.delivery_fee > ZERO:
-            entries.append(
-                EntryPlan(
-                    EarningBeneficiary.PROMOTER,
-                    order.promoter_id,
-                    None,
-                    order.delivery_fee,
-                    order.delivery_fee,
-                )
-            )
+            entries.extend(self._delivery_entries(order, order.promoter_id, online))
         return SourcePlan(
             source_type=EarningSource.ORDER,
             source_id=order.id,
@@ -256,6 +251,25 @@ class EarningLedger:
             status=order_status_for_earnings(order),
             entries=tuple(entries),
         )
+
+    def _delivery_entries(self, order: Order, promoter_id: UUID, online: bool) -> list[EntryPlan]:
+        request = self._delivery_requests.delivered_for_order(order.id)
+        courier_id = request.delivered_by_id if request is not None else None
+        courier_fee = (request.courier_fee_amount if request is not None else None) or ZERO
+        if courier_id is None or courier_id == promoter_id:
+            courier_fee = ZERO
+        promoter = EntryPlan(
+            EarningBeneficiary.PROMOTER,
+            promoter_id,
+            None,
+            order.delivery_fee,
+            order.delivery_fee - courier_fee,
+            dues_amount=ZERO if online else courier_fee,
+        )
+        if courier_fee <= ZERO:
+            return [promoter]
+        courier = EntryPlan(EarningBeneficiary.COURIER, courier_id, None, courier_fee, courier_fee)
+        return [promoter, courier]
 
     def _booking_plan(self, booking: Booking) -> SourcePlan:
         charges = booking_charges(booking)
@@ -320,7 +334,7 @@ class EarningLedger:
             metadata={"reference_number": plan.reference_number, "status": status.value},
         )
         for row in result.dues_now_owed:
-            if row.user_id is not None:
+            if row.user_id is not None and row.beneficiary_type in SELLER_BENEFICIARIES:
                 self._notifications.notify_finance(
                     row.user_id,
                     None,
@@ -376,7 +390,7 @@ def _native_admin_of(business: Business | None) -> UUID | None:
 
 def _target_dues_status(row: Earning, status: EarningStatus) -> DuesStatus | None:
     owes = (
-        row.beneficiary_type in SELLER_BENEFICIARIES
+        row.beneficiary_type in DUES_BENEFICIARIES
         and row.payment_mode == EarningPaymentMode.CASH
         and row.dues_amount > ZERO
         and status == EarningStatus.AVAILABLE

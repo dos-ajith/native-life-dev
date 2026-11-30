@@ -45,6 +45,29 @@ class DeliveryRequestRepository:
             query = query.with_for_update()
         return self._db.scalar(query.execution_options(populate_existing=True))
 
+    def delivered_for_order(self, order_id: UUID) -> DeliveryRequest | None:
+        return self._db.scalars(
+            select(DeliveryRequest).where(
+                DeliveryRequest.order_id == order_id,
+                DeliveryRequest.status == DeliveryRequestStatus.DELIVERED,
+            )
+        ).first()
+
+    def delivered_with_orders(
+        self, order_ids: Collection[UUID]
+    ) -> list[tuple[DeliveryRequest, Order]]:
+        if not order_ids:
+            return []
+        rows = self._db.execute(
+            select(DeliveryRequest, Order)
+            .join(Order, Order.id == DeliveryRequest.order_id)
+            .where(
+                DeliveryRequest.order_id.in_(order_ids),
+                DeliveryRequest.status == DeliveryRequestStatus.DELIVERED,
+            )
+        ).all()
+        return [(row[0], row[1]) for row in rows]
+
     def latest_for_order(self, order_id: UUID) -> DeliveryRequest | None:
         return self._db.scalar(
             select(DeliveryRequest)
@@ -234,6 +257,38 @@ class DeliveryRequestRepository:
                 .order_by(DeliveryRequest.cash_collected_at)
             )
         )
+
+    def list_cash_in_hand_of_courier(self, courier_id: UUID) -> list[DeliveryRequest]:
+        return self._cash_in_hand(DeliveryRequest.delivered_by_id == courier_id)
+
+    def list_cash_in_hand_for_promoter(self, promoter_id: UUID) -> list[DeliveryRequest]:
+        return self._cash_in_hand(
+            DeliveryRequest.promoter_id == promoter_id,
+            DeliveryRequest.delivered_by_id != promoter_id,
+        )
+
+    def lock_cash_in_hand(self, promoter_id: UUID, courier_id: UUID) -> list[DeliveryRequest]:
+        return self._cash_in_hand(
+            DeliveryRequest.promoter_id == promoter_id,
+            DeliveryRequest.delivered_by_id == courier_id,
+            lock=True,
+        )
+
+    def _cash_in_hand(
+        self, *scope: ColumnElement[bool], lock: bool = False
+    ) -> list[DeliveryRequest]:
+        query = (
+            select(DeliveryRequest)
+            .where(
+                *scope,
+                DeliveryRequest.cash_collected_at.is_not(None),
+                DeliveryRequest.cash_handover_id.is_(None),
+            )
+            .order_by(DeliveryRequest.cash_collected_at)
+        )
+        if lock:
+            query = query.with_for_update()
+        return list(self._db.scalars(query))
 
     def list_held_for_order(self, order_id: UUID) -> list[DeliveryRequest]:
         return list(

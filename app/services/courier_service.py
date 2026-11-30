@@ -72,6 +72,7 @@ class CourierService:
                 else None
             ),
             vehicle=DeliveryVehicleRead.model_validate(vehicle) if vehicle is not None else None,
+            courier_pay_per_delivery=actor.courier_pay_per_delivery,
         )
 
     def list_routes(self, actor: User) -> list[CourierRouteRead]:

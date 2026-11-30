@@ -12,6 +12,7 @@ from app.schemas.earning import (
     AdminEarningListQuery,
     EarningListQuery,
     EarningRead,
+    EarningSummaryQuery,
     EarningSummaryRead,
 )
 from app.schemas.pagination import Page
@@ -45,7 +46,7 @@ def list_my_earnings(
 def my_earnings_summary(
     db: DbSessionDep,
     current_user: CurrentActiveUserDep,
-    query: Annotated[EarningListQuery, Query()],
+    query: Annotated[EarningSummaryQuery, Query()],
 ) -> SuccessResponse[EarningSummaryRead]:
     summary = EarningService(db).summary_mine(current_user, query)
     return SuccessResponse(message=EarningMessages.SUMMARY_RETRIEVED, data=summary)

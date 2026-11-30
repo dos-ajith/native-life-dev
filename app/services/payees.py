@@ -11,6 +11,7 @@ BENEFICIARIES_BY_PAYEE = {
     PayeeType.INDIVIDUAL_SELLER: (EarningBeneficiary.INDIVIDUAL_SELLER,),
     PayeeType.PROMOTER: (EarningBeneficiary.PROMOTER, EarningBeneficiary.PROMOTER_COMMISSION),
     PayeeType.NATIVE_ADMIN: (EarningBeneficiary.NATIVE_ADMIN,),
+    PayeeType.COURIER: (EarningBeneficiary.COURIER,),
 }
 PAYEE_BY_BENEFICIARY = {
     beneficiary: payee

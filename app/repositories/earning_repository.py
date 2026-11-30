@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -23,7 +23,16 @@ MONEY_STEP = Decimal("0.01")
 ALWAYS_PAYABLE_BENEFICIARIES = (
     EarningBeneficiary.NATIVE_ADMIN,
     EarningBeneficiary.PROMOTER_COMMISSION,
+    EarningBeneficiary.COURIER,
 )
+
+
+@dataclass(frozen=True)
+class EarningDayTotals:
+    date: date
+    currency: str
+    amount: Decimal
+    entry_count: int
 
 
 @dataclass(frozen=True)
@@ -134,6 +143,21 @@ class EarningRepository:
                 commission_amount=_money(row[8]),
                 gateway_charge_amount=_money(row[9]),
                 dues_owed=_money(row[10]),
+            )
+            for row in rows
+        ]
+
+    def daily_totals(self, filters: list[ColumnElement[bool]]) -> list[EarningDayTotals]:
+        day = func.date(Earning.created_at)
+        query = select(day, Earning.currency, func.sum(Earning.net_amount), func.count()).where(
+            Earning.status != EarningStatus.REVERSED, *filters
+        )
+        rows = self._db.execute(
+            query.group_by(day, Earning.currency).order_by(day, Earning.currency)
+        ).all()
+        return [
+            EarningDayTotals(
+                date=row[0], currency=row[1], amount=_money(row[2]), entry_count=row[3]
             )
             for row in rows
         ]

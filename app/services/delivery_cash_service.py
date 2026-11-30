@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
@@ -14,6 +15,7 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.delivery_cash import (
     CashCollectedRead,
     CashCollectionRead,
+    CashInHandRead,
     CourierCashTotalRead,
 )
 from app.services.deal_expiry_service import deal_clock_now
@@ -21,9 +23,21 @@ from app.services.deal_expiry_service import deal_clock_now
 ZERO = Decimal(0)
 
 
+@dataclass(frozen=True)
+class CashTally:
+    total: Decimal
+    count: int
+    couriers: list[CourierCashTotalRead]
+    collections: list[CashCollectionRead]
+
+
 def _day_bounds(day: date) -> tuple[datetime, datetime]:
     start = datetime.combine(day, time.min)
     return start, start + timedelta(days=1)
+
+
+def courier_name(user: User | None) -> str | None:
+    return f"{user.first_name} {user.last_name}" if user is not None else None
 
 
 class DeliveryCashService:
@@ -35,18 +49,24 @@ class DeliveryCashService:
     def for_courier(self, actor: User, day: date | None) -> CashCollectedRead:
         target = day or deal_clock_now().date()
         start, end = _day_bounds(target)
-        return self._summary(
-            target, self._requests.list_cash_collected_by_courier(actor.id, start, end)
-        )
+        tally = self._tally(self._requests.list_cash_collected_by_courier(actor.id, start, end))
+        return CashCollectedRead(collected_on=target, **vars(tally))
 
     def for_promoter(self, actor: User, day: date | None) -> CashCollectedRead:
         target = day or deal_clock_now().date()
         start, end = _day_bounds(target)
-        return self._summary(
-            target, self._requests.list_cash_collected_for_promoter(actor.id, start, end)
-        )
+        tally = self._tally(self._requests.list_cash_collected_for_promoter(actor.id, start, end))
+        return CashCollectedRead(collected_on=target, **vars(tally))
 
-    def _summary(self, day: date, requests: list[DeliveryRequest]) -> CashCollectedRead:
+    def in_hand_of_courier(self, actor: User) -> CashInHandRead:
+        tally = self._tally(self._requests.list_cash_in_hand_of_courier(actor.id))
+        return CashInHandRead(**vars(tally))
+
+    def in_hand_for_promoter(self, actor: User) -> CashInHandRead:
+        tally = self._tally(self._requests.list_cash_in_hand_for_promoter(actor.id))
+        return CashInHandRead(**vars(tally))
+
+    def _tally(self, requests: list[DeliveryRequest]) -> CashTally:
         names: dict[UUID, str | None] = {}
         collections = [self._collection(request, names) for request in requests]
         totals: dict[UUID | None, CourierCashTotalRead] = {}
@@ -58,8 +78,7 @@ class DeliveryCashService:
                 total=(current.total if current else ZERO) + item.amount,
                 count=(current.count if current else 0) + 1,
             )
-        return CashCollectedRead(
-            collected_on=day,
+        return CashTally(
             total=sum((item.amount for item in collections), ZERO),
             count=len(collections),
             couriers=list(totals.values()),
@@ -74,10 +93,7 @@ class DeliveryCashService:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         courier_id = request.delivered_by_id
         if courier_id is not None and courier_id not in names:
-            courier = self._users.get_by_id_including_deleted(courier_id)
-            names[courier_id] = (
-                f"{courier.first_name} {courier.last_name}" if courier is not None else None
-            )
+            names[courier_id] = courier_name(self._users.get_by_id_including_deleted(courier_id))
         return CashCollectionRead(
             request_id=request.id,
             order_id=request.order_id,
@@ -88,4 +104,5 @@ class DeliveryCashService:
             collected_at=request.cash_collected_at or request.updated_at,
             courier_id=courier_id,
             courier_name=names.get(courier_id) if courier_id is not None else None,
+            handover_id=request.cash_handover_id,
         )

@@ -151,6 +151,7 @@ Enum earning_beneficiary {
   platform
   promoter_commission
   native_admin
+  courier
 }
 
 Enum earning_dues_status {
@@ -288,6 +289,7 @@ Enum notification_type {
   "delivery_route_assigned"
   "delivery_route_unassigned"
   "delivery_stop_rescheduled"
+  "delivery_cash_received"
 }
 
 Enum payee_type {
@@ -295,6 +297,7 @@ Enum payee_type {
   individual_seller
   promoter
   native_admin
+  courier
 }
 
 Enum payout_method {
@@ -1242,6 +1245,23 @@ Table delivery_attempts {
   }
 }
 
+Table delivery_cash_handovers {
+  promoter_id uuid
+  courier_id uuid
+  amount numeric(14,2) [not null]
+  currency varchar(3) [not null]
+  collection_count integer [not null]
+  received_at timestamp [not null]
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    promoter_id [name: "ix_delivery_cash_handovers_promoter_id"]
+    courier_id [name: "ix_delivery_cash_handovers_courier_id"]
+  }
+}
+
 Table delivery_requests {
   order_id uuid [not null]
   option delivery_option [not null]
@@ -1268,6 +1288,8 @@ Table delivery_requests {
   cash_collected_at timestamp
   attempt_count smallint [not null, default: `0`]
   courier_id uuid
+  courier_fee_amount numeric(14,2)
+  cash_handover_id uuid
 
   indexes {
     order_id [name: "uq_delivery_requests_one_active_per_order", unique]
@@ -2026,6 +2048,7 @@ Table users {
   date_of_birth date
   last_seen_at timestamp
   promoter_id uuid
+  courier_pay_per_delivery numeric(12,2)
 
   indexes {
     created_by [name: "ix_users_created_by"]
@@ -2152,6 +2175,9 @@ Ref: delivery_requests.delivered_by_id >? users.id [delete: set null]
 Ref: delivery_requests.courier_id >? users.id [delete: set null]
 Ref: delivery_attempts.delivery_request_id > delivery_requests.id [delete: cascade]
 Ref: delivery_attempts.courier_id >? users.id [delete: set null]
+Ref: delivery_requests.cash_handover_id >? delivery_cash_handovers.id [delete: set null]
+Ref: delivery_cash_handovers.promoter_id >? users.id [delete: set null]
+Ref: delivery_cash_handovers.courier_id >? users.id [delete: set null]
 Ref: delivery_route_runs.route_id > delivery_routes.id [delete: cascade]
 Ref: delivery_route_runs.courier_id >? users.id [delete: set null]
 Ref: delivery_route_runs.vehicle_id >? delivery_vehicles.id [delete: set null]

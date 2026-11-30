@@ -63,6 +63,7 @@ class NotificationType(enum.StrEnum):
     DELIVERY_ROUTE_ASSIGNED = "delivery_route_assigned"
     DELIVERY_ROUTE_UNASSIGNED = "delivery_route_unassigned"
     DELIVERY_STOP_RESCHEDULED = "delivery_stop_rescheduled"
+    DELIVERY_CASH_RECEIVED = "delivery_cash_received"
     LOST_FOUND_NEARBY = "lost_found_nearby"
     LOST_FOUND_RESOLVED = "lost_found_resolved"
     LOST_FOUND_FOUND = "lost_found_found"

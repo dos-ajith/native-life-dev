@@ -511,6 +511,7 @@ class DeliveryTeamMessages:
     ROLE_MISSING = "Delivery Team role is not configured"
     COURIER_ONLY = "Only a delivery team member can use this"
     PROFILE_RETRIEVED = "Delivery team profile retrieved"
+    PAY_UPDATED = "Courier pay per delivery updated"
     ROUTES_RETRIEVED = "Assigned routes retrieved"
     ROUTE_RETRIEVED = "Assigned route retrieved"
     SUMMARY_RETRIEVED = "Delivery summary retrieved"
@@ -581,6 +582,13 @@ class DeliveryRequestMessages:
     FAILED = "Delivery failed and the order was cancelled"
     NOTE_REQUIRED = "Add a note when the reason is 'other'"
     CASH_RETRIEVED = "Cash collected retrieved"
+    CASH_IN_HAND_RETRIEVED = "Cash in hand retrieved"
+    CASH_HANDOVER_RECORDED = "Cash received from the courier"
+    CASH_HANDOVERS_RETRIEVED = "Cash handovers retrieved"
+    NO_CASH_IN_HAND = "This courier has no cash to hand over"
+    CASH_AMOUNT_CHANGED = (
+        "The courier's cash in hand has changed; refresh and confirm the new total"
+    )
     RETURNED_CANCELLATION_REASON = "Delivery failed: {reason}"
     MAX_ATTEMPTS_INVALID = "{key} must be a whole number from {minimum} to {maximum}"
 
@@ -803,6 +811,9 @@ class NotificationMessages:
     DELIVERY_ROUTE_UNASSIGNED = "{route_name} was moved to another courier"
     DELIVERY_STOP_RESCHEDULED = (
         "Order {order_number} moved to {delivery_date} after a failed attempt"
+    )
+    DELIVERY_CASH_RECEIVED = (
+        "{actor} confirmed receiving {amount} cash from you ({collection_count} orders)"
     )
     DELIVERY_REJECTED = (
         "The promoter declined the delivery of your order {order_number}. "

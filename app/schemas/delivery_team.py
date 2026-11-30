@@ -1,9 +1,11 @@
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
 
 from app.models.user import UserStatus
 from app.schemas.base import BaseReadSchema
+from app.schemas.delivery import DeliveryFee
 from app.schemas.user import Email, Name, Password, Phone
 
 
@@ -24,6 +26,11 @@ class DeliveryTeamMemberRead(BaseReadSchema):
     phone: str | None
     status: UserStatus
     promoter_id: UUID | None
+    courier_pay_per_delivery: Decimal | None
+
+
+class CourierPayUpdate(BaseModel):
+    courier_pay_per_delivery: DeliveryFee | None
 
 
 class PromoterOptionRead(BaseReadSchema):

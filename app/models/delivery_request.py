@@ -97,3 +97,9 @@ class DeliveryRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
     attempt_count: Mapped[int] = mapped_column(SmallInteger(), default=0, server_default=text("0"))
+    courier_fee_amount: Mapped[Decimal | None] = mapped_column(
+        Numeric(LINE_TOTAL_PRECISION, PRICE_SCALE), default=None
+    )
+    cash_handover_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("delivery_cash_handovers.id", ondelete="SET NULL"), default=None
+    )

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import UploadFile
@@ -32,6 +33,17 @@ from app.services.order_payment_service import ensure_paid_if_online
 
 ENTITY_TYPE = "delivery_request"
 STARTABLE_ORDER_STATUSES = frozenset({OrderStatus.CONFIRMED, OrderStatus.SHIPPED})
+
+
+def courier_fee(request: DeliveryRequest, order: Order, courier: User) -> Decimal | None:
+    pay = courier.courier_pay_per_delivery
+    if (
+        pay is None
+        or courier.id == request.promoter_id
+        or courier.promoter_id != request.promoter_id
+    ):
+        return None
+    return min(pay, order.delivery_fee)
 
 
 class DeliveryHandoverService:
@@ -120,6 +132,7 @@ class DeliveryHandoverService:
             request.delivered_at = now
             request.delivered_by_id = actor.id
             request.proof_image_path = proof_path
+            request.courier_fee_amount = courier_fee(request, order, actor)
             if collects_cash:
                 request.cash_collected_amount = order.total_amount
                 request.cash_collected_at = now

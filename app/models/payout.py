@@ -24,6 +24,7 @@ class PayeeType(enum.StrEnum):
     INDIVIDUAL_SELLER = "individual_seller"
     PROMOTER = "promoter"
     NATIVE_ADMIN = "native_admin"
+    COURIER = "courier"
 
 
 class PayoutStatus(enum.StrEnum):

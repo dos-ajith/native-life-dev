@@ -13541,6 +13541,38 @@
                   }
                 },
                 {
+                  "name": "Set courier pay",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/delivery-team/{{delivery_courier_id}}/pay",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "delivery-team",
+                        "{{delivery_courier_id}}",
+                        "pay"
+                      ]
+                    },
+                    "description": "Verified Promoter, for a member of their own team. Fixed amount the courier earns per completed delivery, taken out of the Promoter's delivery fee and capped at that fee. Send null to stop paying. Applies to deliveries completed after the change.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"courier_pay_per_delivery\": \"25.00\"\n}"
+                    }
+                  }
+                },
+                {
                   "name": "List Promoters",
                   "request": {
                     "method": "GET",
@@ -14042,6 +14074,100 @@
                       ]
                     },
                     "description": "Verified Promoter. COD cash your couriers collected on `collected_on` (default today), with a total per courier."
+                  }
+                },
+                {
+                  "name": "Team cash in hand",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-cash/in-hand",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-cash",
+                        "in-hand"
+                      ]
+                    },
+                    "description": "Verified Promoter. COD cash your couriers collected and have not handed over yet, with a total per courier."
+                  }
+                },
+                {
+                  "name": "Receive courier cash",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-cash/handovers",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-cash",
+                        "handovers"
+                      ]
+                    },
+                    "description": "Verified Promoter. Confirms you received all of a courier's cash in hand. `amount` must equal the courier's current total from `Team cash in hand`; if it changed (a new delivery came in) you get 422 and should refresh.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"courier_id\": \"{{delivery_courier_id}}\",\n  \"amount\": \"1250.00\"\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "List cash handovers",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-cash/handovers?courier_id={{delivery_courier_id}}&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-cash",
+                        "handovers"
+                      ],
+                      "query": [
+                        {
+                          "key": "courier_id",
+                          "value": "{{delivery_courier_id}}"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Verified Promoter. Cash handovers you confirmed, newest first. `courier_id` is optional."
                   }
                 }
               ]
@@ -14658,6 +14784,66 @@
                       ]
                     },
                     "description": "Delivery team member. COD cash collected on `collected_on` (default today)."
+                  }
+                },
+                {
+                  "name": "My cash in hand",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/cash/in-hand",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "cash",
+                        "in-hand"
+                      ]
+                    },
+                    "description": "Delivery Team member. COD cash you collected and have not handed to your Promoter yet."
+                  }
+                },
+                {
+                  "name": "My cash handovers",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/cash/handovers?page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "cash",
+                        "handovers"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Delivery Team member. Cash your Promoter confirmed receiving from you, newest first."
                   }
                 },
                 {
@@ -15391,6 +15577,44 @@
                       ]
                     },
                     "description": "Totals per beneficiary type and currency: pending, available, reversed, platform fee, cash fee owed."
+                  }
+                },
+                {
+                  "name": "My earnings by day",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/earnings/summary?group_by=day&date_from=2026-11-24&date_to=2026-11-30",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "earnings",
+                        "summary"
+                      ],
+                      "query": [
+                        {
+                          "key": "group_by",
+                          "value": "day"
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-24"
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30"
+                        }
+                      ]
+                    },
+                    "description": "Totals plus `daily`: one row per day and currency with `amount` (net, reversed excluded) and `entry_count`. Days without earnings are left out. For a courier each entry is one delivery."
                   }
                 }
               ]

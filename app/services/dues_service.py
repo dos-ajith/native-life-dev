@@ -36,6 +36,7 @@ ZERO = Decimal(0)
 DEFAULT_CURRENCY = "INR"
 REFERENCE_PREFIX = "DUES-"
 REFERENCE_MAX_LENGTH = 40
+PERSONAL_DUES_BENEFICIARIES = (EarningBeneficiary.INDIVIDUAL_SELLER, EarningBeneficiary.PROMOTER)
 
 
 @dataclass(frozen=True)
@@ -226,7 +227,7 @@ class DuesService:
             business_id=None,
             earnings_scope=and_(
                 Earning.user_id == actor.id,
-                Earning.beneficiary_type == EarningBeneficiary.INDIVIDUAL_SELLER,
+                Earning.beneficiary_type.in_(PERSONAL_DUES_BENEFICIARIES),
             ),
             payment_scope=and_(DuesPayment.user_id == actor.id, DuesPayment.business_id.is_(None)),
             name=f"{actor.first_name} {actor.last_name}".strip(),

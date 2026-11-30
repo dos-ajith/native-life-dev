@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.responses import FileResponse
 
-from app.api.deps import DbSessionDep, SettingsDep
+from app.api.deps import DbSessionDep, PaginationDep, SettingsDep
 from app.api.v1.deliveries.permissions import DeliveryTeamMemberDep
 from app.core.messages import (
     DeliveryRequestMessages,
@@ -23,11 +23,18 @@ from app.schemas.courier import (
     CourierSummaryQuery,
     CourierSummaryRead,
 )
-from app.schemas.delivery_cash import CashCollectedQuery, CashCollectedRead
+from app.schemas.delivery_cash import (
+    CashCollectedQuery,
+    CashCollectedRead,
+    CashHandoverRead,
+    CashInHandRead,
+)
+from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.services.courier_request_service import CourierRequestService
 from app.services.courier_service import CourierService
 from app.services.courier_summary_service import CourierSummaryService
+from app.services.delivery_cash_handover_service import DeliveryCashHandoverService
 from app.services.delivery_cash_service import DeliveryCashService
 from app.services.delivery_failure_service import DeliveryFailureService, FailedAttempt
 from app.services.delivery_handover_service import DeliveryHandoverService
@@ -181,6 +188,27 @@ def get_my_cash_collected(
     return SuccessResponse(
         message=DeliveryRequestMessages.CASH_RETRIEVED,
         data=DeliveryCashService(db).for_courier(current_user, query.collected_on),
+    )
+
+
+@router.get("/cash/in-hand", response_model=SuccessResponse[CashInHandRead])
+def get_my_cash_in_hand(
+    db: DbSessionDep, current_user: DeliveryTeamMemberDep
+) -> SuccessResponse[CashInHandRead]:
+    return SuccessResponse(
+        message=DeliveryRequestMessages.CASH_IN_HAND_RETRIEVED,
+        data=DeliveryCashService(db).in_hand_of_courier(current_user),
+    )
+
+
+@router.get("/cash/handovers", response_model=SuccessResponse[Page[CashHandoverRead]])
+def list_my_cash_handovers(
+    db: DbSessionDep, current_user: DeliveryTeamMemberDep, params: PaginationDep
+) -> SuccessResponse[Page[CashHandoverRead]]:
+    items, total = DeliveryCashHandoverService(db).list_for_courier(current_user, params)
+    return SuccessResponse(
+        message=DeliveryRequestMessages.CASH_HANDOVERS_RETRIEVED,
+        data=Page[CashHandoverRead].create(items=items, total=total, params=params),
     )
 
 
