@@ -43,6 +43,7 @@ class NotificationType(enum.StrEnum):
     DEAL_CANCELLED = "deal_cancelled"
     DEAL_ORDER_CANCELLED = "deal_order_cancelled"
     DEAL_ORDER_REFUND_DUE = "deal_order_refund_due"
+    DEAL_ORDER_PLACED = "deal_order_placed"
     BUSINESS_SUBMITTED = "business_submitted"
     BUSINESS_APPROVED = "business_approved"
     BUSINESS_REJECTED = "business_rejected"

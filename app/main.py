@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import mimetypes
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,6 +24,7 @@ from app.core.logging import RequestLoggingMiddleware, setup_logging
 from app.core.messages import HttpMessages, RealtimeMessages, ValidationMessages
 from app.core.openapi_audiences import docs_index_description
 from app.core.openapi_tags import OPENAPI_TAGS
+from app.core.storage import WEBP_EXTENSION, WEBP_MEDIA_TYPE
 from app.plugins.bootstrap import load_plugin_registry
 from app.plugins.mounting import mount_plugins
 from app.realtime.connection_manager import CloseCode, get_connection_manager
@@ -75,6 +77,7 @@ app.add_middleware(RequestLoggingMiddleware)
 if not settings.is_production:
     app.include_router(docs_router)
 
+mimetypes.add_type(WEBP_MEDIA_TYPE, WEBP_EXTENSION)
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.upload_dir), name="media")
 

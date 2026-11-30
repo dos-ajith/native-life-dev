@@ -28,6 +28,16 @@ def _released() -> ColumnElement[bool]:
     )
 
 
+def _seller_scope(seller_id: UUID, deal_id: UUID | None, search: str | None) -> ColumnElement[bool]:
+    filters = [_sold_by_individual(seller_id)]
+    if deal_id is not None:
+        filters.append(Order.deal_id == deal_id)
+    if search is not None:
+        pattern = f"%{search.strip()}%"
+        filters.append(or_(Order.order_number.ilike(pattern), Order.customer_name.ilike(pattern)))
+    return and_(*filters)
+
+
 def _sold_by_individual(seller_id: UUID) -> ColumnElement[bool]:
     return and_(
         Order.business_id.is_(None),
@@ -82,9 +92,24 @@ class OrderRepository:
         return self._list(Order.business_id == business_id, status, params)
 
     def list_for_individual_seller(
-        self, seller_id: UUID, status: OrderStatus | None, params: PaginationParams
+        self,
+        seller_id: UUID,
+        status: OrderStatus | None,
+        deal_id: UUID | None,
+        search: str | None,
+        params: PaginationParams,
     ) -> tuple[list[Order], int]:
-        return self._list(_sold_by_individual(seller_id), status, params)
+        return self._list(_seller_scope(seller_id, deal_id, search), status, params)
+
+    def count_by_status_for_individual_seller(
+        self, seller_id: UUID, deal_id: UUID | None, search: str | None
+    ) -> dict[OrderStatus, int]:
+        rows = self._db.execute(
+            select(Order.status, func.count())
+            .where(_seller_scope(seller_id, deal_id, search), _released())
+            .group_by(Order.status)
+        ).all()
+        return {status: count for status, count in rows}
 
     def get_sold_by_individual(
         self, order_id: UUID, seller_id: UUID, for_update: bool = False

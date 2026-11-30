@@ -4,6 +4,7 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
+from app.core.config import get_settings
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.messages import PostMessages
 from app.core.storage import (
@@ -13,6 +14,7 @@ from app.core.storage import (
     validate_post_image,
     validate_post_video,
 )
+from app.core.video_thumbnails import generate_video_thumbnail
 from app.models.post_media import PostMedia, PostMediaType
 from app.models.user import User
 from app.repositories.post_media_repository import PostMediaRepository
@@ -74,13 +76,16 @@ class PostMediaService:
 
         for index, video in enumerate(videos):
             thumbnail = video_thumbnails[index] if index < len(video_thumbnails) else None
+            video_url = save_post_video(video, upload_dir)
             media = self._media.add(
                 PostMedia(
                     post_id=post_id,
                     media_type=PostMediaType.VIDEO,
-                    file_url=save_post_video(video, upload_dir),
+                    file_url=video_url,
                     thumbnail_url=(
-                        save_post_image(thumbnail, upload_dir) if thumbnail is not None else None
+                        save_post_image(thumbnail, upload_dir)
+                        if thumbnail is not None
+                        else self._generate_thumbnail(video_url, upload_dir)
                     ),
                     sort_order=next_sort_order,
                 )
@@ -90,6 +95,25 @@ class PostMediaService:
             self._log_added(media, actor)
 
         return created
+
+    def backfill_video_thumbnails(self, upload_dir: str) -> tuple[int, int]:
+        pending = self._media.list_videos_without_thumbnail()
+        generated = 0
+        for media in pending:
+            thumbnail_url = self._generate_thumbnail(media.file_url, upload_dir)
+            if thumbnail_url is None:
+                continue
+            media.thumbnail_url = thumbnail_url
+            self._media.save(media)
+            generated += 1
+            self._activity_logs.log(
+                actor=None,
+                action=ActivityAction.POST_MEDIA_THUMBNAIL_GENERATED,
+                entity_type="post_media",
+                entity_id=media.id,
+                metadata={"post_id": str(media.post_id)},
+            )
+        return generated, len(pending)
 
     def remove(self, post_id: UUID, media_id: UUID, upload_dir: str, actor: User) -> None:
         post = self._posts.get(post_id)
@@ -107,6 +131,16 @@ class PostMediaService:
             entity_type="post_media",
             entity_id=media.id,
             metadata={"post_id": str(post_id)},
+        )
+
+    @staticmethod
+    def _generate_thumbnail(video_url: str, upload_dir: str) -> str | None:
+        settings = get_settings()
+        return generate_video_thumbnail(
+            video_url,
+            upload_dir,
+            settings.ffmpeg_path,
+            settings.video_thumbnail_timeout_seconds,
         )
 
     def _log_added(self, media: PostMedia, actor: User) -> None:

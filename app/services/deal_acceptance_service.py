@@ -46,6 +46,13 @@ class DealAcceptanceService:
             for invitation in invitations
         ], total
 
+    def list_accepted(
+        self, viewer: User, status: DealStatus | None, params: PaginationParams
+    ) -> tuple[list[DealRead], int]:
+        self._expiry.expire_overdue()
+        deals, total = self._deals.list_accepted_by(viewer.id, status, params)
+        return [DealRead.from_deal(deal, viewer) for deal in deals], total
+
     def accept(self, deal_id: UUID, viewer: User) -> DealRead:
         deal = self._open_deal_for(deal_id, viewer)
         now = deal_clock_now()

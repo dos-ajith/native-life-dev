@@ -111,6 +111,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_CANCELLED: NotificationMessages.DEAL_CANCELLED,
     NotificationType.DEAL_ORDER_CANCELLED: NotificationMessages.DEAL_ORDER_CANCELLED,
     NotificationType.DEAL_ORDER_REFUND_DUE: NotificationMessages.DEAL_ORDER_REFUND_DUE,
+    NotificationType.DEAL_ORDER_PLACED: NotificationMessages.DEAL_ORDER_PLACED,
     NotificationType.DELIVERY_REQUESTED: NotificationMessages.DELIVERY_REQUESTED,
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
     NotificationType.DELIVERY_STARTED: NotificationMessages.DELIVERY_STARTED,
@@ -489,6 +490,24 @@ class NotificationService:
             entity_id=order_id,
             is_enabled=lambda settings: settings.system_updates,
             metadata=metadata,
+        )
+
+    def notify_deal_order_placed(
+        self,
+        seller_id: UUID,
+        customer_id: UUID,
+        order_id: UUID,
+        order_number: str,
+        deal_name: str,
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=seller_id,
+            actor_id=customer_id,
+            type_=NotificationType.DEAL_ORDER_PLACED,
+            entity_type=ORDER_ENTITY_TYPE,
+            entity_id=order_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={DEAL_NAME_METADATA_KEY: deal_name, ORDER_NUMBER_METADATA_KEY: order_number},
         )
 
     def notify_deal_expired(self, creator_id: UUID, deal_id: UUID, deal_name: str) -> None:

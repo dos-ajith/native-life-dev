@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.post_media import PostMedia
+from app.models.post_media import PostMedia, PostMediaType
 
 
 class PostMediaRepository:
@@ -32,6 +32,23 @@ class PostMediaRepository:
                 .order_by(PostMedia.post_id, PostMedia.sort_order, PostMedia.created_at)
             )
         )
+
+    def list_videos_without_thumbnail(self) -> list[PostMedia]:
+        return list(
+            self._db.scalars(
+                select(PostMedia)
+                .where(
+                    PostMedia.media_type == PostMediaType.VIDEO,
+                    PostMedia.thumbnail_url.is_(None),
+                )
+                .order_by(PostMedia.created_at)
+            )
+        )
+
+    def save(self, media: PostMedia) -> PostMedia:
+        self._db.commit()
+        self._db.refresh(media)
+        return media
 
     def add(self, media: PostMedia) -> PostMedia:
         self._db.add(media)

@@ -37,6 +37,7 @@ from app.services.deal_availability import ensure_deal_open
 from app.services.deal_commerce_resolver import DealCommerceResolver
 from app.services.deal_delivery_service import DealDeliveryService
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
+from app.services.deal_order_notifier import DealOrderNotifier
 from app.services.delivery_plan_service import DeliveryTarget, expected_delivery_fields
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.earning_ledger import EarningLedger
@@ -130,6 +131,7 @@ class DealOrderService:
         self._resolver = DealCommerceResolver(db, registry)
         self._addresses = UserAddressService(db)
         self._activity_logs = ActivityLogService(db)
+        self._order_notifier = DealOrderNotifier(db)
 
     def place(self, deal_id: UUID, payload: DealOrderCreate, actor: User) -> OrderRead:
         ensure_payment_method_available(payload.payment_method)
@@ -226,6 +228,7 @@ class DealOrderService:
         )
         self._delivery_requests.announce(request, plan, order, actor)
         self._earnings.sync_order(order.id, actor)
+        self._order_notifier.notify_placed(order)
         return OrderRead.from_order(order)
 
     def _provider_for(self, business_id: UUID | None) -> DealCommerceProvider | None:

@@ -308,6 +308,7 @@ class DealMessages:
     CREATED = "Deal created"
     RETRIEVED = "Deal retrieved"
     LIST_RETRIEVED = "Deals retrieved"
+    COUNTS_RETRIEVED = "Deal counts retrieved"
     ADMIN_LIST_RETRIEVED = "All deals retrieved"
     UPDATED = "Deal updated"
     DELETED = "Deal deleted"
@@ -317,6 +318,7 @@ class DealMessages:
     SUBMITTED = "Deal submitted for acceptance"
     INVITATIONS_REFRESHED = "Deal invitations refreshed"
     INVITATIONS_RETRIEVED = "Deal invitations retrieved"
+    ACCEPTED_LIST_RETRIEVED = "Accepted deals retrieved"
     ACCEPTED = "Deal accepted and published"
     DECLINED = "Deal declined"
     ITEM_ADDED = "Deal item added"
@@ -457,6 +459,7 @@ class OrderMessages:
     RETRIEVED = "Order retrieved"
     DEAL_CANCELLED_REASON = "The deal was cancelled"
     LIST_RETRIEVED = "Orders retrieved"
+    COUNTS_RETRIEVED = "Order counts retrieved"
     PLACED = "Order placed"
     PRODUCTS_DUPLICATED = "Each product can only appear once in an order"
     STATUS_UPDATED = "Order status updated"
@@ -744,6 +747,7 @@ class NotificationMessages:
         "Your order {order_number} was cancelled because the deal '{deal_name}' was cancelled. "
         "Your online payment of {amount} will be refunded"
     )
+    DEAL_ORDER_PLACED = "New order {order_number} on your deal '{deal_name}'"
     DELIVERY_REQUESTED = "New delivery request for order {order_number}"
     DELIVERY_ACCEPTED = "A promoter accepted the delivery of your order {order_number}"
     DELIVERY_STARTED = (

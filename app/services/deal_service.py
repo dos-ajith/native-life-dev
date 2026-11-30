@@ -28,6 +28,7 @@ from app.schemas.deal import (
     DealCreate,
     DealExploreQuery,
     DealRead,
+    DealStatusCountsRead,
     DealUpdate,
     ensure_delivery_options_valid,
     ensure_end_after_start,
@@ -173,6 +174,12 @@ class DealService:
         self._expiry.expire_overdue()
         deals, total = self._deals.list_by_creator(actor.id, status, params)
         return [DealRead.from_deal(deal, actor) for deal in deals], total
+
+    def count_mine(self, actor: User) -> DealStatusCountsRead:
+        self._expiry.expire_overdue()
+        counts = self._deals.count_by_status_for_creator(actor.id)
+        by_status = {status: counts.get(status, 0) for status in DealStatus}
+        return DealStatusCountsRead(total=sum(by_status.values()), by_status=by_status)
 
     def update(self, deal_id: UUID, payload: DealUpdate, actor: User) -> DealRead:
         deal = self.get_owned_draft(deal_id, actor)

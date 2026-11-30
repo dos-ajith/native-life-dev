@@ -10997,6 +10997,30 @@
                   }
                 },
                 {
+                  "name": "Count my deals by status",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/deals/counts",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "deals",
+                        "counts"
+                      ]
+                    },
+                    "description": "Per-status counts of deals you created, for the filter tabs."
+                  }
+                },
+                {
                   "name": "List businesses I can create deals for",
                   "request": {
                     "method": "GET",
@@ -11505,6 +11529,44 @@
                       ]
                     },
                     "description": "Open invitations for you. Requires holding the role configured in `deal_accepting_roles` with completed verification (403 otherwise, 503 if not configured). Only deals you are still eligible for are listed."
+                  }
+                },
+                {
+                  "name": "List my accepted deals",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/accepted-deals?page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "accepted-deals"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        },
+                        {
+                          "key": "status",
+                          "value": "published",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Deals you accepted as a promoter, most recently accepted first. Optional `status` filter."
                   }
                 },
                 {
@@ -12727,7 +12789,7 @@
                       }
                     ],
                     "url": {
-                      "raw": "{{base_url}}/me/deal-orders?page=1&page_size=20&status=pending",
+                      "raw": "{{base_url}}/me/deal-orders?page=1&page_size=20&status=pending&deal_id={{deal_id}}&search=",
                       "host": [
                         "{{base_url}}"
                       ],
@@ -12747,10 +12809,58 @@
                         {
                           "key": "status",
                           "value": "pending"
+                        },
+                        {
+                          "key": "deal_id",
+                          "value": "{{deal_id}}",
+                          "disabled": true
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Order number or customer name",
+                          "disabled": true
                         }
                       ]
                     },
                     "description": "Orders placed on deals you created without a business (sold as an individual)."
+                  }
+                },
+                {
+                  "name": "Count my deal orders by status",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/deal-orders/counts",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "deal-orders",
+                        "counts"
+                      ],
+                      "query": [
+                        {
+                          "key": "deal_id",
+                          "value": "{{deal_id}}",
+                          "disabled": true
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Order number or customer name",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Per-status counts for the filter tabs. Takes the same deal_id/search filters as the list."
                   }
                 },
                 {

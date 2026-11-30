@@ -14,6 +14,7 @@ from app.schemas.deal import (
     DealCreate,
     DealListQuery,
     DealRead,
+    DealStatusCountsRead,
     DealSubmissionRead,
     DealUpdate,
     PromotableBusinessRead,
@@ -152,6 +153,14 @@ def unpublish_deal(
 ) -> SuccessResponse[DealRead]:
     deal = DealUnpublishService(db).unpublish(deal_id, current_user)
     return SuccessResponse(message=DealMessages.UNPUBLISHED, data=deal)
+
+
+@me_router.get("/counts", response_model=SuccessResponse[DealStatusCountsRead])
+def count_my_deals(
+    db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[DealStatusCountsRead]:
+    counts = DealService(db).count_mine(current_user)
+    return SuccessResponse(message=DealMessages.COUNTS_RETRIEVED, data=counts)
 
 
 @me_router.get("", response_model=SuccessResponse[Page[DealRead]])

@@ -4,12 +4,13 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, case, exists, func, literal, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, exists, func, literal, or_, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.sql.base import ExecutableOption
 
 from app.models.business import Business, BusinessStatus
 from app.models.deal import Deal, DealStatus
+from app.models.deal_invitation import DealInvitation, DealInvitationStatus
 from app.models.deal_native import DealNative
 from app.models.deal_participant import DealParticipant
 from app.models.user import User, UserStatus
@@ -108,6 +109,35 @@ class DealRepository:
         if status is not None:
             conditions.append(Deal.status == status)
         return self._page(conditions, [Deal.created_at.desc(), Deal.id], params)
+
+    def count_by_status_for_creator(self, creator_id: UUID) -> dict[DealStatus, int]:
+        rows = self._db.execute(
+            select(Deal.status, func.count())
+            .where(Deal.created_by == creator_id, Deal.deleted_at.is_(None))
+            .group_by(Deal.status)
+        ).all()
+        return {status: count for status, count in rows}
+
+    def list_accepted_by(
+        self, user_id: UUID, status: DealStatus | None, params: PaginationParams
+    ) -> tuple[list[Deal], int]:
+        accepted_by_user = and_(
+            DealInvitation.user_id == user_id,
+            DealInvitation.status == DealInvitationStatus.ACCEPTED,
+        )
+        accepted_at = (
+            select(DealInvitation.decided_at)
+            .where(DealInvitation.deal_id == Deal.id, accepted_by_user)
+            .correlate(Deal)
+            .scalar_subquery()
+        )
+        conditions: list[ColumnElement[bool]] = [
+            Deal.id.in_(select(DealInvitation.deal_id).where(accepted_by_user)),
+            Deal.deleted_at.is_(None),
+        ]
+        if status is not None:
+            conditions.append(Deal.status == status)
+        return self._page(conditions, [accepted_at.desc().nulls_last(), Deal.id], params)
 
     def list_for_admin(
         self, status: DealStatus | None, search: str | None, params: PaginationParams

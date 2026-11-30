@@ -241,6 +241,7 @@ Enum notification_type {
   "deal_cancelled"
   "deal_order_cancelled"
   "deal_order_refund_due"
+  "deal_order_placed"
   "business_approved"
   "business_rejected"
   "delivery_requested"

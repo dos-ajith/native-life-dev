@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     private_upload_dir: str = "private_uploads"
 
+    ffmpeg_path: str = "ffmpeg"
+    video_thumbnail_timeout_seconds: float = Field(default=15.0, gt=0)
+
     plugins_dir: str = "plugins"
 
     gis_import_max_upload_mb: int = 200

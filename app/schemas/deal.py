@@ -180,6 +180,11 @@ class DealListQuery(BaseModel):
     status: DealStatus | None = None
 
 
+class DealStatusCountsRead(BaseModel):
+    total: int
+    by_status: dict[DealStatus, int]
+
+
 class AdminDealListQuery(BaseModel):
     model_config = ConfigDict(frozen=True)
 

@@ -8,6 +8,8 @@ from app.core.exceptions import BusinessRuleError
 from app.core.messages import StorageMessages
 
 MEDIA_URL_PREFIX = "/media"
+WEBP_MEDIA_TYPE = "image/webp"
+WEBP_EXTENSION = ".webp"
 
 MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024
 ALLOWED_PROFILE_IMAGE_TYPES = {

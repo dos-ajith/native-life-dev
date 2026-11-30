@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     from app.models.order import Order, OrderItem
 
 CancellationReason = Annotated[NonBlankStr, Field(max_length=500)]
+ORDER_SEARCH_MAX_LENGTH = 100
+OrderSearch = Annotated[NonBlankStr, Field(max_length=ORDER_SEARCH_MAX_LENGTH)]
 
 
 class OrderStatusUpdate(BaseModel):
@@ -28,6 +30,24 @@ class OrderListQuery(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     status: OrderStatus | None = None
+
+
+class SellerOrderFilter(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    deal_id: UUID | None = None
+    search: OrderSearch | None = Field(
+        default=None, description="Search order numbers and customer names."
+    )
+
+
+class SellerOrderListQuery(SellerOrderFilter):
+    status: OrderStatus | None = None
+
+
+class OrderStatusCountsRead(BaseModel):
+    total: int
+    by_status: dict[OrderStatus, int]
 
 
 class OrderItemRead(BaseModel):

@@ -1,18 +1,20 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep
 from app.api.v1.deals.permissions import DealAcceptorDep
 from app.core.messages import DealMessages
 from app.core.openapi_tags import ApiTag
-from app.schemas.deal import DealInvitationRead, DealRead
+from app.schemas.deal import DealInvitationRead, DealListQuery, DealRead
 from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.services.deal_acceptance_service import DealAcceptanceService
 
 router = APIRouter(prefix="/deals", tags=[ApiTag.DEAL_ACCEPTANCE])
 me_router = APIRouter(prefix="/me/deal-invitations", tags=[ApiTag.DEAL_ACCEPTANCE])
+accepted_router = APIRouter(prefix="/me/accepted-deals", tags=[ApiTag.DEAL_ACCEPTANCE])
 
 
 @me_router.get("", response_model=SuccessResponse[Page[DealInvitationRead]])
@@ -23,6 +25,20 @@ def list_my_deal_invitations(
     return SuccessResponse(
         message=DealMessages.INVITATIONS_RETRIEVED,
         data=Page[DealInvitationRead].create(items=invitations, total=total, params=params),
+    )
+
+
+@accepted_router.get("", response_model=SuccessResponse[Page[DealRead]])
+def list_my_accepted_deals(
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+    params: PaginationDep,
+    query: Annotated[DealListQuery, Query()],
+) -> SuccessResponse[Page[DealRead]]:
+    deals, total = DealAcceptanceService(db).list_accepted(current_user, query.status, params)
+    return SuccessResponse(
+        message=DealMessages.ACCEPTED_LIST_RETRIEVED,
+        data=Page[DealRead].create(items=deals, total=total, params=params),
     )
 
 

@@ -47,7 +47,7 @@
   .slider { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-top: 6px; }
   .slider-wrap .slider { margin-top: 0; }
   .slider::-webkit-scrollbar { display: none; }
-  .slider img { flex: 0 0 100%; width: 100%; height: 220px; object-fit: cover; scroll-snap-align: start; margin-top: 0; }
+  .slider img, .slider video { flex: 0 0 100%; width: 100%; height: 220px; background: #000; object-fit: cover; scroll-snap-align: start; margin-top: 0; }
   .slide-btn { position: absolute; top: 50%; transform: translateY(-50%); padding: 4px 10px; font-size: 18px; }
   .slide-btn.prev { left: 6px; }
   .slide-btn.next { right: 6px; }
@@ -1122,9 +1122,14 @@ function commentsBox(post) {
   return h('div', { className: 'stack' }, list, form, error);
 }
 
+function mediaElement(m) {
+  if (m.media_type !== 'video') return h('img', { src: mediaUrl(m.file_url), alt: '' });
+  return h('video', { src: mediaUrl(m.file_url), poster: m.thumbnail_url ? mediaUrl(m.thumbnail_url) : '', controls: true, preload: 'none', playsInline: true });
+}
+
 function mediaSlider(images) {
   if (!images.length) return '';
-  const track = h('div', { className: 'slider' }, images.map((m) => h('img', { src: mediaUrl(m.file_url), alt: '' })));
+  const track = h('div', { className: 'slider' }, images.map(mediaElement));
   if (images.length === 1) return track;
   const counter = h('span', { className: 'counter', textContent: `1 / ${images.length}` });
   const go = (step) => track.scrollBy({ left: step * track.clientWidth, behavior: 'smooth' });
@@ -1340,7 +1345,7 @@ function postCard(post, reload) {
     userLink(post.author.id, post.author.name, ` · ${post.published_at_relative || post.status}${post.location_name ? ` · ${post.location_name}` : ''}${post.distance_km != null ? ` · ${post.distance_km} km` : ''}`),
     post.title ? h('strong', { textContent: post.title }) : '',
     post.content ? h('div', { textContent: post.content }) : '',
-    mediaSlider(post.media.filter((m) => m.media_type === 'image')),
+    mediaSlider(post.media),
     reactionRow(post),
     buttons,
     comments);

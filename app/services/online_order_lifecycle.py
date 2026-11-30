@@ -10,6 +10,7 @@ from app.repositories.order_repository import OrderRepository
 from app.repositories.product_cart_repository import ProductCartRepository
 from app.repositories.user_repository import UserRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.deal_order_notifier import DealOrderNotifier
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.earning_ledger import EarningLedger
 from app.services.order_cancellation import OrderCancellation
@@ -28,6 +29,7 @@ class OnlineOrderLifecycle:
         self._cancellation = OrderCancellation(db, registry)
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
+        self._order_notifier = DealOrderNotifier(db)
 
     def release(self, order_id: UUID) -> None:
         order = self._awaiting(order_id)
@@ -51,6 +53,8 @@ class OnlineOrderLifecycle:
             },
         )
         self._earnings.sync_order(order.id, customer)
+        if order.order_type == OrderType.DEAL:
+            self._order_notifier.notify_placed(order)
         if customer is None:
             return
         for request in released:

@@ -8,7 +8,14 @@ from app.models.order import BUSINESS_CANCELLABLE_STATUSES, Order, OrderStatus
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
 from app.repositories.order_repository import OrderRepository
-from app.schemas.order import OrderCancel, OrderRead, OrderStatusUpdate
+from app.schemas.order import (
+    OrderCancel,
+    OrderRead,
+    OrderStatusCountsRead,
+    OrderStatusUpdate,
+    SellerOrderFilter,
+    SellerOrderListQuery,
+)
 from app.schemas.pagination import PaginationParams
 from app.services.order_cancellation import OrderCancellation
 from app.services.order_fulfilment import OrderFulfilment
@@ -21,10 +28,19 @@ class SellerOrderService:
         self._fulfilment = OrderFulfilment(db)
 
     def list_orders(
-        self, status: OrderStatus | None, params: PaginationParams, actor: User
+        self, query: SellerOrderListQuery, params: PaginationParams, actor: User
     ) -> tuple[list[OrderRead], int]:
-        orders, total = self._orders.list_for_individual_seller(actor.id, status, params)
+        orders, total = self._orders.list_for_individual_seller(
+            actor.id, query.status, query.deal_id, query.search, params
+        )
         return [OrderRead.from_order(order) for order in orders], total
+
+    def count_orders(self, query: SellerOrderFilter, actor: User) -> OrderStatusCountsRead:
+        counts = self._orders.count_by_status_for_individual_seller(
+            actor.id, query.deal_id, query.search
+        )
+        by_status = {status: counts.get(status, 0) for status in OrderStatus}
+        return OrderStatusCountsRead(total=sum(by_status.values()), by_status=by_status)
 
     def get(self, order_id: UUID, actor: User) -> OrderRead:
         return OrderRead.from_order(self._order_of(order_id, actor))
