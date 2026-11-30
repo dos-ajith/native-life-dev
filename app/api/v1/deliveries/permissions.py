@@ -25,12 +25,3 @@ def require_delivery_team_member(user: CurrentActiveUserDep) -> User:
 
 
 DeliveryTeamMemberDep = Annotated[User, Depends(require_delivery_team_member)]
-
-
-def require_route_operator(user: CurrentActiveUserDep) -> User:
-    if not (is_verified_promoter(user) or is_delivery_team_member(user)):
-        raise AuthorizationError(DeliveryMessages.TRACKING_NOT_ALLOWED)
-    return user
-
-
-RouteOperatorDep = Annotated[User, Depends(require_route_operator)]

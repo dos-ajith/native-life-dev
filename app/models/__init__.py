@@ -24,8 +24,10 @@ from app.models.deal_invitation import DealInvitation
 from app.models.deal_item import DealItem
 from app.models.deal_native import DealNative
 from app.models.deal_participant import DealParticipant
+from app.models.delivery_attempt import DeliveryAttempt
 from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route import DeliveryRoute
+from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.delivery_settings import DeliverySettings
 from app.models.delivery_vehicle import DeliveryVehicle
 from app.models.device_token import DeviceToken
@@ -147,8 +149,10 @@ __all__ = [
     "PluginCategoryBinding",
     "PluginInstallation",
     "PopularPlace",
+    "DeliveryAttempt",
     "DeliveryRequest",
     "DeliveryRoute",
+    "DeliveryRouteRun",
     "DeliverySettings",
     "DeliveryVehicle",
     "DirectMessage",

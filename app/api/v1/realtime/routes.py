@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app.api.deps import SettingsDep
 from app.core.database import SessionLocal
 from app.core.exceptions import AuthenticationError, AuthorizationError
-from app.core.messages import AuthMessages, RealtimeMessages
+from app.core.messages import AuthMessages, LiveLocationMessages, RealtimeMessages
 from app.core.timezone import app_now
 from app.realtime.authentication import AuthenticatedSocketIdentity, WebSocketAuthenticator
 from app.realtime.connection_manager import (
@@ -25,8 +25,17 @@ from app.realtime.events import (
     ClientMessage,
     ClientMessageType,
     ControlMessage,
+    DeliveryLocationAck,
+    DeliveryLocationErrorReply,
+    DeliveryLocationMessage,
     ServerMessageType,
     TypingMessage,
+)
+from app.services.delivery_tracking_service import (
+    DeliveryTrackingService,
+    LocationErrorCode,
+    LocationRejectedError,
+    LocationReport,
 )
 from app.services.direct_chat_service import DirectChatService
 from app.services.presence_service import PresenceService
@@ -85,6 +94,39 @@ def _forward_typing(user_id: UUID, typing: TypingMessage) -> None:
             DirectChatService(db).typing(user_id, typing.user_id, typing.is_typing)
     except Exception:
         logger.exception("Failed to forward typing for user %s", user_id)
+
+
+def _location_error(route_id: UUID | None, code: LocationErrorCode, message: str) -> dict[str, Any]:
+    return DeliveryLocationErrorReply(
+        route_id=route_id, code=code.value, message=message
+    ).model_dump(mode="json")
+
+
+def _record_location(user_id: UUID, raw_message: str) -> dict[str, Any]:
+    try:
+        message = DeliveryLocationMessage.model_validate_json(raw_message)
+    except ValidationError:
+        return _location_error(None, LocationErrorCode.INVALID, LiveLocationMessages.INVALID)
+    report = LocationReport(
+        route_id=message.route_id,
+        latitude=message.latitude,
+        longitude=message.longitude,
+        accuracy_m=message.accuracy_m,
+        recorded_at=message.recorded_at,
+    )
+    try:
+        with SessionLocal() as db:
+            point = DeliveryTrackingService(db).record(report, user_id)
+    except LocationRejectedError as error:
+        return _location_error(message.route_id, error.code, error.message)
+    except Exception:
+        logger.exception("Failed to record location for user %s", user_id)
+        return _location_error(
+            message.route_id, LocationErrorCode.UNAVAILABLE, LiveLocationMessages.UNAVAILABLE
+        )
+    return DeliveryLocationAck(route_id=message.route_id, recorded_at=point.recorded_at).model_dump(
+        mode="json"
+    )
 
 
 def _announce(user_id: UUID, connected: bool) -> None:
@@ -171,6 +213,10 @@ async def _serve(
                 )
                 return
             await run_in_threadpool(_forward_typing, identity.user_id, typing)
+        if message.type == ClientMessageType.DELIVERY_LOCATION:
+            reply = await run_in_threadpool(_record_location, identity.user_id, raw_message)
+            if not await manager.send_to_connection(connection, reply):
+                return
 
 
 async def _close(websocket: WebSocket, code: CloseCode, reason: str) -> None:

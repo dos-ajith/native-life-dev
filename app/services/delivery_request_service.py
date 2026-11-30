@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -6,7 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, NotFoundError
+from app.core.formatting_context import get_datetime_formats
 from app.core.messages import DeliveryRequestMessages, OrderMessages
+from app.core.timezone import to_naive_app_time
 from app.models.delivery_request import (
     DeliveryRequest,
     DeliveryRequestStatus,
@@ -17,11 +20,13 @@ from app.models.order import DeliveryOption, Order, OrderStatus
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
 from app.repositories.deal_invitation_repository import DealInvitationRepository
+from app.repositories.delivery_attempt_repository import DeliveryAttemptRepository
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.repositories.delivery_settings_repository import DeliverySettingsRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.user_repository import UserRepository
+from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_request import (
     DeliveryRequestAccept,
     DeliveryRequestRead,
@@ -42,9 +47,18 @@ from app.services.delivery_schedule import is_within_working_hours, next_working
 from app.services.delivery_timeout_service import DeliveryTimeoutService
 from app.services.earning_ledger import EarningLedger
 from app.services.handover_otp import handover_otp, otp_expires_at, otp_is_active
+from app.services.live_location_store import get_live_location_store
 from app.services.notification_service import NotificationService
+from app.services.stop_sequence import UNNUMBERED_LAST, StopSequencer, stop_numbers
+from app.utils.datetime_format import format_date
 
 ENTITY_TYPE = "delivery_request"
+
+
+@dataclass(frozen=True)
+class CancelledStop:
+    request_id: UUID
+    courier_id: UUID
 RESCHEDULABLE_ORDER_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
 OPEN_STATUSES = frozenset({DeliveryRequestStatus.REQUESTED})
 
@@ -66,6 +80,9 @@ class DeliveryRequestService:
         self._routes = DeliveryRouteRepository(db)
         self._settings = DeliverySettingsRepository(db)
         self._orders = OrderRepository(db)
+        self._attempts = DeliveryAttemptRepository(db)
+        self._sequencer = StopSequencer(db)
+        self._live = get_live_location_store()
         self._users = UserRepository(db)
         self._invitations = DealInvitationRepository(db)
         self._plans = DeliveryPlanService(db)
@@ -149,11 +166,27 @@ class DeliveryRequestService:
                 order.order_number,
             )
 
-    def cancel_for_order(self, order_id: UUID) -> None:
+    def cancel_for_order(self, order_id: UUID) -> list[CancelledStop]:
         held = self._requests.list_held_for_order(order_id)
+        stops: list[CancelledStop] = []
         for request in [*self._requests.list_active_for_order(order_id), *held]:
+            if request.status == DeliveryRequestStatus.ACCEPTED and request.courier_id:
+                stops.append(CancelledStop(request.id, request.courier_id))
             request.status = DeliveryRequestStatus.CANCELLED
             request.decided_at = deal_clock_now()
+        return stops
+
+    def notify_cancelled_stops(
+        self, stops: list[CancelledStop], order_number: str, actor: User
+    ) -> None:
+        for stop in stops:
+            self._notifications.notify_delivery_alert(
+                stop.courier_id,
+                actor.id,
+                NotificationType.DELIVERY_STOP_CANCELLED,
+                stop.request_id,
+                order_number,
+            )
 
     def expire_overdue(self) -> int:
         overdue = self._requests.list_overdue(deal_clock_now())
@@ -212,9 +245,11 @@ class DeliveryRequestService:
         settings = self._ensure_route_can_serve(request, order, route_id, actor)
         if request.escalated_at is not None and settings is not None:
             self._reschedule(request, order, settings)
+        route = self._routes.get_by_id(route_id)
         request.status = DeliveryRequestStatus.ACCEPTED
         request.promoter_id = actor.id
         request.route_id = route_id
+        request.courier_id = route.courier_id if route is not None else None
         request.decided_at = deal_clock_now()
         order.promoter_id = actor.id
         self._db.commit()
@@ -233,7 +268,29 @@ class DeliveryRequestService:
             request.id,
             order.order_number,
         )
+        if route is not None and request.courier_id is not None:
+            self._alert_stop_added(request, order, route.name, actor)
         return self._read(request)
+
+    def _alert_stop_added(
+        self, request: DeliveryRequest, order: Order, route_name: str, actor: User
+    ) -> None:
+        if request.courier_id is None:
+            return
+        instant = request.option == DeliveryOption.INSTANT
+        self._notifications.notify_delivery_alert(
+            request.courier_id,
+            actor.id,
+            (
+                NotificationType.DELIVERY_INSTANT_STOP_ADDED
+                if instant
+                else NotificationType.DELIVERY_STOP_ADDED
+            ),
+            request.id,
+            order.order_number,
+            route_name=route_name,
+            delivery_date=format_date(request.delivery_date, get_datetime_formats()[0]),
+        )
 
     def reject(self, request_id: UUID, actor: User) -> DeliveryRequestRead:
         self.expire_overdue()
@@ -312,9 +369,11 @@ class DeliveryRequestService:
         if route is None or route.user_id != actor.id:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         day = delivery_date or deal_clock_now().date()
+        numbers = stop_numbers(self._sequencer.positions(route_id, day))
         stops: list[DeliveryStopRead] = []
         for request in self._requests.list_stops(route_id, day):
             order = self._order_of(request)
+            stop = numbers.get(request.id)
             stops.append(
                 DeliveryStopRead(
                     request_id=request.id,
@@ -326,9 +385,14 @@ class DeliveryRequestService:
                     customer_phone=order.customer_phone,
                     shipping_address=order.shipping_address,
                     destination=_destination(order),
+                    stop_number=stop.number if stop is not None else None,
+                    stop_count=stop.count if stop is not None else None,
                 )
             )
-        return stops
+        return sorted(
+            stops,
+            key=lambda item: item.stop_number if item.stop_number is not None else UNNUMBERED_LAST,
+        )
 
     def _open_request(self, request_id: UUID, actor: User) -> DeliveryRequest:
         request = self._requests.get(request_id, for_update=True)
@@ -440,7 +504,17 @@ class DeliveryRequestService:
             else None
         )
         rider = None
-        if (
+        live = (
+            self._live.latest(route.id)
+            if with_rider and request.status == DeliveryRequestStatus.ACCEPTED and route
+            else None
+        )
+        if live is not None:
+            rider = RiderLocationRead(
+                location=GeoPoint(latitude=live.latitude, longitude=live.longitude),
+                updated_at=to_naive_app_time(live.recorded_at),
+            )
+        elif (
             with_rider
             and request.status == DeliveryRequestStatus.ACCEPTED
             and route is not None
@@ -498,4 +572,9 @@ class DeliveryRequestService:
             ),
             handover_otp_expires_at=otp_expires_at(request) if otp_visible else None,
             proof_available=request.proof_image_path is not None,
+            attempt_count=request.attempt_count,
+            attempts=[
+                DeliveryAttemptRead.model_validate(attempt)
+                for attempt in self._attempts.list_for_request(request.id)
+            ],
         )

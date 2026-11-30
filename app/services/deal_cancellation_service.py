@@ -8,8 +8,7 @@ from app.core.exceptions import ConflictError
 from app.core.messages import DealMessages, OrderMessages
 from app.models.deal import Deal
 from app.models.notification import NotificationType
-from app.models.order import BUSINESS_CANCELLABLE_STATUSES, Order, OrderStatus, PaymentMethod
-from app.models.payment_status import PaymentStatus
+from app.models.order import BUSINESS_CANCELLABLE_STATUSES, OrderStatus
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
 from app.repositories.deal_invitation_repository import DealInvitationRepository
@@ -22,6 +21,7 @@ from app.services.deal_access_policy import DealAccessPolicy, get_deal
 from app.services.deal_expiry_service import DealExpiryService
 from app.services.notification_service import NotificationService
 from app.services.order_cancellation import OrderCancellation
+from app.services.order_refunds import refund_amount_due
 
 ENTITY_TYPE = "deal"
 PAYMENT_IN_PROGRESS_STATUSES = (OrderStatus.AWAITING_PAYMENT,)
@@ -33,15 +33,6 @@ class CancelledOrder:
     order_number: str
     customer_id: UUID
     refund_amount: str | None
-
-
-def _refund_amount(order: Order) -> str | None:
-    payment = order.payment
-    if order.payment_method != PaymentMethod.ONLINE or payment is None:
-        return None
-    if payment.status != PaymentStatus.PAID:
-        return None
-    return f"{payment.total_amount} {payment.currency}"
 
 
 class DealCancellationService:
@@ -103,7 +94,7 @@ class DealCancellationService:
                     order_id=order.id,
                     order_number=order.order_number,
                     customer_id=order.customer_id,
-                    refund_amount=_refund_amount(order),
+                    refund_amount=refund_amount_due(order),
                 )
             )
         return cancelled

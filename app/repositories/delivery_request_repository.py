@@ -16,6 +16,8 @@ from app.models.delivery_settings import DeliverySettings
 from app.models.order import DeliveryOption, Order
 from app.repositories.spatial import as_geography
 
+OPEN_ROUTE_STATUSES = ACTIVE_REQUEST_STATUSES | {DeliveryRequestStatus.AWAITING_PAYMENT}
+
 
 def route_covers_order(order_location: Any) -> ColumnElement[bool]:
     return or_(
@@ -150,10 +152,30 @@ class DeliveryRequestRepository:
         return self._db.scalars(query).first()
 
     def _courier_requests(self, courier_id: UUID) -> Select[Any]:
+        return select(DeliveryRequest).where(DeliveryRequest.courier_id == courier_id)
+
+    def count_open_on_route(self, route_id: UUID) -> int:
         return (
-            select(DeliveryRequest)
-            .join(DeliveryRoute, DeliveryRoute.id == DeliveryRequest.route_id)
-            .where(DeliveryRoute.courier_id == courier_id)
+            self._db.scalar(
+                select(func.count())
+                .select_from(DeliveryRequest)
+                .where(
+                    DeliveryRequest.route_id == route_id,
+                    DeliveryRequest.status.in_(OPEN_ROUTE_STATUSES),
+                )
+            )
+            or 0
+        )
+
+    def list_open_on_route_from(self, route_id: UUID, from_date: date) -> list[DeliveryRequest]:
+        return list(
+            self._db.scalars(
+                select(DeliveryRequest).where(
+                    DeliveryRequest.route_id == route_id,
+                    DeliveryRequest.delivery_date >= from_date,
+                    DeliveryRequest.status == DeliveryRequestStatus.ACCEPTED,
+                )
+            )
         )
 
     def list_stops(self, route_id: UUID, delivery_date: date) -> list[DeliveryRequest]:
@@ -166,6 +188,50 @@ class DeliveryRequestRepository:
                     DeliveryRequest.status.in_(ACTIVE_REQUEST_STATUSES),
                 )
                 .order_by(DeliveryRequest.created_at)
+            )
+        )
+
+    def route_positions(
+        self, route_id: UUID, delivery_date: date, statuses: Collection[DeliveryRequestStatus]
+    ) -> list[tuple[DeliveryRequest, float | None]]:
+        position = func.ST_LineLocatePoint(coverage_path(), Order.shipping_location)
+        rows = self._db.execute(
+            select(DeliveryRequest, position)
+            .join(Order, Order.id == DeliveryRequest.order_id)
+            .join(DeliveryRoute, DeliveryRoute.id == DeliveryRequest.route_id)
+            .where(
+                DeliveryRequest.route_id == route_id,
+                DeliveryRequest.delivery_date == delivery_date,
+                DeliveryRequest.status.in_(statuses),
+            )
+        )
+        return [
+            (request, float(fraction) if fraction is not None else None)
+            for request, fraction in rows
+        ]
+
+    def list_cash_collected_by_courier(
+        self, courier_id: UUID, start: datetime, end: datetime
+    ) -> list[DeliveryRequest]:
+        return self._cash_collected(DeliveryRequest.delivered_by_id == courier_id, start, end)
+
+    def list_cash_collected_for_promoter(
+        self, promoter_id: UUID, start: datetime, end: datetime
+    ) -> list[DeliveryRequest]:
+        return self._cash_collected(DeliveryRequest.promoter_id == promoter_id, start, end)
+
+    def _cash_collected(
+        self, scope: ColumnElement[bool], start: datetime, end: datetime
+    ) -> list[DeliveryRequest]:
+        return list(
+            self._db.scalars(
+                select(DeliveryRequest)
+                .where(
+                    scope,
+                    DeliveryRequest.cash_collected_at >= start,
+                    DeliveryRequest.cash_collected_at < end,
+                )
+                .order_by(DeliveryRequest.cash_collected_at)
             )
         )
 

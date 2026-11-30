@@ -24,6 +24,10 @@ from app.services.delivery_access_service import (
     DELIVERY_SETTINGS_ROLES_SETTING_KEY,
     DeliveryAccessService,
 )
+from app.services.delivery_attempt_policy import (
+    DELIVERY_MAX_ATTEMPTS_SETTING_KEY,
+    DeliveryAttemptPolicy,
+)
 from app.services.delivery_timeout_service import (
     DELIVERY_TIMEOUT_SETTING_KEYS,
     DeliveryTimeoutService,
@@ -96,6 +100,8 @@ class SettingService:
             DeliveryAccessService(self._db).ensure_valid(value)
         elif key in DELIVERY_TIMEOUT_SETTING_KEYS:
             DeliveryTimeoutService(self._db).ensure_valid(key, value)
+        elif key == DELIVERY_MAX_ATTEMPTS_SETTING_KEY:
+            DeliveryAttemptPolicy(self._db).ensure_valid(value)
         elif key in FINANCE_SETTING_KEYS:
             FinanceSettingsService(self._db).ensure_valid(key, value)
 

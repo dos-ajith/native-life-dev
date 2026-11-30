@@ -8,6 +8,7 @@ from app.models.delivery_request import DeliveryRequestStatus
 from app.models.delivery_vehicle import VehicleType
 from app.models.order import DeliveryOption, OrderStatus
 from app.schemas.base import BaseReadSchema
+from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
 from app.schemas.post import Latitude, Longitude
 
@@ -87,6 +88,8 @@ class DeliveryRequestRead(BaseReadSchema):
     handover_otp: str | None = None
     handover_otp_expires_at: datetime | None = None
     proof_available: bool = False
+    attempt_count: int = 0
+    attempts: list[DeliveryAttemptRead] = []
 
 
 class DeliveryStopRead(BaseReadSchema):
@@ -99,6 +102,8 @@ class DeliveryStopRead(BaseReadSchema):
     customer_phone: str | None
     shipping_address: str | None
     destination: GeoPoint | None
+    stop_number: int | None = None
+    stop_count: int | None = None
 
 
 class EligibleRouteListQuery(BaseModel):

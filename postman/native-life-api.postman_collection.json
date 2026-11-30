@@ -2637,7 +2637,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"push_enabled\": true,\n  \"email_enabled\": true,\n  \"post_activity\": true,\n  \"comments\": true,\n  \"likes\": true,\n  \"mentions\": true,\n  \"followers\": true,\n  \"messages\": true,\n  \"ai_updates\": true,\n  \"system_updates\": true\n}"
+                      "raw": "{\n  \"push_enabled\": true,\n  \"email_enabled\": true,\n  \"post_activity\": true,\n  \"comments\": true,\n  \"likes\": true,\n  \"mentions\": true,\n  \"followers\": true,\n  \"messages\": true,\n  \"ai_updates\": true,\n  \"system_updates\": true,\n  \"delivery_alerts\": true\n}"
                     },
                     "url": {
                       "raw": "{{base_url}}/me/settings/notifications",
@@ -2650,7 +2650,7 @@
                         "notifications"
                       ]
                     },
-                    "description": "**Body** (all optional booleans)\n- `push_enabled`, `email_enabled` — channels\n- `post_activity`, `comments`, `likes`, `mentions`, `followers`, `messages`, `ai_updates`, `system_updates` — notification types"
+                    "description": "**Body** (all optional booleans)\n- `push_enabled`, `email_enabled` — channels\n- `post_activity`, `comments`, `likes`, `mentions`, `followers`, `messages`, `ai_updates`, `system_updates` — notification types `delivery_alerts` (default true) turns the delivery-team alerts on or off: new stop, stop cancelled, route assigned/removed, and for promoters, a stop rescheduled after a failed attempt."
                   }
                 },
                 {
@@ -13835,7 +13835,7 @@
                         "{{delivery_route_id}}"
                       ]
                     },
-                    "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Send only the fields to change; `vehicle_id: null` removes the vehicle. `courier_id` and `vehicle_id` are re-checked only when they change, and a new courier needs a matching vehicle in the same request (or `vehicle_id: null`); send `null` to unassign. Responses include `courier` (id, name) and `vehicle`. Send `start_label` / `end_label` to rename a point, or `null` to clear it.",
+                    "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Send only the fields to change; `vehicle_id: null` removes the vehicle. `courier_id` and `vehicle_id` are re-checked only when they change, and a new courier needs a matching vehicle in the same request (or `vehicle_id: null`); send `null` to unassign. Responses include `courier` (id, name) and `vehicle`. Send `start_label` / `end_label` to rename a point, or `null` to clear it. Changing `courier_id` moves the route's open (accepted) stops from today onward to the new courier; delivered and failed stops stay with whoever worked them. Both couriers get an alert. Refused (409) while the route is running.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"name\": \"Evening route\",\n  \"coverage_radius_m\": 2000,\n  \"start_label\": \"Kazhakkoottam junction\",\n  \"end_label\": null,\n  \"courier_id\": \"{{delivery_courier_id}}\",\n  \"is_active\": true\n}"
@@ -13863,7 +13863,7 @@
                         "{{delivery_route_id}}"
                       ]
                     },
-                    "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes."
+                    "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Refused (409) while the route is running or still has open deliveries (requested, accepted or awaiting payment); switch it off to stop new orders and delete it once they are done."
                   }
                 }
               ]
@@ -13987,7 +13987,7 @@
                         }
                       ]
                     },
-                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Accepted deliveries pinned on this route; `delivery_date` defaults to today."
+                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Accepted deliveries pinned on this route; `delivery_date` defaults to today. Each stop carries `stop_number` and `stop_count`: finished stops (delivered, failed) first in finish order, then open stops by position along the route line (start to end); addresses without a map pin go last."
                   }
                 },
                 {
@@ -14013,6 +14013,35 @@
                       ]
                     },
                     "description": "Verified Promoter who accepted the request. Returns the handover photo once it has been delivered."
+                  }
+                },
+                {
+                  "name": "Team cash collected",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-cash?collected_on=2026-11-30",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-cash"
+                      ],
+                      "query": [
+                        {
+                          "key": "collected_on",
+                          "value": "2026-11-30"
+                        }
+                      ]
+                    },
+                    "description": "Verified Promoter. COD cash your couriers collected on `collected_on` (default today), with a total per courier."
                   }
                 }
               ]
@@ -14047,10 +14076,15 @@
                         "location"
                       ]
                     },
-                    "description": "The route's owning verified Promoter or its assigned courier (`courier_id`); anyone else gets 403, or 404 for another route. Send the rider's current position; customers read it on Get order delivery.",
+                    "description": "Courier of the route only (others: 403; another courier's route: 404 `not_your_route`). REST fallback for the WebSocket `delivery.location` message, same rules. Route must be running (422 `route_not_running`); at most one point every 5 s per route (429 `too_frequent`); `recorded_at` older than the last point or 60 s is 422 `stale`. `accuracy_m` and `recorded_at` are optional. Only the latest point is kept; it is written to the database at most every 30 s. Send every ~10 s while moving.",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"latitude\": 9.95,\n  \"longitude\": 76.28\n}"
+                      "raw": "{\n  \"latitude\": 12.97,\n  \"longitude\": 77.64,\n  \"accuracy_m\": 8,\n  \"recorded_at\": \"2026-11-30T11:41:05+05:30\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
                     }
                   }
                 }
@@ -14287,6 +14321,36 @@
                   }
                 },
                 {
+                  "name": "My delivery summary",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/summary?delivery_date=2026-11-30",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "summary"
+                      ],
+                      "query": [
+                        {
+                          "key": "delivery_date",
+                          "value": "2026-11-30"
+                        }
+                      ]
+                    },
+                    "description": "Delivery team member only. Home screen data for `delivery_date` (default today): counts (to_deliver, delivered, failed, cancelled), COD cash collected, and each route with stops that day: state (not_started, in_progress, completed), stop totals and the next stop."
+                  }
+                },
+                {
                   "name": "My routes",
                   "request": {
                     "method": "GET",
@@ -14307,7 +14371,7 @@
                         "routes"
                       ]
                     },
-                    "description": "Delivery team member only; Promoters, admins and every other role get 403. Routes where you are the assigned courier, with the vehicle read-only."
+                    "description": "Delivery team member only; Promoters, admins and every other role get 403. Routes where you are the assigned courier, with the vehicle read-only. `active_run` is set while the route is running."
                   }
                 },
                 {
@@ -14332,7 +14396,59 @@
                         "{{delivery_route_id}}"
                       ]
                     },
-                    "description": "Delivery team member only; Promoters, admins and every other role get 403. One of your assigned routes; 404 for any other route."
+                    "description": "Delivery team member only; Promoters, admins and every other role get 403. One of your assigned routes; 404 for any other route. `active_run` is set while the route is running."
+                  }
+                },
+                {
+                  "name": "Start route",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/routes/{{delivery_route_id}}/start",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "routes",
+                        "{{delivery_route_id}}",
+                        "start"
+                      ]
+                    },
+                    "description": "Delivery team member, on a route assigned to you. Needs: a vehicle that is switched on, at least one accepted stop today, and no other route of yours running (409). Starting twice returns 409. A switched-off route can still be run to finish the stops it already has. Live location is accepted only while the route is running."
+                  }
+                },
+                {
+                  "name": "Finish route",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/routes/{{delivery_route_id}}/finish",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "routes",
+                        "{{delivery_route_id}}",
+                        "finish"
+                      ]
+                    },
+                    "description": "Delivery team member. Refused (422) while any stop today is still open: deliver it or mark it failed first. Clears the live location. A stop added later (e.g. instant) lets you start the route again."
                   }
                 },
                 {
@@ -14368,7 +14484,7 @@
                         }
                       ]
                     },
-                    "description": "Delivery team member only; Promoters, admins and every other role get 403. Delivery requests on your assigned routes. Optional filters: `status` (requested, accepted, rejected, expired, cancelled) and `delivery_date` (YYYY-MM-DD)."
+                    "description": "Delivery team member only; Promoters, admins and every other role get 403. Delivery requests on your assigned routes. Optional filters: `status` (requested, accepted, rejected, expired, cancelled) and `delivery_date` (YYYY-MM-DD). Each stop carries `stop_number` and `stop_count`: finished stops (delivered, failed) first in finish order, then open stops by position along the route line (start to end); addresses without a map pin go last. Stops belong to the courier who was assigned when they were accepted (or who worked them), so history stays with you after the route is moved to someone else."
                   }
                 },
                 {
@@ -14419,7 +14535,7 @@
                         "start"
                       ]
                     },
-                    "description": "Delivery team member, on a request of one of your routes. The seller must have confirmed the order and the delivery day must have come. Marks the order shipped, creates a 6-digit handover OTP and sends the customer a `delivery_started` notification whose text contains the OTP (it is also on their order delivery screen). You never receive the OTP: ask the customer for it at the door. Calling it again while the OTP is valid resends the same OTP to the customer as a new notification (422 if you resend within 30 seconds); it does not change the OTP or reset the wrong-attempt counter. Once the OTP expired or was locked by wrong guesses, calling it issues a new OTP."
+                    "description": "Delivery team member, on a request of one of your routes. The seller must have confirmed the order and the delivery day must have come. Marks the order shipped, creates a 6-digit handover OTP and sends the customer a `delivery_started` notification whose text contains the OTP (it is also on their order delivery screen). You never receive the OTP: ask the customer for it at the door. Calling it again while the OTP is valid resends the same OTP to the customer as a new notification (422 if you resend within 30 seconds); it does not change the OTP or reset the wrong-attempt counter. Once the OTP expired or was locked by wrong guesses, calling it issues a new OTP. The route must be started first (Start route); otherwise 422 'Start the route first'."
                   }
                 },
                 {
@@ -14445,7 +14561,7 @@
                         "complete"
                       ]
                     },
-                    "description": "Delivery team member. Multipart form: `otp` (the 6 digits the customer reads out) and `proof_image` (a photo of the handed-over parcel: JPEG, PNG or WebP, up to 10 MB). A wrong OTP returns 422 and counts as an attempt; after 5 wrong attempts the OTP is locked until you start the delivery again. On success the request becomes `delivered` and the order `delivered`.",
+                    "description": "Delivery team member. Multipart form: `otp` (the 6 digits the customer reads out) and `proof_image` (a photo of the handed-over parcel: JPEG, PNG or WebP, up to 10 MB). A wrong OTP returns 422 and counts as an attempt; after 5 wrong attempts the OTP is locked until you start the delivery again. On success the request becomes `delivered` and the order `delivered`. For cash-on-delivery orders also send `cash_collected=true` after taking the full `amount_to_collect`; without it the request is refused.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -14458,9 +14574,90 @@
                           "key": "proof_image",
                           "type": "file",
                           "src": []
+                        },
+                        {
+                          "key": "cash_collected",
+                          "value": "true",
+                          "type": "text"
                         }
                       ]
                     }
+                  }
+                },
+                {
+                  "name": "Fail delivery attempt",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/requests/{{delivery_request_id}}/fail",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "requests",
+                        "{{delivery_request_id}}",
+                        "fail"
+                      ]
+                    },
+                    "description": "Delivery team member. Multipart form: `reason` (customer_not_available, customer_unreachable, wrong_address, customer_refused, other), `note` (required for other) and optional `photo`. Re-schedules to the promoter's next working day until `delivery_max_attempts` (default 2) is reached; customer_refused or the last attempt fails the request and cancels the order. The route must be started first (Start route); otherwise 422 'Start the route first'.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "reason",
+                          "value": "customer_not_available",
+                          "type": "text"
+                        },
+                        {
+                          "key": "note",
+                          "value": "",
+                          "type": "text"
+                        },
+                        {
+                          "key": "photo",
+                          "type": "file",
+                          "src": []
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "My cash collected",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/cash?collected_on=2026-11-30",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "cash"
+                      ],
+                      "query": [
+                        {
+                          "key": "collected_on",
+                          "value": "2026-11-30"
+                        }
+                      ]
+                    },
+                    "description": "Delivery team member. COD cash collected on `collected_on` (default today)."
                   }
                 },
                 {

@@ -486,7 +486,6 @@ class DeliveryMessages:
     END_BEFORE_START = "route_end_time must be after route_start_time"
     NOT_ALLOWED = "Your account role cannot manage delivery settings"
     PROMOTER_ONLY = "Only a verified Promoter can manage delivery vehicles, routes and requests"
-    TRACKING_NOT_ALLOWED = "Only the route's Promoter or assigned courier can update its location"
     ROUTE_UNAVAILABLE = "Choose a route that is available for your delivery address"
     ROUTE_REQUIRED = "Choose a delivery route for this delivery option"
     ELIGIBLE_ROUTES_RETRIEVED = "Available delivery routes retrieved"
@@ -514,6 +513,7 @@ class DeliveryTeamMessages:
     PROFILE_RETRIEVED = "Delivery team profile retrieved"
     ROUTES_RETRIEVED = "Assigned routes retrieved"
     ROUTE_RETRIEVED = "Assigned route retrieved"
+    SUMMARY_RETRIEVED = "Delivery summary retrieved"
     REQUESTS_RETRIEVED = "Assigned delivery requests retrieved"
     REQUEST_RETRIEVED = "Assigned delivery request retrieved"
 
@@ -541,6 +541,10 @@ class DeliveryRouteMessages:
     NO_NATIVE_PLACE = "Set your primary native place before creating a delivery route"
     NAME_TAKEN = "You already have a route with this name"
     PATH_TAKEN = "You already have a route with the same start and end points"
+    HAS_OPEN_DELIVERIES = (
+        "This route still has {count} open deliveries. Switch it off to stop new orders, and "
+        "delete it once they are delivered, failed or cancelled"
+    )
 
 
 class DeliveryRequestMessages:
@@ -571,6 +575,30 @@ class DeliveryRequestMessages:
     OTP_LOCKED = "Too many wrong OTPs; start the delivery again to send a new one"
     OTP_RESEND_TOO_SOON = (
         "The OTP was just sent to the customer; wait a little before sending it again"
+    )
+    CASH_NOT_CONFIRMED = "Confirm that you collected the cash for this order"
+    ATTEMPT_RECORDED = "Delivery attempt recorded; it will be tried again"
+    FAILED = "Delivery failed and the order was cancelled"
+    NOTE_REQUIRED = "Add a note when the reason is 'other'"
+    CASH_RETRIEVED = "Cash collected retrieved"
+    RETURNED_CANCELLATION_REASON = "Delivery failed: {reason}"
+    MAX_ATTEMPTS_INVALID = "{key} must be a whole number from {minimum} to {maximum}"
+
+
+class DeliveryRouteRunMessages:
+    STARTED = "Route started"
+    FINISHED = "Route finished"
+    VEHICLE_REQUIRED = "Your promoter has not set a vehicle for this route"
+    VEHICLE_INACTIVE = "The vehicle for this route is switched off"
+    NO_OPEN_STOPS = "This route has no stops to deliver today"
+    ALREADY_RUNNING = "This route is already running"
+    ANOTHER_RUNNING = "Finish your other route before starting this one"
+    NOT_RUNNING = "This route is not running"
+    OPEN_STOPS_LEFT = "Deliver or mark every stop as failed before finishing the route"
+    START_ROUTE_FIRST = "Start the route first"
+    LOCKED_WHILE_RUNNING = (
+        "This route is running; wait until the courier finishes it to change the courier, "
+        "vehicle or status"
     )
 
 
@@ -689,6 +717,7 @@ class NotificationMessages:
     FOLLOW_REQUEST_ACCEPTED = "{actor} accepted your follow request"
     POST_LIKED = "{actor} liked your post"
     POST_COMMENTED = "{actor} commented on your post"
+    COMMENT_LIKED = "{actor} liked your comment"
     ROLE_UPGRADE_REQUESTED = "{actor} requested the {role_name} role"
     ROLE_UPGRADE_APPROVED = "Your request for the {role_name} role was approved"
     ROLE_UPGRADE_REJECTED = "Your request for the {role_name} role was rejected"
@@ -755,6 +784,26 @@ class NotificationMessages:
         "Share it with the delivery person only when you have your parcel"
     )
     DELIVERY_DELIVERED = "Your order {order_number} was delivered"
+    DELIVERY_ATTEMPT_FAILED = (
+        "We couldn't deliver your order {order_number} today. We'll try again on {delivery_date}"
+    )
+    DELIVERY_FAILED = "Your order {order_number} couldn't be delivered and was cancelled"
+    DELIVERY_FAILED_REFUND_DUE = (
+        "Your order {order_number} couldn't be delivered and was cancelled. "
+        "Your online payment of {amount} will be refunded"
+    )
+    DELIVERY_RETURNED = (
+        "Order {order_number} couldn't be delivered and was cancelled. "
+        "Return the parcel to the seller"
+    )
+    DELIVERY_STOP_ADDED = "New stop: order {order_number} on {route_name} for {delivery_date}"
+    DELIVERY_INSTANT_STOP_ADDED = "Instant order {order_number} on {route_name}: deliver today"
+    DELIVERY_STOP_CANCELLED = "Order {order_number} was cancelled; skip this stop"
+    DELIVERY_ROUTE_ASSIGNED = "You're now the courier of {route_name} ({stop_count} open stops)"
+    DELIVERY_ROUTE_UNASSIGNED = "{route_name} was moved to another courier"
+    DELIVERY_STOP_RESCHEDULED = (
+        "Order {order_number} moved to {delivery_date} after a failed attempt"
+    )
     DELIVERY_REJECTED = (
         "The promoter declined the delivery of your order {order_number}. "
         "Please choose another route."
@@ -780,6 +829,15 @@ class RealtimeMessages:
     INVALID_MESSAGE = "Invalid message"
     SERVER_SHUTDOWN = "Server shutting down"
     TOKEN_REVOKED = "Token revoked"
+
+
+class LiveLocationMessages:
+    NOT_YOUR_ROUTE = "You are not the courier of this route"
+    ROUTE_NOT_RUNNING = "This route is not running"
+    TOO_FREQUENT = "Location sent too often; wait {seconds:g} seconds between points"
+    STALE = "This location is older than the last one or too old to show"
+    INVALID = "Invalid location message"
+    UNAVAILABLE = "Location could not be saved; send it again or use the REST endpoint"
 
 
 class AIWelcomeMessages:

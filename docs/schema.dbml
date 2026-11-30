@@ -118,6 +118,15 @@ Enum delivery_request_status {
   "cancelled"
   "delivered"
   "awaiting_payment"
+  "failed"
+}
+
+Enum delivery_failure_reason {
+  customer_not_available
+  customer_unreachable
+  wrong_address
+  customer_refused
+  other
 }
 
 Enum vehicle_type {
@@ -269,6 +278,16 @@ Enum notification_type {
   "business_submitted"
   "delivery_started"
   "delivery_delivered"
+  "delivery_attempt_failed"
+  "delivery_failed"
+  "delivery_failed_refund_due"
+  "delivery_returned"
+  "delivery_stop_added"
+  "delivery_instant_stop_added"
+  "delivery_stop_cancelled"
+  "delivery_route_assigned"
+  "delivery_route_unassigned"
+  "delivery_stop_rescheduled"
 }
 
 Enum payee_type {
@@ -1164,6 +1183,23 @@ Table delivery_vehicles {
   }
 }
 
+Table delivery_route_runs {
+  route_id uuid [not null]
+  courier_id uuid
+  vehicle_id uuid
+  run_date date [not null]
+  started_at timestamp [not null]
+  finished_at timestamp
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    courier_id [name: "uq_delivery_route_runs_one_running_per_courier", unique, note: "partial: WHERE finished_at IS NULL"]
+    route_id [name: "uq_delivery_route_runs_one_running_per_route", unique, note: "partial: WHERE finished_at IS NULL"]
+  }
+}
+
 Table delivery_routes {
   user_id uuid [not null]
   village_id uuid [not null]
@@ -1189,6 +1225,23 @@ Table delivery_routes {
   }
 }
 
+Table delivery_attempts {
+  delivery_request_id uuid [not null]
+  courier_id uuid
+  attempt_number smallint [not null]
+  reason delivery_failure_reason [not null]
+  note varchar(500)
+  proof_image_path varchar(512)
+  attempted_at timestamp [not null]
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    delivery_request_id [name: "ix_delivery_attempts_delivery_request_id"]
+  }
+}
+
 Table delivery_requests {
   order_id uuid [not null]
   option delivery_option [not null]
@@ -1211,11 +1264,16 @@ Table delivery_requests {
   handover_otp_attempts smallint [not null, default: `0`]
   proof_image_path varchar(512)
   delivered_by_id uuid
+  cash_collected_amount numeric(14,2)
+  cash_collected_at timestamp
+  attempt_count smallint [not null, default: `0`]
+  courier_id uuid
 
   indexes {
     order_id [name: "uq_delivery_requests_one_active_per_order", unique]
     (promoter_id, status) [name: "ix_delivery_requests_promoter_id_status"]
     (route_id, delivery_date) [name: "ix_delivery_requests_route_id_delivery_date"]
+    (courier_id, delivery_date) [name: "ix_delivery_requests_courier_id_delivery_date"]
   }
 }
 
@@ -1919,6 +1977,7 @@ Table user_notification_settings {
   messages boolean [not null]
   ai_updates boolean [not null]
   system_updates boolean [not null]
+  delivery_alerts boolean [not null, default: true]
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
@@ -2090,6 +2149,12 @@ Ref: delivery_requests.order_id > orders.id [delete: cascade]
 Ref: delivery_requests.promoter_id >? users.id [delete: set null]
 Ref: delivery_requests.route_id >? delivery_routes.id [delete: set null]
 Ref: delivery_requests.delivered_by_id >? users.id [delete: set null]
+Ref: delivery_requests.courier_id >? users.id [delete: set null]
+Ref: delivery_attempts.delivery_request_id > delivery_requests.id [delete: cascade]
+Ref: delivery_attempts.courier_id >? users.id [delete: set null]
+Ref: delivery_route_runs.route_id > delivery_routes.id [delete: cascade]
+Ref: delivery_route_runs.courier_id >? users.id [delete: set null]
+Ref: delivery_route_runs.vehicle_id >? delivery_vehicles.id [delete: set null]
 Ref: product_cart_items.business_id > businesses.id [delete: cascade]
 Ref: product_cart_items.user_id > users.id [delete: cascade]
 Ref: refresh_tokens.user_id > users.id [delete: cascade]

@@ -24,6 +24,7 @@ class UserSettingsDefaults:
     MESSAGES = True
     AI_UPDATES = True
     SYSTEM_UPDATES = True
+    DELIVERY_ALERTS = True
 
     PROFILE_VISIBILITY = ProfileVisibility.PUBLIC
     LOCATION_VISIBILITY = VisibilityLevel.PUBLIC

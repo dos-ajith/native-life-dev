@@ -43,7 +43,7 @@ class OrderCancellation:
         order.status = OrderStatus.CANCELLED
         order.cancelled_at = to_naive_app_time(app_now())
         order.cancellation_reason = reason
-        self._delivery_requests.cancel_for_order(order.id)
+        cancelled_stops = self._delivery_requests.cancel_for_order(order.id)
         self._db.commit()
         self._activity_logs.log(
             actor=actor,
@@ -53,6 +53,9 @@ class OrderCancellation:
             metadata={"order_number": order.order_number, "from": previous_status.value},
         )
         self._earnings.sync_order(order.id, actor)
+        self._delivery_requests.notify_cancelled_stops(
+            cancelled_stops, order.order_number, actor
+        )
         return order
 
     def discard_unpaid(self, order: Order, customer_id: UUID, reason: str) -> Order:

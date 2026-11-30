@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     ws_send_timeout_seconds: float = Field(default=5.0, gt=0)
     ws_ping_interval_seconds: float = Field(default=25.0, gt=0)
     ws_max_connections_per_user: int = Field(default=5, ge=1)
+    delivery_location_min_interval_seconds: float = Field(default=5.0, gt=0)
+    delivery_location_db_write_seconds: float = Field(default=30.0, gt=0)
+    delivery_location_access_cache_seconds: float = Field(default=60.0, gt=0)
+    delivery_location_max_age_seconds: float = Field(default=60.0, gt=0)
 
     otp_length: int = 6
     otp_expire_minutes: int = 10

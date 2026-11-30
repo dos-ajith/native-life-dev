@@ -10,12 +10,14 @@ from app.core.messages import DeliveryRequestMessages
 from app.core.storage import delete_private_document, save_delivery_proof
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
 from app.models.notification import NotificationType
-from app.models.order import Order, OrderStatus
+from app.models.order import Order, OrderStatus, PaymentMethod
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
+from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
 from app.repositories.order_repository import OrderRepository
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_expiry_service import deal_clock_now
+from app.services.delivery_route_run_service import require_running
 from app.services.handover_otp import (
     HANDOVER_OTP_MAX_ATTEMPTS,
     HANDOVER_OTP_RESEND_SECONDS,
@@ -37,6 +39,7 @@ class DeliveryHandoverService:
         self._db = db
         self._private_upload_dir = private_upload_dir
         self._requests = DeliveryRequestRepository(db)
+        self._runs = DeliveryRouteRunRepository(db)
         self._orders = OrderRepository(db)
         self._fulfilment = OrderFulfilment(db)
         self._notifications = NotificationService(db)
@@ -49,6 +52,7 @@ class DeliveryHandoverService:
         now = deal_clock_now()
         if request.delivery_date > now.date():
             raise BusinessRuleError(DeliveryRequestMessages.TOO_EARLY)
+        require_running(self._runs, request.route_id)
         if order.status not in STARTABLE_ORDER_STATUSES:
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_NOT_CONFIRMED)
         ensure_paid_if_online(order)
@@ -89,9 +93,15 @@ class DeliveryHandoverService:
             handover_otp=handover_otp(request.id, request.handover_otp_version),
         )
 
-    def complete(self, request_id: UUID, otp: str, proof: UploadFile, actor: User) -> None:
+    def complete(
+        self, request_id: UUID, otp: str, proof: UploadFile, cash_collected: bool, actor: User
+    ) -> None:
         request = self._assigned_request(request_id, actor)
         self._ensure_deliverable(request)
+        order = self._order_of(request)
+        collects_cash = order.payment_method == PaymentMethod.CASH_ON_DELIVERY
+        if collects_cash and not cash_collected:
+            raise BusinessRuleError(DeliveryRequestMessages.CASH_NOT_CONFIRMED)
         expires_at = otp_expires_at(request)
         if expires_at is None:
             raise BusinessRuleError(DeliveryRequestMessages.NOT_STARTED)
@@ -104,13 +114,15 @@ class DeliveryHandoverService:
             request.handover_otp_attempts += 1
             self._db.commit()
             raise BusinessRuleError(DeliveryRequestMessages.OTP_INVALID)
-        order = self._order_of(request)
         proof_path = save_delivery_proof(proof, self._private_upload_dir)
         try:
             request.status = DeliveryRequestStatus.DELIVERED
             request.delivered_at = now
             request.delivered_by_id = actor.id
             request.proof_image_path = proof_path
+            if collects_cash:
+                request.cash_collected_amount = order.total_amount
+                request.cash_collected_at = now
             self._fulfilment.change_status(order, OrderStatus.DELIVERED, actor, via_delivery=True)
         except Exception:
             self._db.rollback()
@@ -121,7 +133,10 @@ class DeliveryHandoverService:
             action=ActivityAction.DELIVERY_COMPLETED,
             entity_type=ENTITY_TYPE,
             entity_id=request.id,
-            metadata={"order_id": str(order.id)},
+            metadata={
+                "order_id": str(order.id),
+                "cash_collected": (str(request.cash_collected_amount) if collects_cash else None),
+            },
         )
         self._notifications.notify_delivery(
             order.customer_id,

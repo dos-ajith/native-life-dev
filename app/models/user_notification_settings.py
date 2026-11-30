@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey
+from sqlalchemy import Boolean, ForeignKey, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -26,4 +26,7 @@ class UserNotificationSettings(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     ai_updates: Mapped[bool] = mapped_column(Boolean(), default=UserSettingsDefaults.AI_UPDATES)
     system_updates: Mapped[bool] = mapped_column(
         Boolean(), default=UserSettingsDefaults.SYSTEM_UPDATES
+    )
+    delivery_alerts: Mapped[bool] = mapped_column(
+        Boolean(), default=UserSettingsDefaults.DELIVERY_ALERTS, server_default=true()
     )

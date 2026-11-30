@@ -5,11 +5,19 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import NotFoundError
 from app.core.messages import DeliveryRouteMessages
 from app.models.delivery_route import DeliveryRoute
+from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.delivery_vehicle import DeliveryVehicle
 from app.models.user import User
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
+from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.courier import CourierProfileRead, CourierPromoterRead
+from app.schemas.courier import (
+    CourierProfileRead,
+    CourierPromoterRead,
+    CourierRouteRead,
+    RouteRunRead,
+)
+from app.schemas.delivery_route import DeliveryRouteRead
 from app.schemas.delivery_vehicle import DeliveryVehicleRead
 
 
@@ -20,10 +28,30 @@ def _assigned_vehicle(routes: list[DeliveryRoute]) -> DeliveryVehicle | None:
     )
 
 
+def run_read(run: DeliveryRouteRun) -> RouteRunRead:
+    return RouteRunRead(
+        id=run.id,
+        route_id=run.route_id,
+        run_date=run.run_date,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        vehicle=DeliveryVehicleRead.model_validate(run.vehicle) if run.vehicle else None,
+    )
+
+
+def courier_route_read(route: DeliveryRoute, run: DeliveryRouteRun | None) -> CourierRouteRead:
+    base = DeliveryRouteRead.from_route(route)
+    return CourierRouteRead(
+        **{name: getattr(base, name) for name in DeliveryRouteRead.model_fields},
+        active_run=run_read(run) if run is not None else None,
+    )
+
+
 class CourierService:
     def __init__(self, db: Session) -> None:
         self._routes = DeliveryRouteRepository(db)
         self._users = UserRepository(db)
+        self._runs = DeliveryRouteRunRepository(db)
 
     def profile(self, actor: User) -> CourierProfileRead:
         promoter = self._users.get_by_id(actor.promoter_id) if actor.promoter_id else None
@@ -46,11 +74,15 @@ class CourierService:
             vehicle=DeliveryVehicleRead.model_validate(vehicle) if vehicle is not None else None,
         )
 
-    def list_routes(self, actor: User) -> list[DeliveryRoute]:
-        return self._routes.list_by_courier(actor.id)
+    def list_routes(self, actor: User) -> list[CourierRouteRead]:
+        return self._reads(self._routes.list_by_courier(actor.id))
 
-    def get_route(self, route_id: UUID, actor: User) -> DeliveryRoute:
+    def get_route(self, route_id: UUID, actor: User) -> CourierRouteRead:
         route = self._routes.get_by_id(route_id)
         if route is None or route.courier_id != actor.id:
             raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
-        return route
+        return self._reads([route])[0]
+
+    def _reads(self, routes: list[DeliveryRoute]) -> list[CourierRouteRead]:
+        runs = self._runs.running_for_routes([route.id for route in routes])
+        return [courier_route_read(route, runs.get(route.id)) for route in routes]

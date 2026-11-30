@@ -3,20 +3,25 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.timezone import app_now
+from app.schemas.delivery_route import LocationAccuracy
+from app.schemas.post import Latitude, Longitude
 
 
 class ClientMessageType(enum.StrEnum):
     AUTH = "auth"
     PING = "ping"
     TYPING = "typing"
+    DELIVERY_LOCATION = "delivery.location"
 
 
 class ServerMessageType(enum.StrEnum):
     AUTH_OK = "auth.ok"
     PONG = "pong"
+    DELIVERY_LOCATION_OK = "delivery.location.ok"
+    DELIVERY_LOCATION_ERROR = "delivery.location.error"
 
 
 class RealtimeEventType(enum.StrEnum):
@@ -51,6 +56,30 @@ class TypingMessage(BaseModel):
     type: Literal[ClientMessageType.TYPING]
     user_id: UUID
     is_typing: bool
+
+
+class DeliveryLocationMessage(BaseModel):
+    type: Literal[ClientMessageType.DELIVERY_LOCATION]
+    route_id: UUID
+    latitude: Latitude
+    longitude: Longitude
+    accuracy_m: LocationAccuracy | None = None
+    recorded_at: AwareDatetime | None = None
+
+
+class DeliveryLocationAck(BaseModel):
+    type: Literal[ServerMessageType.DELIVERY_LOCATION_OK] = ServerMessageType.DELIVERY_LOCATION_OK
+    route_id: UUID
+    recorded_at: datetime
+
+
+class DeliveryLocationErrorReply(BaseModel):
+    type: Literal[ServerMessageType.DELIVERY_LOCATION_ERROR] = (
+        ServerMessageType.DELIVERY_LOCATION_ERROR
+    )
+    route_id: UUID | None
+    code: str
+    message: str
 
 
 class ClientMessage(BaseModel):

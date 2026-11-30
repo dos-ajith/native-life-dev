@@ -1,6 +1,6 @@
 # Native Life WebSocket API
 
-Real-time updates for notifications, follow requests and role-upgrade requests. REST APIs are in [Swagger](/docs).
+Real-time updates for notifications, follow requests, role-upgrade requests, chats and rider live location. REST APIs are in [Swagger](/docs).
 
 ## Quick Start
 
@@ -62,10 +62,11 @@ Wait for `auth.ok` before treating the connection as ready. No auth message with
 | `direct_message.read` | The other person read your messages | Show "read" ticks on your sent messages |
 | `direct_message.typing` | The other person is typing to you | Show "typing…" for about 5 seconds |
 | `presence.changed` | Someone you chat with went online or offline | Update "online" / "last seen" |
+| `delivery.location.updated` | The rider of your order moved (route running) | Move the rider marker; see [Rider Live Location](#rider-live-location) |
 
 ### Keep the connection alive
 
-Send `{"type":"ping"}` about every 25 seconds. The server answers `{"type":"pong"}`. A connection that sends nothing for about 50 seconds is closed.
+Send `{"type":"ping"}` about every 25 seconds (any client message, including `delivery.location`, also counts as activity). The server answers `{"type":"pong"}`. A connection that sends nothing for about 50 seconds is closed.
 
 ## Basic Frontend Flow
 
@@ -761,6 +762,102 @@ On tap, open the chat with `sender_id` and load `GET /api/v1/chats/{sender_id}/m
 
 ---
 
+## Rider Live Location
+
+The courier's app sends its position on the socket. Customers whose orders are on that route receive it as `delivery.location.updated`. REST (`PUT /api/v1/me/delivery-routes/{route_id}/location`) is the fallback when the socket is down, with the same rules.
+
+### Who can send
+
+- Only the courier of the route (a delivery team member). Anyone else gets `not_your_route`.
+- Only while the route is running: after `POST /api/v1/me/courier/routes/{route_id}/start` and before `.../finish`. Otherwise `route_not_running`.
+
+### Rider sends: `delivery.location`
+
+```json
+{
+  "type": "delivery.location",
+  "route_id": "6b0d6f5e-2c3a-4f1e-9a51-0c8f6b1d2e47",
+  "latitude": 12.97,
+  "longitude": 77.64,
+  "accuracy_m": 8,
+  "recorded_at": "2026-11-30T11:41:05+05:30"
+}
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `route_id` | yes | The running route |
+| `latitude` / `longitude` | yes | WGS84 degrees |
+| `accuracy_m` | no | GPS accuracy in metres, 0–10000 |
+| `recorded_at` | no | When the GPS fix was taken, ISO 8601 **with a timezone offset**. Defaults to the time the server receives it |
+
+### Server replies
+
+Accepted:
+
+```json
+{
+  "type": "delivery.location.ok",
+  "route_id": "6b0d6f5e-2c3a-4f1e-9a51-0c8f6b1d2e47",
+  "recorded_at": "2026-11-30T11:41:05+05:30"
+}
+```
+
+Refused (the socket stays open):
+
+```json
+{
+  "type": "delivery.location.error",
+  "route_id": "6b0d6f5e-2c3a-4f1e-9a51-0c8f6b1d2e47",
+  "code": "too_frequent",
+  "message": "Location sent too often; wait 5 seconds between points"
+}
+```
+
+| `code` | Meaning | What the app should do | REST status |
+|---|---|---|---|
+| `not_your_route` | You are not this route's courier, or the route does not exist | Stop sending for this route | 404 |
+| `route_not_running` | The route is not started, or it is finished | Start the route, or stop sending | 422 |
+| `too_frequent` | Less than 5 s since the last accepted point for this route | Drop this point; send the next one on schedule | 429 |
+| `stale` | `recorded_at` is older than the last accepted point, or more than 60 s old | Drop it; send a fresh fix | 422 |
+| `invalid` | Bad JSON fields (coordinates out of range, `recorded_at` without an offset, bad UUID). `route_id` is `null` in this reply | Fix the payload | 422 |
+| `unavailable` | Server error while saving | Retry the next point, or send it over REST | — |
+
+A frame that is not JSON at all, or has no `type`, still closes the socket with `1008`, like any other malformed message.
+
+### Customers receive: `delivery.location.updated`
+
+```json
+{
+  "type": "delivery.location.updated",
+  "id": "4a3c…",
+  "occurred_at": "2026-11-30T06:11:05.120000+00:00",
+  "data": {
+    "order_id": "9d1e…",
+    "route_id": "6b0d6f5e-2c3a-4f1e-9a51-0c8f6b1d2e47",
+    "latitude": 12.97,
+    "longitude": 77.64,
+    "accuracy_m": 8,
+    "updated_at": "2026-11-30T11:41:05+05:30"
+  }
+}
+```
+
+Sent to the customer of each accepted stop on that route today, one event per order. After reconnecting, read the latest position from `GET /api/v1/me/orders/{order_id}/delivery` (`rider_location`). Nothing is sent after the route finishes, and `rider_location` is then `null`.
+
+### Limits and storage
+
+- At most **one accepted point every 5 seconds per route**. Faster points are refused, not queued.
+- Only the **latest** point is kept, no history. It lives in server memory and is written to the database at most every 30 seconds, and cleared when the route finishes. After a server restart the position can be up to 30 seconds old until the next point arrives.
+- Whether the sender is the courier and which customers to notify is checked against the database at most once a minute per route. Finishing the route takes effect immediately.
+
+### Recommended app behaviour
+
+- Send every **~10 seconds while moving**, every ~30 seconds when stopped, and nothing once the route is finished.
+- Always send `recorded_at`, so points delayed by a weak network are dropped instead of moving the marker backwards.
+- Use the socket while it is connected (after `auth.ok`). When it drops (backgrounded app, weak network), send the same body to `PUT /api/v1/me/delivery-routes/{route_id}/location` until it reconnects. Don't send the same point down both paths.
+- REST errors use the normal error envelope, with the code in `errors[0].code`.
+
 ## REST vs WebSocket
 
 | REST | WebSocket |
@@ -877,6 +974,17 @@ B: POST /users/{A}/follow/accept    → A gets follow_request.accepted, B gets f
 
 For `follow_request.removed` alone: request again and decline (`.../follow/decline`) or cancel (`DELETE /users/{B}/follow`). The sender receives nothing on decline.
 
+### Test rider live location
+
+```text
+Courier: POST /me/courier/routes/{route_id}/start          (route needs an accepted stop today)
+Courier socket: {"type":"delivery.location", ...}          → delivery.location.ok
+Customer of a stop on that route                            → delivery.location.updated
+Courier sends again within 5 s                              → delivery.location.error (too_frequent)
+Courier: POST /me/courier/routes/{route_id}/finish          (after every stop is delivered or failed)
+Courier socket: {"type":"delivery.location", ...}          → delivery.location.error (route_not_running)
+```
+
 ### Test role upgrade
 
 ```text
@@ -910,6 +1018,7 @@ Selecting assigns the role and approving marks it verified for real, so reset th
 - `role_upgrade_request.created` uses the same reviewer list the notification service resolves for the `role_upgrade_requested` notification. A reviewer who turned off `system_updates` notifications gets no notification but still gets the event.
 - `unread_count` is read from the database when the event is built.
 - Settings (environment variables): `WS_AUTH_TIMEOUT_SECONDS` (10), `WS_SEND_TIMEOUT_SECONDS` (5), `WS_PING_INTERVAL_SECONDS` (25, the idle limit is twice this), `WS_MAX_CONNECTIONS_PER_USER` (5).
+- Rider location settings: `DELIVERY_LOCATION_MIN_INTERVAL_SECONDS` (5), `DELIVERY_LOCATION_DB_WRITE_SECONDS` (30), `DELIVERY_LOCATION_ACCESS_CACHE_SECONDS` (60), `DELIVERY_LOCATION_MAX_AGE_SECONDS` (60). The latest point per route is held in memory (`LiveLocationStore`), which is another reason the backend must stay a single process.
 - Architecture details: see `docs/websocket.md`.
 
 </details>

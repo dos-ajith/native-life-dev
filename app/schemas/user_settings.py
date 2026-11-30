@@ -79,6 +79,7 @@ class NotificationSettingsRead(BaseReadSchema):
     messages: bool
     ai_updates: bool
     system_updates: bool
+    delivery_alerts: bool
     created_at: datetime
     updated_at: datetime
 
@@ -96,6 +97,7 @@ class NotificationSettingsUpdate(BaseModel):
     messages: bool | None = None
     ai_updates: bool | None = None
     system_updates: bool | None = None
+    delivery_alerts: bool | None = None
 
 
 class PrivacySettingsRead(BaseReadSchema):

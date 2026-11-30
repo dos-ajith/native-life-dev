@@ -47,6 +47,10 @@ DELIVERY_ENTITY_TYPE = "delivery_request"
 ORDER_NUMBER_METADATA_KEY = "order_number"
 AMOUNT_METADATA_KEY = "amount"
 HANDOVER_OTP_METADATA_KEY = "handover_otp"
+DELIVERY_DATE_METADATA_KEY = "delivery_date"
+ROUTE_NAME_METADATA_KEY = "route_name"
+STOP_COUNT_METADATA_KEY = "stop_count"
+DELIVERY_ROUTE_ENTITY_TYPE = "delivery_route"
 LOST_FOUND_ENTITY_TYPE = "lost_found_item"
 LOST_ITEM_KIND = "lost"
 ITEM_TITLE_METADATA_KEY = "item_title"
@@ -67,6 +71,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.FOLLOW_REQUEST_ACCEPTED: NotificationMessages.FOLLOW_REQUEST_ACCEPTED,
     NotificationType.POST_LIKED: NotificationMessages.POST_LIKED,
     NotificationType.POST_COMMENTED: NotificationMessages.POST_COMMENTED,
+    NotificationType.COMMENT_LIKED: NotificationMessages.COMMENT_LIKED,
     NotificationType.ROLE_UPGRADE_REQUESTED: NotificationMessages.ROLE_UPGRADE_REQUESTED,
     NotificationType.ROLE_UPGRADE_APPROVED: NotificationMessages.ROLE_UPGRADE_APPROVED,
     NotificationType.ROLE_UPGRADE_REJECTED: NotificationMessages.ROLE_UPGRADE_REJECTED,
@@ -116,6 +121,16 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
     NotificationType.DELIVERY_STARTED: NotificationMessages.DELIVERY_STARTED,
     NotificationType.DELIVERY_DELIVERED: NotificationMessages.DELIVERY_DELIVERED,
+    NotificationType.DELIVERY_ATTEMPT_FAILED: NotificationMessages.DELIVERY_ATTEMPT_FAILED,
+    NotificationType.DELIVERY_FAILED: NotificationMessages.DELIVERY_FAILED,
+    NotificationType.DELIVERY_FAILED_REFUND_DUE: NotificationMessages.DELIVERY_FAILED_REFUND_DUE,
+    NotificationType.DELIVERY_RETURNED: NotificationMessages.DELIVERY_RETURNED,
+    NotificationType.DELIVERY_STOP_ADDED: NotificationMessages.DELIVERY_STOP_ADDED,
+    NotificationType.DELIVERY_INSTANT_STOP_ADDED: NotificationMessages.DELIVERY_INSTANT_STOP_ADDED,
+    NotificationType.DELIVERY_STOP_CANCELLED: NotificationMessages.DELIVERY_STOP_CANCELLED,
+    NotificationType.DELIVERY_ROUTE_ASSIGNED: NotificationMessages.DELIVERY_ROUTE_ASSIGNED,
+    NotificationType.DELIVERY_ROUTE_UNASSIGNED: NotificationMessages.DELIVERY_ROUTE_UNASSIGNED,
+    NotificationType.DELIVERY_STOP_RESCHEDULED: NotificationMessages.DELIVERY_STOP_RESCHEDULED,
     NotificationType.DELIVERY_REJECTED: NotificationMessages.DELIVERY_REJECTED,
     NotificationType.DELIVERY_EXPIRED: NotificationMessages.DELIVERY_EXPIRED,
     NotificationType.LOST_FOUND_NEARBY: NotificationMessages.LOST_FOUND_NEARBY,
@@ -608,10 +623,16 @@ class NotificationService:
         request_id: UUID,
         order_number: str,
         handover_otp: str | None = None,
+        delivery_date: str | None = None,
+        amount: str | None = None,
     ) -> None:
         metadata = {ORDER_NUMBER_METADATA_KEY: order_number}
         if handover_otp is not None:
             metadata[HANDOVER_OTP_METADATA_KEY] = handover_otp
+        if delivery_date is not None:
+            metadata[DELIVERY_DATE_METADATA_KEY] = delivery_date
+        if amount is not None:
+            metadata[AMOUNT_METADATA_KEY] = amount
         self._create_if_enabled(
             recipient_id=recipient_id,
             actor_id=actor_id,
@@ -619,6 +640,53 @@ class NotificationService:
             entity_type=DELIVERY_ENTITY_TYPE,
             entity_id=request_id,
             is_enabled=lambda settings: settings.system_updates,
+            metadata=metadata,
+        )
+
+    def notify_delivery_alert(
+        self,
+        recipient_id: UUID,
+        actor_id: UUID | None,
+        type_: NotificationType,
+        request_id: UUID,
+        order_number: str,
+        route_name: str | None = None,
+        delivery_date: str | None = None,
+    ) -> None:
+        metadata: dict[str, Any] = {ORDER_NUMBER_METADATA_KEY: order_number}
+        if route_name is not None:
+            metadata[ROUTE_NAME_METADATA_KEY] = route_name
+        if delivery_date is not None:
+            metadata[DELIVERY_DATE_METADATA_KEY] = delivery_date
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor_id,
+            type_=type_,
+            entity_type=DELIVERY_ENTITY_TYPE,
+            entity_id=request_id,
+            is_enabled=lambda settings: settings.delivery_alerts,
+            metadata=metadata,
+        )
+
+    def notify_route_courier_change(
+        self,
+        recipient_id: UUID,
+        actor_id: UUID,
+        type_: NotificationType,
+        route_id: UUID,
+        route_name: str,
+        stop_count: int | None = None,
+    ) -> None:
+        metadata: dict[str, Any] = {ROUTE_NAME_METADATA_KEY: route_name}
+        if stop_count is not None:
+            metadata[STOP_COUNT_METADATA_KEY] = stop_count
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor_id,
+            type_=type_,
+            entity_type=DELIVERY_ROUTE_ENTITY_TYPE,
+            entity_id=route_id,
+            is_enabled=lambda settings: settings.delivery_alerts,
             metadata=metadata,
         )
 
@@ -894,6 +962,9 @@ class NotificationService:
             item_title=metadata.get(ITEM_TITLE_METADATA_KEY, ""),
             item_kind=metadata.get(ITEM_KIND_METADATA_KEY, ""),
             amount=metadata.get(AMOUNT_METADATA_KEY, ""),
+            delivery_date=metadata.get(DELIVERY_DATE_METADATA_KEY, ""),
+            route_name=metadata.get(ROUTE_NAME_METADATA_KEY, ""),
+            stop_count=metadata.get(STOP_COUNT_METADATA_KEY, ""),
         )
         note = metadata.get(RESPONSE_NOTE_METADATA_KEY)
         if note:

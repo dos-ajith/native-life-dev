@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.models.delivery_route import ROUTE_LABEL_LENGTH, ROUTE_NAME_LENGTH
 from app.schemas.base import BaseReadSchema
@@ -18,6 +18,7 @@ MAX_COVERAGE_RADIUS_M = 20000
 
 MIN_PATH_POINTS = 2
 MAX_PATH_POINTS = 5000
+MAX_LOCATION_ACCURACY_M = 10000
 
 RouteName = Annotated[NonBlankStr, Field(max_length=ROUTE_NAME_LENGTH)]
 RouteLabel = Annotated[NonBlankStr, Field(max_length=ROUTE_LABEL_LENGTH)]
@@ -27,6 +28,14 @@ CoverageRadius = Annotated[int, Field(ge=MIN_COVERAGE_RADIUS_M, le=MAX_COVERAGE_
 class GeoPoint(BaseModel):
     latitude: Latitude
     longitude: Longitude
+
+
+LocationAccuracy = Annotated[float, Field(ge=0, le=MAX_LOCATION_ACCURACY_M)]
+
+
+class LocationUpdate(GeoPoint):
+    accuracy_m: LocationAccuracy | None = None
+    recorded_at: AwareDatetime | None = None
 
 
 RoutePath = Annotated[list[GeoPoint], Field(min_length=MIN_PATH_POINTS, max_length=MAX_PATH_POINTS)]

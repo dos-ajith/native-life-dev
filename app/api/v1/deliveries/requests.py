@@ -9,6 +9,7 @@ from app.api.deps import DbSessionDep
 from app.api.v1.deliveries.permissions import VerifiedPromoterDep
 from app.core.messages import DeliveryRequestMessages
 from app.core.openapi_tags import ApiTag
+from app.schemas.delivery_cash import CashCollectedQuery, CashCollectedRead
 from app.schemas.delivery_request import (
     DeliveryRequestAccept,
     DeliveryRequestListQuery,
@@ -17,6 +18,7 @@ from app.schemas.delivery_request import (
     DeliveryStopsQuery,
 )
 from app.schemas.response import SuccessResponse
+from app.services.delivery_cash_service import DeliveryCashService
 from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_request_service import DeliveryRequestService
 
@@ -78,3 +80,15 @@ def get_delivery_request_proof(
 ) -> FileResponse:
     path = DeliveryProofService(db).path_for_promoter(request_id, current_user)
     return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
+
+
+@router.get("/me/delivery-cash", response_model=SuccessResponse[CashCollectedRead])
+def get_team_cash_collected(
+    db: DbSessionDep,
+    current_user: VerifiedPromoterDep,
+    query: Annotated[CashCollectedQuery, Query()],
+) -> SuccessResponse[CashCollectedRead]:
+    return SuccessResponse(
+        message=DeliveryRequestMessages.CASH_RETRIEVED,
+        data=DeliveryCashService(db).for_promoter(current_user, query.collected_on),
+    )
