@@ -11,6 +11,7 @@ from app.schemas.base import BaseReadSchema
 from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
 from app.schemas.post import Latitude, Longitude
+from app.schemas.stop_state import StopState
 
 
 class DeliveryRequestAccept(BaseModel):
@@ -95,6 +96,7 @@ class DeliveryRequestRead(BaseReadSchema):
 class DeliveryStopRead(BaseReadSchema):
     request_id: UUID
     request_status: DeliveryRequestStatus
+    stop_state: StopState
     order_id: UUID
     order_number: str
     order_status: OrderStatus
@@ -104,6 +106,8 @@ class DeliveryStopRead(BaseReadSchema):
     destination: GeoPoint | None
     stop_number: int | None = None
     stop_count: int | None = None
+    attempted_at: datetime | None = None
+    rescheduled_to: date | None = None
 
 
 class EligibleRouteListQuery(BaseModel):

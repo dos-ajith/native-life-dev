@@ -1,16 +1,34 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.messages import DeliveryRequestMessages
 from app.schemas.base import BaseReadSchema
+from app.schemas.date_range import DateRange
 
 
 class CashCollectedQuery(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     collected_on: date | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def _consistent_dates(self) -> Self:
+        if self.collected_on and (self.date_from or self.date_to):
+            raise ValueError(DeliveryRequestMessages.CASH_DATE_FILTERS_CONFLICT)
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError(DeliveryRequestMessages.CASH_DATE_RANGE_INVALID)
+        return self
+
+    def period(self) -> DateRange:
+        if self.collected_on is not None:
+            return DateRange(self.collected_on, self.collected_on)
+        return DateRange(self.date_from, self.date_to)
 
 
 class CashCollectionRead(BaseReadSchema):
@@ -34,7 +52,9 @@ class CourierCashTotalRead(BaseModel):
 
 
 class CashCollectedRead(BaseModel):
-    collected_on: date
+    collected_on: date | None
+    date_from: date | None
+    date_to: date | None
     total: Decimal
     count: int
     couriers: list[CourierCashTotalRead]
@@ -53,9 +73,23 @@ class CashHandoverCreate(BaseModel):
     amount: Decimal = Field(gt=0)
 
 
-class CashHandoverListQuery(BaseModel):
+class CashHandoverDateQuery(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def _ordered_dates(self) -> Self:
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError(DeliveryRequestMessages.CASH_DATE_RANGE_INVALID)
+        return self
+
+    def period(self) -> DateRange:
+        return DateRange(self.date_from, self.date_to)
+
+
+class CashHandoverListQuery(CashHandoverDateQuery):
     courier_id: UUID | None = None
 
 

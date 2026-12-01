@@ -12,6 +12,7 @@ from app.repositories.delivery_cash_handover_repository import DeliveryCashHando
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.user_repository import UserRepository
+from app.schemas.date_range import DateRange
 from app.schemas.delivery_cash import (
     CashHandoverCreate,
     CashHandoverListQuery,
@@ -25,6 +26,16 @@ from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "delivery_cash_handover"
 ZERO = Decimal(0)
+
+
+def _received_within(period: DateRange) -> list[ColumnElement[bool]]:
+    start, end = period.bounds()
+    filters: list[ColumnElement[bool]] = []
+    if start is not None:
+        filters.append(DeliveryCashHandover.received_at >= start)
+    if end is not None:
+        filters.append(DeliveryCashHandover.received_at < end)
+    return filters
 
 
 class DeliveryCashHandoverService:
@@ -86,12 +97,13 @@ class DeliveryCashHandoverService:
         filters: list[ColumnElement[bool]] = [DeliveryCashHandover.promoter_id == actor.id]
         if query.courier_id is not None:
             filters.append(DeliveryCashHandover.courier_id == query.courier_id)
-        return self._page(filters, params)
+        return self._page([*filters, *_received_within(query.period())], params)
 
     def list_for_courier(
-        self, actor: User, params: PaginationParams
+        self, actor: User, period: DateRange, params: PaginationParams
     ) -> tuple[list[CashHandoverRead], int]:
-        return self._page([DeliveryCashHandover.courier_id == actor.id], params)
+        filters = [DeliveryCashHandover.courier_id == actor.id, *_received_within(period)]
+        return self._page(filters, params)
 
     def _page(
         self, filters: list[ColumnElement[bool]], params: PaginationParams

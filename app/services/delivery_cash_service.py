@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -12,6 +11,7 @@ from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.user_repository import UserRepository
+from app.schemas.date_range import DateRange
 from app.schemas.delivery_cash import (
     CashCollectedRead,
     CashCollectionRead,
@@ -31,9 +31,20 @@ class CashTally:
     collections: list[CashCollectionRead]
 
 
-def _day_bounds(day: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(day, time.min)
-    return start, start + timedelta(days=1)
+def _today_if_open(period: DateRange) -> DateRange:
+    if not period.is_open:
+        return period
+    today = deal_clock_now().date()
+    return DateRange(today, today)
+
+
+def _collected_read(period: DateRange, tally: CashTally) -> CashCollectedRead:
+    return CashCollectedRead(
+        collected_on=period.single_day,
+        date_from=period.date_from,
+        date_to=period.date_to,
+        **vars(tally),
+    )
 
 
 def courier_name(user: User | None) -> str | None:
@@ -46,17 +57,19 @@ class DeliveryCashService:
         self._orders = OrderRepository(db)
         self._users = UserRepository(db)
 
-    def for_courier(self, actor: User, day: date | None) -> CashCollectedRead:
-        target = day or deal_clock_now().date()
-        start, end = _day_bounds(target)
-        tally = self._tally(self._requests.list_cash_collected_by_courier(actor.id, start, end))
-        return CashCollectedRead(collected_on=target, **vars(tally))
+    def for_courier(self, actor: User, period: DateRange) -> CashCollectedRead:
+        resolved = _today_if_open(period)
+        return _collected_read(resolved, self.collected_by_courier(actor, resolved))
 
-    def for_promoter(self, actor: User, day: date | None) -> CashCollectedRead:
-        target = day or deal_clock_now().date()
-        start, end = _day_bounds(target)
+    def collected_by_courier(self, actor: User, period: DateRange) -> CashTally:
+        start, end = period.bounds()
+        return self._tally(self._requests.list_cash_collected_by_courier(actor.id, start, end))
+
+    def for_promoter(self, actor: User, period: DateRange) -> CashCollectedRead:
+        resolved = _today_if_open(period)
+        start, end = resolved.bounds()
         tally = self._tally(self._requests.list_cash_collected_for_promoter(actor.id, start, end))
-        return CashCollectedRead(collected_on=target, **vars(tally))
+        return _collected_read(resolved, tally)
 
     def in_hand_of_courier(self, actor: User) -> CashInHandRead:
         tally = self._tally(self._requests.list_cash_in_hand_of_courier(actor.id))

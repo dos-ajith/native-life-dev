@@ -91,3 +91,11 @@ def get_my_order_delivery_proof(
 ) -> FileResponse:
     path = DeliveryProofService(db).path_for_customer(order_id, current_user)
     return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
+
+
+@router.get("/me/orders/{order_id}/delivery/attempts/{attempt_id}/photo")
+def get_my_order_attempt_photo(
+    order_id: UUID, attempt_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> FileResponse:
+    path = DeliveryProofService(db).attempt_photo_for_customer(order_id, attempt_id, current_user)
+    return FileResponse(path, media_type=mimetypes.guess_type(path)[0])

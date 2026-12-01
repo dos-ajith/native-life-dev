@@ -22,11 +22,19 @@ from app.schemas.courier import (
     CourierSummaryRead,
     RouteState,
 )
+from app.schemas.date_range import DateRange
 from app.schemas.delivery_route import GeoPoint
 from app.schemas.delivery_vehicle import DeliveryVehicleRead
+from app.schemas.stop_state import StopState
 from app.services.deal_expiry_service import deal_clock_now
 from app.services.delivery_cash_service import DeliveryCashService
-from app.services.stop_sequence import StopPosition, StopSequencer, is_finished, route_state
+from app.services.stop_sequence import (
+    StopPosition,
+    StopSequencer,
+    is_finished,
+    route_state,
+    stop_state,
+)
 
 ROUTE_STATE_RANK = {
     RouteState.IN_PROGRESS: 0,
@@ -44,12 +52,17 @@ class CourierSummaryService:
         self._runs = DeliveryRouteRunRepository(db)
         self._cash = DeliveryCashService(db)
 
-    def summary(self, actor: User, delivery_date: date | None) -> CourierSummaryRead:
-        day = delivery_date or deal_clock_now().date()
-        requests = self._requests.list_for_courier(actor.id, None, day)
+    def summary(self, actor: User, period: DateRange) -> CourierSummaryRead:
+        today = deal_clock_now().date()
+        if period.is_open:
+            period = DateRange(today, today)
+        day = period.date_to or today
+        requests = self._requests.list_for_courier(actor.id, None, period.date_from, period.date_to)
         by_id = {request.id: request for request in requests}
         statuses = Counter(request.status for request in requests)
-        cash = self._cash.for_courier(actor, day)
+        cash = self._cash.collected_by_courier(actor, period)
+        start, end = period.bounds()
+        attempted = self._requests.count_rescheduled_attempts_by_courier(actor.id, start, end)
         assigned = self._routes.list_by_courier(actor.id)
         runs = self._runs.running_for_routes([route.id for route in assigned])
         routes = [
@@ -59,10 +72,13 @@ class CourierSummaryService:
         ]
         return CourierSummaryRead(
             delivery_date=day,
+            date_from=period.date_from,
+            date_to=period.date_to,
             counts=CourierStopCountsRead(
                 to_deliver=statuses[DeliveryRequestStatus.ACCEPTED],
                 delivered=statuses[DeliveryRequestStatus.DELIVERED],
                 failed=statuses[DeliveryRequestStatus.FAILED],
+                attempted=attempted,
                 cancelled=statuses[DeliveryRequestStatus.CANCELLED],
             ),
             cash_collected=CourierCashSummaryRead(total=cash.total, count=cash.count),
@@ -79,8 +95,10 @@ class CourierSummaryService:
         stops = self._sequencer.positions(route.id, day)
         if not stops and run is None:
             return None
-        delivered = sum(1 for stop in stops if stop.status == DeliveryRequestStatus.DELIVERED)
-        failed = sum(1 for stop in stops if stop.status == DeliveryRequestStatus.FAILED)
+        states = Counter(stop_state(stop) for stop in stops)
+        delivered = states[StopState.DELIVERED]
+        failed = states[StopState.FAILED]
+        attempted = states[StopState.ATTEMPTED]
         next_index = next(
             (index for index, stop in enumerate(stops) if not is_finished(stop)), None
         )
@@ -97,7 +115,8 @@ class CourierSummaryService:
             total_stops=len(stops),
             delivered=delivered,
             failed=failed,
-            remaining=len(stops) - delivered - failed,
+            attempted=attempted,
+            remaining=len(stops) - delivered - failed - attempted,
             next_stop=(
                 self._next_stop(stops[next_index], next_index + 1, requests)
                 if next_index is not None

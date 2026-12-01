@@ -208,6 +208,10 @@
     {
       "key": "ai_speech_token",
       "value": ""
+    },
+    {
+      "key": "delivery_attempt_id",
+      "value": ""
     }
   ],
   "item": [
@@ -14019,7 +14023,7 @@
                         }
                       ]
                     },
-                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Accepted deliveries pinned on this route; `delivery_date` defaults to today. Each stop carries `stop_number` and `stop_count`: finished stops (delivered, failed) first in finish order, then open stops by position along the route line (start to end); addresses without a map pin go last."
+                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Every stop of the route for `delivery_date` (default today), nothing hidden. `stop_state`: open (to deliver), delivered, failed (last attempt or refusal; order cancelled), attempted (a failed attempt that day; the stop was rescheduled to `rescheduled_to`, and `attempted_at` says when). An attempted stop also appears as open on its new day. Numbering (`stop_number`/`stop_count`): finished stops (delivered, failed, attempted) first in the order they finished, then open stops along the route line (start to end); addresses without a map pin go last. Requests not accepted yet are listed last with stop_state pending and no stop number."
                   }
                 },
                 {
@@ -14048,6 +14052,33 @@
                   }
                 },
                 {
+                  "name": "Get failed attempt photo",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-requests/{{delivery_request_id}}/attempts/{{delivery_attempt_id}}/photo",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-requests",
+                        "{{delivery_request_id}}",
+                        "attempts",
+                        "{{delivery_attempt_id}}",
+                        "photo"
+                      ]
+                    },
+                    "description": "Verified Promoter: a delivery request that belongs to you. Returns the photo attached to a failed delivery attempt as raw image bytes (image/jpeg, image/png or image/webp), not JSON. Use the attempt `id` from the `attempts` list, and only when that attempt's `photo_available` is true. 404 'No photo for this delivery attempt' when there is no photo or the attempt is not yours."
+                  }
+                },
+                {
                   "name": "Team cash collected",
                   "request": {
                     "method": "GET",
@@ -14058,7 +14089,7 @@
                       }
                     ],
                     "url": {
-                      "raw": "{{base_url}}/me/delivery-cash?collected_on=2026-11-30",
+                      "raw": "{{base_url}}/me/delivery-cash",
                       "host": [
                         "{{base_url}}"
                       ],
@@ -14069,11 +14100,22 @@
                       "query": [
                         {
                           "key": "collected_on",
-                          "value": "2026-11-30"
+                          "value": "2026-11-30",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-01",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30",
+                          "disabled": true
                         }
                       ]
                     },
-                    "description": "Verified Promoter. COD cash your couriers collected on `collected_on` (default today), with a total per courier."
+                    "description": "Verified Promoter. COD cash your couriers collected, with a total per courier. Date filter: either `collected_on` (one day) or `date_from`/`date_to` (inclusive, either end optional); mixing both forms, or date_from after date_to, returns 422. No filter means today. The response echoes `date_from`/`date_to`; `collected_on` is null when the filter spans more than one day."
                   }
                 },
                 {
@@ -14164,10 +14206,20 @@
                         {
                           "key": "page_size",
                           "value": "20"
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-01",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30",
+                          "disabled": true
                         }
                       ]
                     },
-                    "description": "Verified Promoter. Cash handovers you confirmed, newest first. `courier_id` is optional."
+                    "description": "Verified Promoter. Cash handovers you confirmed, newest first. `courier_id` is optional. Optional `date_from`/`date_to` (inclusive, either end optional) filter by the day the cash was received; no filter lists all; date_from after date_to returns 422."
                   }
                 }
               ]
@@ -14415,6 +14467,34 @@
                     },
                     "description": "The buyer of the order. Returns the photo the delivery person took at handover, once the order is delivered."
                   }
+                },
+                {
+                  "name": "Get failed attempt photo",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/orders/{{order_id}}/delivery/attempts/{{delivery_attempt_id}}/photo",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "orders",
+                        "{{order_id}}",
+                        "delivery",
+                        "attempts",
+                        "{{delivery_attempt_id}}",
+                        "photo"
+                      ]
+                    },
+                    "description": "Customer: your own order (takes the order id). Returns the photo attached to a failed delivery attempt as raw image bytes (image/jpeg, image/png or image/webp), not JSON. Use the attempt `id` from the `attempts` list, and only when that attempt's `photo_available` is true. 404 'No photo for this delivery attempt' when there is no photo or the attempt is not yours."
+                  }
                 }
               ]
             },
@@ -14457,7 +14537,7 @@
                       }
                     ],
                     "url": {
-                      "raw": "{{base_url}}/me/courier/summary?delivery_date=2026-11-30",
+                      "raw": "{{base_url}}/me/courier/summary",
                       "host": [
                         "{{base_url}}"
                       ],
@@ -14469,11 +14549,22 @@
                       "query": [
                         {
                           "key": "delivery_date",
-                          "value": "2026-11-30"
+                          "value": "2026-11-30",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-01",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30",
+                          "disabled": true
                         }
                       ]
                     },
-                    "description": "Delivery team member only. Home screen data for `delivery_date` (default today): counts (to_deliver, delivered, failed, cancelled), COD cash collected, and each route with stops that day: state (not_started, in_progress, completed), stop totals and the next stop."
+                    "description": "Delivery team member only. Home screen data. Date filter: either `delivery_date` (one day) or `date_from`/`date_to` (inclusive, either end optional); sending both forms, or date_from after date_to, returns 422. No filter means today. counts (to_deliver, delivered, failed, attempted = failed attempts that were rescheduled, cancelled) and COD cash collected cover the whole filter; `routes` (state not_started/in_progress/completed, stop totals incl. attempted, next stop) always shows one day, returned as `delivery_date`: date_to, else today. The response echoes `date_from` and `date_to`."
                   }
                 },
                 {
@@ -14523,6 +14614,39 @@
                       ]
                     },
                     "description": "Delivery team member only; Promoters, admins and every other role get 403. One of your assigned routes; 404 for any other route. `active_run` is set while the route is running."
+                  }
+                },
+                {
+                  "name": "My route stops",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/routes/{{delivery_route_id}}/stops",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "routes",
+                        "{{delivery_route_id}}",
+                        "stops"
+                      ],
+                      "query": [
+                        {
+                          "key": "delivery_date",
+                          "value": "2026-12-01",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Delivery team member only; 404 for a route not assigned to you. Use this for the route map. Every stop of the route for `delivery_date` (default today), nothing hidden. `stop_state`: open (to deliver), delivered, failed (last attempt or refusal; order cancelled), attempted (a failed attempt that day; the stop was rescheduled to `rescheduled_to`, and `attempted_at` says when). An attempted stop also appears as open on its new day. Numbering (`stop_number`/`stop_count`): finished stops (delivered, failed, attempted) first in the order they finished, then open stops along the route line (start to end); addresses without a map pin go last."
                   }
                 },
                 {
@@ -14588,7 +14712,7 @@
                       }
                     ],
                     "url": {
-                      "raw": "{{base_url}}/me/courier/requests?status=accepted&delivery_date=2026-11-14",
+                      "raw": "{{base_url}}/me/courier/requests",
                       "host": [
                         "{{base_url}}"
                       ],
@@ -14607,10 +14731,20 @@
                           "key": "delivery_date",
                           "value": "2026-11-14",
                           "disabled": true
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-01",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30",
+                          "disabled": true
                         }
                       ]
                     },
-                    "description": "Delivery team member only; Promoters, admins and every other role get 403. Delivery requests on your assigned routes. Optional filters: `status` (requested, accepted, rejected, expired, cancelled) and `delivery_date` (YYYY-MM-DD). Each stop carries `stop_number` and `stop_count`: finished stops (delivered, failed) first in finish order, then open stops by position along the route line (start to end); addresses without a map pin go last. Stops belong to the courier who was assigned when they were accepted (or who worked them), so history stays with you after the route is moved to someone else."
+                    "description": "Delivery team member only; Promoters, admins and every other role get 403. Delivery requests on your assigned routes. Optional filters: `status` (requested, accepted, delivered, failed, awaiting_payment, rejected, expired, cancelled) and either `delivery_date` (YYYY-MM-DD) or `date_from`/`date_to` (inclusive, either end optional; mixing both forms or date_from after date_to returns 422). Each stop carries `stop_number` and `stop_count`: finished stops (delivered, failed) first in finish order, then open stops by position along the route line (start to end); addresses without a map pin go last. Stops belong to the courier who was assigned when they were accepted (or who worked them), so history stays with you after the route is moved to someone else."
                   }
                 },
                 {
@@ -14767,7 +14901,7 @@
                       }
                     ],
                     "url": {
-                      "raw": "{{base_url}}/me/courier/cash?collected_on=2026-11-30",
+                      "raw": "{{base_url}}/me/courier/cash",
                       "host": [
                         "{{base_url}}"
                       ],
@@ -14779,11 +14913,22 @@
                       "query": [
                         {
                           "key": "collected_on",
-                          "value": "2026-11-30"
+                          "value": "2026-11-30",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-01",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30",
+                          "disabled": true
                         }
                       ]
                     },
-                    "description": "Delivery team member. COD cash collected on `collected_on` (default today)."
+                    "description": "Delivery team member. COD cash you collected. Date filter: either `collected_on` (one day) or `date_from`/`date_to` (inclusive, either end optional); mixing both forms, or date_from after date_to, returns 422. No filter means today. The response echoes `date_from`/`date_to`; `collected_on` is null when the filter spans more than one day."
                   }
                 },
                 {
@@ -14840,10 +14985,20 @@
                         {
                           "key": "page_size",
                           "value": "20"
+                        },
+                        {
+                          "key": "date_from",
+                          "value": "2026-11-01",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date_to",
+                          "value": "2026-11-30",
+                          "disabled": true
                         }
                       ]
                     },
-                    "description": "Delivery Team member. Cash your Promoter confirmed receiving from you, newest first."
+                    "description": "Delivery Team member. Cash your Promoter confirmed receiving from you, newest first. Optional `date_from`/`date_to` (inclusive, either end optional) filter by the day the cash was received; no filter lists all; date_from after date_to returns 422."
                   }
                 },
                 {
@@ -14870,6 +15025,34 @@
                       ]
                     },
                     "description": "Delivery team member. Returns the proof photo of a delivery you completed."
+                  }
+                },
+                {
+                  "name": "Get failed attempt photo",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/requests/{{delivery_request_id}}/attempts/{{delivery_attempt_id}}/photo",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "requests",
+                        "{{delivery_request_id}}",
+                        "attempts",
+                        "{{delivery_attempt_id}}",
+                        "photo"
+                      ]
+                    },
+                    "description": "Delivery team member: a request assigned to you. Returns the photo attached to a failed delivery attempt as raw image bytes (image/jpeg, image/png or image/webp), not JSON. Use the attempt `id` from the `attempts` list, and only when that attempt's `photo_available` is true. 404 'No photo for this delivery attempt' when there is no photo or the attempt is not yours."
                   }
                 }
               ]

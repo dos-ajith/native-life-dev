@@ -1,13 +1,16 @@
 import enum
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.core.messages import DeliveryTeamMessages
 from app.models.delivery_request import DeliveryRequestStatus
 from app.models.order import DeliveryOption, PaymentMethod
 from app.schemas.base import BaseReadSchema
+from app.schemas.date_range import DateRange
 from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import DeliveryRouteRead, GeoPoint
 from app.schemas.delivery_vehicle import DeliveryVehicleRead
@@ -30,11 +33,29 @@ class CourierProfileRead(BaseModel):
     courier_pay_per_delivery: Decimal | None
 
 
-class CourierRequestListQuery(BaseModel):
+class CourierDateFilter(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    status: DeliveryRequestStatus | None = None
     delivery_date: date | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def _consistent_dates(self) -> Self:
+        if self.delivery_date and (self.date_from or self.date_to):
+            raise ValueError(DeliveryTeamMessages.DATE_FILTERS_CONFLICT)
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError(DeliveryTeamMessages.DATE_RANGE_INVALID)
+        return self
+
+    def period(self) -> DateRange:
+        if self.delivery_date is not None:
+            return DateRange(self.delivery_date, self.delivery_date)
+        return DateRange(self.date_from, self.date_to)
+
+
+class CourierRequestListQuery(CourierDateFilter):
+    status: DeliveryRequestStatus | None = None
 
 
 class CourierRequestRead(BaseReadSchema):
@@ -69,10 +90,8 @@ class RouteState(enum.StrEnum):
     COMPLETED = "completed"
 
 
-class CourierSummaryQuery(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    delivery_date: date | None = None
+class CourierSummaryQuery(CourierDateFilter):
+    pass
 
 
 class CourierNextStopRead(BaseModel):
@@ -94,6 +113,7 @@ class CourierRouteSummaryRead(BaseReadSchema):
     total_stops: int
     delivered: int
     failed: int
+    attempted: int
     remaining: int
     next_stop: CourierNextStopRead | None
 
@@ -102,6 +122,7 @@ class CourierStopCountsRead(BaseModel):
     to_deliver: int
     delivered: int
     failed: int
+    attempted: int
     cancelled: int
 
 
@@ -112,6 +133,8 @@ class CourierCashSummaryRead(BaseModel):
 
 class CourierSummaryRead(BaseModel):
     delivery_date: date
+    date_from: date | None
+    date_to: date | None
     counts: CourierStopCountsRead
     cash_collected: CourierCashSummaryRead
     routes: list[CourierRouteSummaryRead]

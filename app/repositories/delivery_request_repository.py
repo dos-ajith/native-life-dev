@@ -1,11 +1,12 @@
 from collections.abc import Collection
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.models.delivery_attempt import DeliveryAttempt
 from app.models.delivery_request import (
     ACTIVE_REQUEST_STATUSES,
     DeliveryRequest,
@@ -157,13 +158,19 @@ class DeliveryRequestRepository:
         )
 
     def list_for_courier(
-        self, courier_id: UUID, status: DeliveryRequestStatus | None, delivery_date: date | None
+        self,
+        courier_id: UUID,
+        status: DeliveryRequestStatus | None,
+        date_from: date | None,
+        date_to: date | None,
     ) -> list[DeliveryRequest]:
         query = self._courier_requests(courier_id)
         if status is not None:
             query = query.where(DeliveryRequest.status == status)
-        if delivery_date is not None:
-            query = query.where(DeliveryRequest.delivery_date == delivery_date)
+        if date_from is not None:
+            query = query.where(DeliveryRequest.delivery_date >= date_from)
+        if date_to is not None:
+            query = query.where(DeliveryRequest.delivery_date <= date_to)
         return list(
             self._db.scalars(
                 query.order_by(DeliveryRequest.delivery_date, DeliveryRequest.created_at)
@@ -233,30 +240,67 @@ class DeliveryRequestRepository:
             for request, fraction in rows
         ]
 
+    def route_attempted_positions(
+        self, route_id: UUID, attempt_day: date
+    ) -> list[tuple[DeliveryRequest, float | None, datetime]]:
+        start = datetime.combine(attempt_day, time.min)
+        position = func.ST_LineLocatePoint(coverage_path(), Order.shipping_location)
+        attempted_at = func.max(DeliveryAttempt.attempted_at)
+        rows = self._db.execute(
+            select(DeliveryRequest, position, attempted_at)
+            .join(Order, Order.id == DeliveryRequest.order_id)
+            .join(DeliveryRoute, DeliveryRoute.id == DeliveryRequest.route_id)
+            .join(DeliveryAttempt, DeliveryAttempt.delivery_request_id == DeliveryRequest.id)
+            .where(
+                DeliveryRequest.route_id == route_id,
+                DeliveryRequest.delivery_date != attempt_day,
+                DeliveryAttempt.attempted_at >= start,
+                DeliveryAttempt.attempted_at < start + timedelta(days=1),
+            )
+            .group_by(DeliveryRequest.id, Order.id, DeliveryRoute.id)
+        )
+        return [
+            (request, float(fraction) if fraction is not None else None, at)
+            for request, fraction, at in rows
+        ]
+
+    def count_rescheduled_attempts_by_courier(
+        self, courier_id: UUID, start: datetime | None, end: datetime | None
+    ) -> int:
+        query = (
+            select(func.count())
+            .select_from(DeliveryAttempt)
+            .join(DeliveryRequest, DeliveryRequest.id == DeliveryAttempt.delivery_request_id)
+            .where(
+                DeliveryAttempt.courier_id == courier_id,
+                func.date(DeliveryAttempt.attempted_at) != DeliveryRequest.delivery_date,
+            )
+        )
+        if start is not None:
+            query = query.where(DeliveryAttempt.attempted_at >= start)
+        if end is not None:
+            query = query.where(DeliveryAttempt.attempted_at < end)
+        return self._db.scalar(query) or 0
+
     def list_cash_collected_by_courier(
-        self, courier_id: UUID, start: datetime, end: datetime
+        self, courier_id: UUID, start: datetime | None, end: datetime | None
     ) -> list[DeliveryRequest]:
         return self._cash_collected(DeliveryRequest.delivered_by_id == courier_id, start, end)
 
     def list_cash_collected_for_promoter(
-        self, promoter_id: UUID, start: datetime, end: datetime
+        self, promoter_id: UUID, start: datetime | None, end: datetime | None
     ) -> list[DeliveryRequest]:
         return self._cash_collected(DeliveryRequest.promoter_id == promoter_id, start, end)
 
     def _cash_collected(
-        self, scope: ColumnElement[bool], start: datetime, end: datetime
+        self, scope: ColumnElement[bool], start: datetime | None, end: datetime | None
     ) -> list[DeliveryRequest]:
-        return list(
-            self._db.scalars(
-                select(DeliveryRequest)
-                .where(
-                    scope,
-                    DeliveryRequest.cash_collected_at >= start,
-                    DeliveryRequest.cash_collected_at < end,
-                )
-                .order_by(DeliveryRequest.cash_collected_at)
-            )
-        )
+        query = select(DeliveryRequest).where(scope, DeliveryRequest.cash_collected_at.is_not(None))
+        if start is not None:
+            query = query.where(DeliveryRequest.cash_collected_at >= start)
+        if end is not None:
+            query = query.where(DeliveryRequest.cash_collected_at < end)
+        return list(self._db.scalars(query.order_by(DeliveryRequest.cash_collected_at)))
 
     def list_cash_in_hand_of_courier(self, courier_id: UUID) -> list[DeliveryRequest]:
         return self._cash_in_hand(DeliveryRequest.delivered_by_id == courier_id)

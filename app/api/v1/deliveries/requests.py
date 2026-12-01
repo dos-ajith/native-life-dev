@@ -30,6 +30,7 @@ from app.services.delivery_cash_handover_service import DeliveryCashHandoverServ
 from app.services.delivery_cash_service import DeliveryCashService
 from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_request_service import DeliveryRequestService
+from app.services.route_stops_service import RouteStopsService
 
 router = APIRouter(tags=[ApiTag.DELIVERY_REQUESTS])
 
@@ -79,7 +80,7 @@ def list_route_stops(
     current_user: VerifiedPromoterDep,
     query: Annotated[DeliveryStopsQuery, Query()],
 ) -> SuccessResponse[list[DeliveryStopRead]]:
-    stops = DeliveryRequestService(db).stops(route_id, query.delivery_date, current_user)
+    stops = RouteStopsService(db).for_promoter(route_id, query.delivery_date, current_user)
     return SuccessResponse(message=DeliveryRequestMessages.STOPS_RETRIEVED, data=stops)
 
 
@@ -91,6 +92,14 @@ def get_delivery_request_proof(
     return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
 
 
+@router.get("/me/delivery-requests/{request_id}/attempts/{attempt_id}/photo")
+def get_delivery_attempt_photo(
+    request_id: UUID, attempt_id: UUID, db: DbSessionDep, current_user: VerifiedPromoterDep
+) -> FileResponse:
+    path = DeliveryProofService(db).attempt_photo_for_promoter(request_id, attempt_id, current_user)
+    return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
+
+
 @router.get("/me/delivery-cash", response_model=SuccessResponse[CashCollectedRead])
 def get_team_cash_collected(
     db: DbSessionDep,
@@ -99,7 +108,7 @@ def get_team_cash_collected(
 ) -> SuccessResponse[CashCollectedRead]:
     return SuccessResponse(
         message=DeliveryRequestMessages.CASH_RETRIEVED,
-        data=DeliveryCashService(db).for_promoter(current_user, query.collected_on),
+        data=DeliveryCashService(db).for_promoter(current_user, query.period()),
     )
 
 

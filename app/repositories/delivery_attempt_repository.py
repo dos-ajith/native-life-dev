@@ -15,6 +15,9 @@ class DeliveryAttemptRepository:
         self._db.flush()
         return attempt
 
+    def get(self, attempt_id: UUID) -> DeliveryAttempt | None:
+        return self._db.get(DeliveryAttempt, attempt_id)
+
     def list_for_request(self, request_id: UUID) -> list[DeliveryAttempt]:
         stmt = (
             select(DeliveryAttempt)

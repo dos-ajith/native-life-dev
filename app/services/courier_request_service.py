@@ -14,6 +14,7 @@ from app.repositories.delivery_request_repository import DeliveryRequestReposito
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.repositories.order_repository import OrderRepository
 from app.schemas.courier import CourierRequestRead
+from app.schemas.date_range import DateRange
 from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
 from app.services.stop_sequence import UNNUMBERED_LAST, StopNumber, StopSequencer
@@ -47,9 +48,11 @@ class CourierRequestService:
         self._sequencer = StopSequencer(db)
 
     def list_for(
-        self, actor: User, status: DeliveryRequestStatus | None, delivery_date: date | None
+        self, actor: User, status: DeliveryRequestStatus | None, period: DateRange
     ) -> list[CourierRequestRead]:
-        requests = self._requests.list_for_courier(actor.id, status, delivery_date)
+        requests = self._requests.list_for_courier(
+            actor.id, status, period.date_from, period.date_to
+        )
         numbers = self._sequencer.numbers_for(requests)
         reads = [self._read(request, numbers.get(request.id)) for request in requests]
         return sorted(reads, key=_listing_key)
@@ -94,7 +97,7 @@ class CourierRequestService:
             cash_collected_amount=request.cash_collected_amount,
             attempt_count=request.attempt_count,
             attempts=[
-                DeliveryAttemptRead.model_validate(attempt)
+                DeliveryAttemptRead.of(attempt)
                 for attempt in self._attempts.list_for_request(request.id)
             ],
             stop_number=stop.number if stop is not None else None,

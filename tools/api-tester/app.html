@@ -324,6 +324,7 @@ function saveTokens(data) {
 
 function clearSession() {
   realtimeDisconnect();
+  stopLocationSharing();
   store.access = '';
   store.refresh = '';
   persist();
@@ -3528,6 +3529,26 @@ const RIDER_ICON = L.divIcon({
   iconAnchor: [RIDER_ICON_SIZE_PX / 2, RIDER_ICON_SIZE_PX / 2],
 });
 const PENDING_STOP_STYLE ={ radius: 9, color: '#e65100', fillColor: '#ffb74d', fillOpacity: 0.9, weight: 2, dashArray: '3' };
+const STOP_STATE_STYLES = {
+  open: STOP_STYLE,
+  delivered: { radius: 9, color: '#1b5e20', fillColor: '#43a047', fillOpacity: 0.9, weight: 2 },
+  failed: { radius: 9, color: '#212121', fillColor: '#757575', fillOpacity: 0.9, weight: 2 },
+  attempted: { radius: 9, color: '#4a148c', fillColor: '#ab47bc', fillOpacity: 0.9, weight: 2 },
+  pending: PENDING_STOP_STYLE,
+};
+const STOP_STATE_LABELS = { open: 'To deliver', delivered: 'Delivered', failed: 'Failed (returned to seller)', attempted: 'Attempted, rescheduled', pending: 'Waiting for promoter' };
+
+function stopStateText(stop) {
+  if (stop.stop_state === 'attempted') return `Attempted ${formatDate(stop.attempted_at)} · rescheduled to ${stop.rescheduled_to}`;
+  return STOP_STATE_LABELS[stop.stop_state] || stop.request_status;
+}
+
+function stopLegend(states) {
+  return h('div', { className: 'row wrap', style: 'gap:10px;font-size:12px;margin:4px 0' },
+    states.map((state) => h('span', { style: 'display:inline-flex;align-items:center;gap:4px' },
+      h('span', { style: `display:inline-block;width:12px;height:12px;border-radius:50%;background:${STOP_STATE_STYLES[state].fillColor};border:2px solid ${STOP_STATE_STYLES[state].color}` }),
+      STOP_STATE_LABELS[state])));
+}
 
 function newMap(container) {
   const map = L.map(container, { attributionControl: false });
@@ -3856,6 +3877,7 @@ const SETTINGS_SECTIONS = [
     { name: 'messages', label: 'Messages' },
     { name: 'ai_updates', label: 'AI updates' },
     { name: 'system_updates', label: 'System updates (approvals, reviews, orders)' },
+    { name: 'delivery_alerts', label: 'Delivery alerts (new stops, route changes)' },
   ] },
   { key: 'privacy', title: 'Privacy', fields: [
     { name: 'profile_visibility', label: 'Profile visibility', options: ['public', 'private'] },
@@ -3896,9 +3918,9 @@ function settingInput(field, value) {
   return { el: box, read: () => box.checked };
 }
 
-async function mySettingsScreen() {
+async function mySettingsScreen(onBack = () => homeScreen('profile')) {
   const content = h('div', {});
-  screenOf(backBar('Settings', () => homeScreen('profile')), content);
+  screenOf(backBar('Settings', onBack), content);
   const res = await api('GET', '/me/settings');
   if (!res.ok) {
     content.append(h('div', { className: 'err', textContent: errorText(res) }));
@@ -4940,6 +4962,7 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'))
       h('strong', { textContent: `Handover OTP: ${delivery.handover_otp}` }),
       h('div', { className: 'hint', textContent: `Your order is out for delivery. Read this code to the delivery person only when you have your parcel. Valid until ${formatDate(delivery.handover_otp_expires_at)}.` })));
   }
+  info.append(attemptsCard(delivery.attempts, (attemptId) => `/me/orders/${order.id}/delivery/attempts/${attemptId}/photo`));
   if (delivery.status === 'delivered') {
     info.append(h('div', { className: 'card' },
       h('strong', { textContent: `Delivered ${formatDate(delivery.delivered_at)}` }),
@@ -5076,6 +5099,8 @@ function deliveryRequestCard(request, routes, reload) {
     request.status === 'requested' ? h('div', { className: 'meta', textContent: `Respond by ${formatDate(request.expires_at)}` }) : '',
     request.route_name ? h('div', { className: 'meta', textContent: `Route: ${request.route_name}` }) : '',
     needsRoute ? h('div', {}, h('label', { textContent: 'Serve with route' }), routeSelect) : '',
+    request.proof_available ? photoOnDemand('Show delivery proof', `/me/delivery-requests/${request.id}/proof`) : '',
+    attemptsCard(request.attempts, (attemptId) => `/me/delivery-requests/${request.id}/attempts/${attemptId}/photo`),
     request.destination ? h('button', { type: 'button', textContent: 'Show customer location', onclick: showMap }) : '',
     map,
     h('div', { className: 'row wrap' }, buttons),
@@ -5439,6 +5464,96 @@ async function myVehiclesScreen(onBack = () => homeScreen('profile')) {
   await load();
 }
 
+const SELF_DELIVERED_LABEL = 'Delivered by you';
+
+function courierLabel(item) {
+  return item.courier_name || SELF_DELIVERED_LABEL;
+}
+
+function teamCashCollectionCard(item) {
+  return h('div', { className: 'card' },
+    h('strong', { textContent: `${item.order_number} · ${money(item.amount, item.currency)}` }),
+    h('div', { className: 'meta', textContent: `${courierLabel(item)} · ${item.customer_name} · collected ${formatDate(item.collected_at)} · ${item.handover_id ? 'handed over' : 'not handed over'}` }));
+}
+
+function teamCashHandoverCard(item) {
+  return h('div', { className: 'card' },
+    h('strong', { textContent: `${courierLabel(item)} · ${money(item.amount, item.currency)}` }),
+    h('div', { className: 'meta', textContent: `${item.collection_count} order${item.collection_count === 1 ? '' : 's'} · received ${formatDate(item.received_at)}` }));
+}
+
+function teamCashInHandCard(courier, reload) {
+  const message = h('div', { className: 'err' });
+  const receive = courier.courier_id ? h('button', {
+    className: 'primary',
+    type: 'button',
+    textContent: `Receive ${courier.total}`,
+    onclick: async () => {
+      if (!window.confirm(`Record that you received ${courier.total} in cash from ${courier.courier_name}?`)) return;
+      message.textContent = '';
+      receive.disabled = true;
+      const res = await api('POST', '/me/delivery-cash/handovers', { json: { courier_id: courier.courier_id, amount: courier.total } });
+      receive.disabled = false;
+      if (res.ok) reload(`${res.message}: ${money(res.data.amount, res.data.currency)} from ${courierLabel(res.data)}.`);
+      else message.textContent = errorText(res);
+    },
+  }) : '';
+  return h('div', { className: 'card stack' },
+    h('strong', { textContent: `${courierLabel(courier)} · ${courier.total} from ${courier.count} order${courier.count === 1 ? '' : 's'}` }),
+    courier.courier_id ? h('div', { className: 'hint', textContent: 'Receiving takes all of this courier\'s cash in hand. If they deliver another cash order meanwhile, refresh and try again.' }) : h('div', { className: 'hint', textContent: 'Cash you collected yourself needs no handover.' }),
+    receive,
+    message);
+}
+
+async function teamCashScreen(notice = '') {
+  const inHand = h('div', {});
+  const collected = h('div', {});
+  const handovers = h('div', {});
+  const courierFilter = h('select', {}, h('option', { value: '', textContent: 'All couriers' }));
+  const loadCollected = async () => {
+    collected.replaceChildren();
+    const res = await api('GET', withQuery('/me/delivery-cash', range.params()));
+    if (!res.ok) {
+      collected.append(h('div', { className: 'err', textContent: errorText(res) }));
+      return;
+    }
+    collected.append(
+      h('div', { className: 'card' },
+        h('strong', { textContent: `Collected ${rangeText(res.data.date_from, res.data.date_to)}: ${res.data.total} from ${res.data.count} order${res.data.count === 1 ? '' : 's'}` }),
+        ...res.data.couriers.map((courier) => h('div', { className: 'meta', textContent: `${courierLabel(courier)}: ${courier.total} (${courier.count})` }))),
+      ...res.data.collections.map(teamCashCollectionCard));
+  };
+  const loadHandovers = () => {
+    handovers.replaceChildren();
+    pagedList(handovers, withQuery('/me/delivery-cash/handovers', { courier_id: courierFilter.value, ...handoverRange.params() }), teamCashHandoverCard, { empty: 'No handovers in this range.' });
+  };
+  const range = dateRangeFilter(loadCollected);
+  const handoverRange = dateRangeFilter(loadHandovers);
+  courierFilter.onchange = loadHandovers;
+  screenOf(
+    backBar('Team cash & handovers', () => homeScreen('profile')),
+    h('div', { className: 'hint', textContent: 'Cash on delivery stays with the courier until you record that you received it here.' }),
+    notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
+    h('h3', { textContent: 'In hand with couriers', style: 'margin:12px 0 4px' }), inHand,
+    h('h3', { textContent: 'Collected', style: 'margin:16px 0 4px' }),
+    h('div', { className: 'hint', textContent: 'Empty = today.' }),
+    range.el, collected,
+    h('div', { className: 'row', style: 'margin:16px 0 4px' }, h('h3', { textContent: 'Handovers', style: 'margin:0' }), h('span', { className: 'fit' }, courierFilter)),
+    h('div', { className: 'hint', textContent: 'Filters by the day you received the cash. Empty = all.' }),
+    handoverRange.el, handovers);
+  const [res, team] = await Promise.all([api('GET', '/me/delivery-cash/in-hand'), api('GET', '/delivery-team')]);
+  if (team.ok) team.data.forEach((member) => courierFilter.append(h('option', { value: member.id, textContent: `${member.first_name} ${member.last_name}` })));
+  if (!res.ok) inHand.append(h('div', { className: 'err', textContent: errorText(res) }));
+  else if (!res.data.couriers.length) inHand.append(h('div', { className: 'hint', textContent: 'No cash is waiting to be handed over.' }));
+  else {
+    inHand.append(
+      h('div', { className: 'meta', textContent: `Total ${res.data.total} from ${res.data.count} order${res.data.count === 1 ? '' : 's'}` }),
+      ...res.data.couriers.map((courier) => teamCashInHandCard(courier, teamCashScreen)));
+  }
+  await loadCollected();
+  loadHandovers();
+}
+
 async function teamVehiclesScreen() {
   const list = h('div', {});
   screenOf(
@@ -5497,16 +5612,18 @@ function routePreviewScreen(route, onBack = myRoutesScreen, deliveryDate = '') {
       stopsBox.append(h('div', { className: 'err', textContent: errorText(res) }));
       return;
     }
-    if (!res.data.length) stopsBox.append(h('div', { className: 'hint', textContent: 'No accepted deliveries on this day.' }));
-    res.data.forEach((stop, index) => {
+    stopsBox.append(stopLegend(['open', 'delivered', 'attempted', 'failed', 'pending']));
+    if (!res.data.length) stopsBox.append(h('div', { className: 'hint', textContent: 'No stops on this day.' }));
+    res.data.forEach((stop) => {
+      const number = stop.stop_number ? `${stop.stop_number}. ` : '';
       if (stop.destination) {
-        const pending = stop.request_status === 'requested';
-        L.circleMarker([stop.destination.latitude, stop.destination.longitude], pending ? PENDING_STOP_STYLE : STOP_STYLE).addTo(stopLayer)
-          .bindTooltip(`${index + 1}. ${stop.customer_name}${pending ? ' (waiting for your answer)' : ''}`, { permanent: true, direction: 'top' });
+        L.circleMarker([stop.destination.latitude, stop.destination.longitude], STOP_STATE_STYLES[stop.stop_state] || STOP_STYLE).addTo(stopLayer)
+          .bindTooltip(`${number}${stop.customer_name} · ${STOP_STATE_LABELS[stop.stop_state] || stop.stop_state}`, { permanent: true, direction: 'top' });
       }
       stopsBox.append(h('div', { className: 'card' },
-        h('strong', { textContent: `${index + 1}. ${stop.order_number} · ${stop.customer_name}` }),
-        h('div', { className: 'meta', textContent: `${stop.request_status === 'requested' ? 'Waiting for your answer' : 'Accepted'} · order ${stop.order_status}${stop.customer_phone ? ` · ${stop.customer_phone}` : ''}` }),
+        h('strong', { textContent: `${number}${stop.order_number} · ${stop.customer_name}` }),
+        h('div', { className: 'meta', style: `font-weight:600;color:${(STOP_STATE_STYLES[stop.stop_state] || STOP_STYLE).color}`, textContent: stopStateText(stop) }),
+        h('div', { className: 'meta', textContent: `Order ${stop.order_status}${stop.customer_phone ? ` · ${stop.customer_phone}` : ''}` }),
         stop.shipping_address ? h('div', { className: 'meta', textContent: stop.shipping_address }) : ''));
     });
   };
@@ -5663,16 +5780,48 @@ async function routeCreateScreen() {
 
 const DELIVERY_TEAM_ROLE_SLUG = 'delivery-team';
 const DELIVERY_TEAM_CREATE_PERMISSION = 'delivery_team.create';
-const REQUEST_STATUS_FILTERS = ['', 'requested', 'accepted', 'rejected', 'expired', 'cancelled'];
+const REQUEST_STATUS_FILTERS = ['', 'requested', 'accepted', 'delivered', 'failed', 'awaiting_payment', 'rejected', 'expired', 'cancelled'];
 
 function isDeliveryTeamMember(user) {
   return user.roles.some((role) => role.slug === DELIVERY_TEAM_ROLE_SLUG);
 }
 
+const FEE_STEP = '0.01';
+
 function teamMemberCard(member) {
-  return h('div', { className: 'card' },
+  const pay = h('input', { type: 'number', min: '0', step: FEE_STEP, placeholder: 'Pay per delivery', value: member.courier_pay_per_delivery ?? '' });
+  const message = h('div', { className: 'err' });
+  const card = h('div', { className: 'card stack' });
+  const savePay = async (button, value) => {
+    message.textContent = '';
+    button.disabled = true;
+    const res = await api('PUT', `/delivery-team/${member.id}/pay`, { json: { courier_pay_per_delivery: value } });
+    button.disabled = false;
+    if (!res.ok) {
+      message.textContent = errorText(res);
+      return;
+    }
+    const updated = teamMemberCard(res.data);
+    updated.append(h('div', { className: 'ok', textContent: res.message }));
+    card.replaceWith(updated);
+  };
+  const save = h('button', { type: 'button', textContent: 'Save pay' });
+  save.onclick = () => {
+    if (pay.value === '' || Number(pay.value) < 0) {
+      message.textContent = 'Enter an amount of 0 or more, or use Clear.';
+      return;
+    }
+    savePay(save, pay.value);
+  };
+  const clear = h('button', { type: 'button', textContent: 'Clear', disabled: member.courier_pay_per_delivery == null });
+  clear.onclick = () => savePay(clear, null);
+  card.append(
     h('strong', { textContent: `${member.first_name} ${member.last_name}` }),
-    h('div', { className: 'meta', textContent: [member.email, member.phone, member.status].filter(Boolean).join(' · ') }));
+    h('div', { className: 'meta', textContent: [member.email, member.phone, member.status].filter(Boolean).join(' · ') }),
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: member.courier_pay_per_delivery != null ? `Pay per delivery: ${member.courier_pay_per_delivery}` : 'Pay per delivery: not set' }),
+    h('div', { className: 'row' }, pay, h('span', { className: 'fit' }, save), h('span', { className: 'fit' }, clear)),
+    message);
+  return card;
 }
 
 async function deliveryTeamScreen() {
@@ -5694,6 +5843,7 @@ async function deliveryTeamScreen() {
       return;
     }
     if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'No team members yet. Add your first one above.' }));
+    else list.append(h('div', { className: 'hint', textContent: 'Pay per delivery is the fixed amount the platform pays a courier for each delivery they complete, taken out of the delivery fee. It applies to deliveries completed after you save it.' }));
     res.data.forEach((member) => list.append(teamMemberCard(member)));
   };
   const owner = admin
@@ -5737,33 +5887,160 @@ async function deliveryTeamScreen() {
   promoters.data.forEach((item) => promoter.append(h('option', { value: item.id, textContent: `${item.first_name} ${item.last_name} · ${item.email}` })));
 }
 
-function courierRouteCard(route) {
+const DELIVERY_FAILURE_REASONS = [
+  { value: 'customer_not_available', label: 'Customer not available' },
+  { value: 'customer_unreachable', label: 'Customer unreachable (phone)' },
+  { value: 'wrong_address', label: 'Wrong address' },
+  { value: 'customer_refused', label: 'Customer refused the parcel' },
+  { value: 'other', label: 'Other (note required)' },
+];
+const FAILURE_REASON_LABELS = Object.fromEntries(DELIVERY_FAILURE_REASONS.map((reason) => [reason.value, reason.label]));
+const ROUTE_STATE_LABELS = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' };
+const CASH_ON_DELIVERY = 'cash_on_delivery';
+const LOCATION_SEND_INTERVAL_MS = 6000;
+const MAX_SENT_ACCURACY_M = 10000;
+const courierTracking = { watchId: null, routeId: null, lastSentAt: 0, status: '', bad: false, onStatus: null };
+
+function collectsCash(request) {
+  return request.payment_method === CASH_ON_DELIVERY;
+}
+
+function setTrackingStatus(text, bad = false) {
+  courierTracking.status = text;
+  courierTracking.bad = bad;
+  if (courierTracking.onStatus) courierTracking.onStatus();
+}
+
+function stopLocationSharing() {
+  if (courierTracking.watchId !== null) navigator.geolocation.clearWatch(courierTracking.watchId);
+  courierTracking.watchId = null;
+  courierTracking.routeId = null;
+  courierTracking.lastSentAt = 0;
+  setTrackingStatus('Location sharing is off.');
+}
+
+async function sendRouteLocation(routeId, latitude, longitude, accuracy, recordedAt) {
+  const json = { latitude, longitude, recorded_at: recordedAt };
+  if (accuracy != null) json.accuracy_m = Math.min(accuracy, MAX_SENT_ACCURACY_M);
+  const res = await api('PUT', `/me/delivery-routes/${routeId}/location`, { json });
+  setTrackingStatus(res.ok ? `Location sent ${new Date().toLocaleTimeString()} (${latitude.toFixed(5)}, ${longitude.toFixed(5)}${accuracy != null ? ` ±${Math.round(accuracy)} m` : ''})` : errorText(res), !res.ok);
+}
+
+function startLocationSharing(routeId) {
+  stopLocationSharing();
+  if (!('geolocation' in navigator)) {
+    setTrackingStatus('This browser cannot share location. Use the manual point below.', true);
+    return;
+  }
+  courierTracking.routeId = routeId;
+  setTrackingStatus('Waiting for the first GPS fix…');
+  courierTracking.watchId = navigator.geolocation.watchPosition((position) => {
+    const now = Date.now();
+    if (now - courierTracking.lastSentAt < LOCATION_SEND_INTERVAL_MS) return;
+    courierTracking.lastSentAt = now;
+    const { latitude, longitude, accuracy } = position.coords;
+    sendRouteLocation(routeId, latitude, longitude, accuracy, new Date(position.timestamp).toISOString());
+  }, (error) => setTrackingStatus(`Location error: ${error.message}`, true), { enableHighAccuracy: true, maximumAge: 0 });
+}
+
+function courierRouteCard(route, onBack) {
   return h('div', { className: 'card' },
     h('strong', { textContent: route.name }),
     h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
     h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type}) · ${route.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' }),
-    h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRouteScreen(route.id) }));
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: route.active_run ? `Running since ${formatDate(route.active_run.started_at)}` : 'Not running' }),
+    h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRouteScreen(route.id, onBack) }));
 }
 
-function courierRequestCard(request) {
+function courierAmountLine(request) {
+  if (!collectsCash(request)) return h('div', { className: 'meta', textContent: `Paid online · ${request.amount_to_collect} ${request.currency}` });
+  const collected = request.cash_collected_amount != null ? ` · collected ${request.cash_collected_amount}` : '';
+  return h('div', { className: 'meta', style: 'font-weight:600', textContent: `Cash on delivery: collect ${request.amount_to_collect} ${request.currency}${collected}` });
+}
+
+function courierRequestCard(request, onBack) {
+  const stop = request.stop_number ? `Stop ${request.stop_number}/${request.stop_count} · ` : '';
   return h('div', { className: 'card' },
-    h('strong', { textContent: `${request.order_number} · ${request.customer_name}` }),
-    h('div', { className: 'meta', textContent: `${request.status} · ${DELIVERY_OPTION_LABELS[request.option] || request.option} · ${request.delivery_date}` }),
+    h('strong', { textContent: `${stop}${request.order_number} · ${request.customer_name}` }),
+    h('div', { className: 'meta', textContent: `${request.status} · ${DELIVERY_OPTION_LABELS[request.option] || request.option} · ${request.delivery_date}${request.attempt_count ? ` · ${request.attempt_count} failed attempt${request.attempt_count === 1 ? '' : 's'}` : ''}` }),
+    courierAmountLine(request),
     request.shipping_address ? h('div', { className: 'meta', textContent: request.shipping_address }) : '',
-    h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRequestScreen(request.id) }));
+    h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRequestScreen(request.id, '', onBack) }));
+}
+
+function courierRouteSummaryCard(route) {
+  const next = route.next_stop;
+  return h('div', { className: 'card' },
+    h('strong', { textContent: `${route.name} · ${ROUTE_STATE_LABELS[route.state] || route.state}` }),
+    h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type})` : 'No vehicle set by your promoter' }),
+    route.run_started_at ? h('div', { className: 'meta', textContent: `Started ${formatDate(route.run_started_at)}` }) : '',
+    h('div', { className: 'meta', textContent: `${route.delivered}/${route.total_stops} delivered · ${route.failed} failed · ${route.remaining} remaining` }),
+    next ? h('div', { className: 'meta', textContent: `Next stop ${next.stop_number}: ${next.order_number} · ${next.customer_name}${next.shipping_address ? ` · ${next.shipping_address}` : ''}` }) : '',
+    h('div', { className: 'row wrap', style: 'margin-top:8px' },
+      h('button', { type: 'button', textContent: 'Open route', onclick: () => courierRouteScreen(route.route_id, courierScreen) }),
+      next ? h('button', { type: 'button', textContent: 'Open next stop', onclick: () => courierRequestScreen(next.request_id, '', courierScreen) }) : ''));
+}
+
+function dateRangeFilter(onChange) {
+  const from = h('input', { type: 'date', title: 'From (inclusive)' });
+  const to = h('input', { type: 'date', title: 'To (inclusive)' });
+  const clear = h('button', { type: 'button', textContent: 'Clear', onclick: () => { from.value = ''; to.value = ''; onChange(); } });
+  from.onchange = onChange;
+  to.onchange = onChange;
+  const labelled = (text, input) => h('label', { style: 'display:flex;flex-direction:column;flex:1;font-size:12px' }, text, input);
+  return {
+    el: h('div', { className: 'row', style: 'align-items:flex-end' }, labelled('From', from), labelled('To', to), h('span', { className: 'fit' }, clear)),
+    params: () => ({ date_from: from.value, date_to: to.value }),
+  };
+}
+
+function rangeText(from, to) {
+  if (from && to) return from === to ? `on ${from}` : `${from} → ${to}`;
+  if (from) return `from ${from}`;
+  if (to) return `up to ${to}`;
+  return 'all dates';
+}
+
+async function courierSummary(box, range = {}) {
+  box.replaceChildren();
+  const res = await api('GET', withQuery('/me/courier/summary', range));
+  if (!res.ok) {
+    box.append(h('div', { className: 'err', textContent: errorText(res) }));
+    return;
+  }
+  const summary = res.data;
+  const counts = summary.counts;
+  box.append(
+    h('div', { className: 'card' },
+      h('strong', { textContent: `Deliveries ${rangeText(summary.date_from, summary.date_to)}` }),
+      h('div', { className: 'meta', textContent: `To deliver ${counts.to_deliver} · delivered ${counts.delivered} · failed ${counts.failed} · cancelled ${counts.cancelled}` }),
+      h('div', { className: 'meta', textContent: `Cash collected: ${summary.cash_collected.total} (${summary.cash_collected.count} order${summary.cash_collected.count === 1 ? '' : 's'})` })),
+    h('div', { className: 'meta', style: 'margin:8px 0 4px;font-weight:600', textContent: `Routes on ${summary.delivery_date}` }),
+    ...(summary.routes.length ? summary.routes.map(courierRouteSummaryCard) : [h('div', { className: 'hint', textContent: 'No routes with stops on this day.' })]));
 }
 
 async function courierScreen() {
   const me = session.me;
   const profileBox = h('div', {});
+  const summaryBox = h('div', {});
+  const summaryRange = dateRangeFilter(() => courierSummary(summaryBox, summaryRange.params()));
+  const action = (text, onclick) => h('button', { className: 'option', type: 'button', textContent: text, onclick });
   screenOf(
     h('div', { className: 'row' }, h('h2', { textContent: 'Delivery team', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Log out', onclick: logout }))),
     h('div', { className: 'meta', textContent: `${me.first_name} ${me.last_name} · ${me.roles.map((role) => role.name).join(', ')}` }),
     profileBox,
-    h('button', { className: 'option', type: 'button', textContent: 'My vehicles', onclick: () => myVehiclesScreen(courierScreen) }),
-    h('button', { className: 'option', type: 'button', textContent: 'My routes', onclick: courierRoutesScreen }),
-    h('button', { className: 'option', type: 'button', textContent: 'My delivery requests', onclick: courierRequestsScreen }));
-  const res = await api('GET', '/me/courier/profile');
+    h('h3', { textContent: 'Summary', style: 'margin:12px 0 4px' }),
+    h('div', { className: 'hint', textContent: 'Empty = today. Counts and cash cover the range; routes show the "To" day (or today).' }),
+    summaryRange.el,
+    summaryBox,
+    action('My routes', () => courierRoutesScreen()),
+    action('My delivery requests', () => courierRequestsScreen()),
+    action('Cash in hand & handovers', courierCashScreen),
+    action('My earnings', () => earningsScreen('My earnings', '/me/earnings', courierScreen)),
+    action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', courierScreen)),
+    action('My vehicles', () => myVehiclesScreen(courierScreen)),
+    action('Settings', () => mySettingsScreen(courierScreen)));
+  const [res] = await Promise.all([api('GET', '/me/courier/profile'), courierSummary(summaryBox)]);
   if (!res.ok) {
     profileBox.append(h('div', { className: 'err', textContent: errorText(res) }));
     return;
@@ -5773,19 +6050,20 @@ async function courierScreen() {
     h('strong', { textContent: `${profile.first_name} ${profile.last_name}` }),
     h('div', { className: 'meta', textContent: [profile.email, profile.phone].filter(Boolean).join(' · ') }),
     h('div', { className: 'meta', textContent: profile.promoter ? `Promoter: ${profile.promoter.name}${profile.promoter.phone ? ` · ${profile.promoter.phone}` : ''}` : 'No Promoter linked' }),
-    h('div', { className: 'meta', textContent: profile.vehicle ? `Assigned vehicle: ${profile.vehicle.name} (${profile.vehicle.vehicle_type}) · ${profile.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle assigned yet' })));
+    h('div', { className: 'meta', textContent: profile.vehicle ? `Assigned vehicle: ${profile.vehicle.name} (${profile.vehicle.vehicle_type}) · ${profile.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle assigned yet' }),
+    h('div', { className: 'meta', textContent: profile.courier_pay_per_delivery != null ? `Pay per delivery: ${profile.courier_pay_per_delivery}` : 'Pay per delivery: not set by your promoter' })));
 }
 
-async function courierRoutesScreen() {
+async function courierRoutesScreen(onBack = courierScreen) {
   const list = h('div', {});
-  screenOf(backBar('My routes', courierScreen), list);
+  screenOf(backBar('My routes', onBack), list);
   const res = await api('GET', '/me/courier/routes');
   if (!res.ok) {
     list.append(h('div', { className: 'err', textContent: errorText(res) }));
     return;
   }
   if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'No routes are assigned to you yet.' }));
-  res.data.forEach((route) => list.append(courierRouteCard(route)));
+  res.data.forEach((route) => list.append(courierRouteCard(route, () => courierRoutesScreen(onBack))));
 }
 
 function showCourierMap(container, route, stops, openStops) {
@@ -5804,7 +6082,9 @@ function showCourierMap(container, route, stops, openStops) {
   }
   stops.forEach((stop) => {
     const latLng = [stop.destination.latitude, stop.destination.longitude];
-    L.circleMarker(latLng, STOP_STYLE).addTo(map).bindTooltip(`${stop.order_number} · ${stop.customer_name}`, { permanent: openStops, direction: openStops ? 'right' : 'top' });
+    const state = stop.stop_state ? ` · ${STOP_STATE_LABELS[stop.stop_state] || stop.stop_state}` : '';
+    const label = `${stop.stop_number ? `${stop.stop_number}. ` : ''}${stop.order_number} · ${stop.customer_name}${state}`;
+    L.circleMarker(latLng, STOP_STATE_STYLES[stop.stop_state] || STOP_STYLE).addTo(map).bindTooltip(label, { permanent: openStops, direction: openStops ? 'right' : 'top' });
     bounds.extend(latLng);
   });
   map.invalidateSize();
@@ -5812,73 +6092,232 @@ function showCourierMap(container, route, stops, openStops) {
   else map.setView([0, 0], 2);
 }
 
-async function courierRouteScreen(routeId) {
+function courierLocationPanel(route) {
+  const status = h('div', {});
+  const paint = () => {
+    status.className = courierTracking.bad ? 'err' : 'meta';
+    status.textContent = courierTracking.status || 'Location sharing is off.';
+  };
+  courierTracking.onStatus = paint;
+  paint();
+  const sharing = courierTracking.routeId === route.id;
+  const toggle = h('button', {
+    type: 'button',
+    textContent: sharing ? 'Stop sharing my location' : 'Share my location (browser GPS)',
+    onclick: () => {
+      if (courierTracking.routeId === route.id) stopLocationSharing();
+      else startLocationSharing(route.id);
+      toggle.textContent = courierTracking.routeId === route.id ? 'Stop sharing my location' : 'Share my location (browser GPS)';
+    },
+  });
+  const lat = h('input', { type: 'number', step: 'any', placeholder: 'Latitude' });
+  const lng = h('input', { type: 'number', step: 'any', placeholder: 'Longitude' });
+  const sendOnce = h('button', {
+    type: 'button',
+    textContent: 'Send this point',
+    onclick: () => {
+      if (lat.value === '' || lng.value === '') {
+        setTrackingStatus('Enter a latitude and longitude first.', true);
+        paint();
+        return;
+      }
+      sendRouteLocation(route.id, Number(lat.value), Number(lng.value), null, new Date().toISOString());
+    },
+  });
+  if (route.start_point) {
+    lat.value = route.start_point.latitude;
+    lng.value = route.start_point.longitude;
+  }
+  return h('div', { className: 'stack' },
+    h('div', { className: 'hint', textContent: `Customers on this route see your live position. The app sends a point at most every ${LOCATION_SEND_INTERVAL_MS / 1000} s; the server rejects faster updates.` }),
+    toggle,
+    h('div', { className: 'row' }, lat, lng, h('span', { className: 'fit' }, sendOnce)),
+    status);
+}
+
+function courierRunPanel(route, reload) {
+  const message = h('div', { className: 'err' });
+  const call = async (button, request, onDone) => {
+    message.textContent = '';
+    button.disabled = true;
+    const res = await request();
+    button.disabled = false;
+    if (!res.ok) {
+      message.textContent = errorText(res);
+      return;
+    }
+    onDone();
+    reload(res.message);
+  };
+  if (!route.active_run) {
+    const start = h('button', { className: 'primary', type: 'button', textContent: 'Start route' });
+    start.onclick = () => call(start, () => api('POST', `/me/courier/routes/${route.id}/start`), () => startLocationSharing(route.id));
+    return h('div', { className: 'card stack' },
+      h('strong', { textContent: 'Route not running' }),
+      h('div', { className: 'hint', textContent: 'Start the route when you leave with the parcels. Until it is running you cannot start, complete or fail any stop on it. Needs an active vehicle set by your promoter and at least one accepted stop today. Starting also turns on location sharing.' }),
+      start,
+      message);
+  }
+  const finish = h('button', { type: 'button', textContent: 'Finish route' });
+  finish.onclick = () => call(finish, () => api('POST', `/me/courier/routes/${route.id}/finish`), () => {
+    if (courierTracking.routeId === route.id) stopLocationSharing();
+  });
+  const run = route.active_run;
+  return h('div', { className: 'card stack' },
+    h('strong', { textContent: `Running since ${formatDate(run.started_at)}` }),
+    h('div', { className: 'meta', textContent: `Run date ${run.run_date}${run.vehicle ? ` · ${run.vehicle.name} (${run.vehicle.vehicle_type})` : ''}` }),
+    courierLocationPanel(route),
+    h('div', { className: 'hint', textContent: 'Finish the route once every stop is delivered or marked failed.' }),
+    finish,
+    message);
+}
+
+async function courierRouteScreen(routeId, onBack = () => courierRoutesScreen(), notice = '') {
   const box = h('div', {});
-  screenOf(backBar('Route', courierRoutesScreen), box);
+  screenOf(backBar('Route', onBack), box);
   const res = await api('GET', `/me/courier/routes/${routeId}`);
   if (!res.ok) {
     box.append(h('div', { className: 'err', textContent: errorText(res) }));
     return;
   }
   const route = res.data;
-  box.append(h('div', { className: 'card' },
-    h('strong', { textContent: route.name }),
-    h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
-    h('div', { className: 'meta', textContent: `Start: ${routePointText(route.start_label, route.start_point)}` }),
-    h('div', { className: 'meta', textContent: `End: ${routePointText(route.end_label, route.end_point)}` }),
-    h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type}) · ${route.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' }),
-    h('div', { className: 'meta', textContent: route.courier ? `Courier: ${route.courier.name}` : '' })));
-  const requests = await api('GET', '/me/courier/requests');
-  const stops = (requests.ok ? requests.data : []).filter((item) => item.route_id === route.id && item.destination && item.status === 'accepted');
-  const container = h('div', { style: `height:${MAP_HEIGHT_PX}px;margin:8px 0` });
+  const reopen = () => courierRouteScreen(routeId, onBack);
   box.append(
-    h('div', { className: 'hint', textContent: stops.length ? `Blue line is the route, red pins are the ${stops.length} accepted stop${stops.length === 1 ? '' : 's'} on it (tap a pin for the order).` : 'Blue line is the route. No accepted stops on it yet.' }),
-    container);
-  showCourierMap(container, route, stops, false);
+    h('div', { className: 'card' },
+      h('strong', { textContent: route.name }),
+      h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
+      h('div', { className: 'meta', textContent: `Start: ${routePointText(route.start_label, route.start_point)}` }),
+      h('div', { className: 'meta', textContent: `End: ${routePointText(route.end_label, route.end_point)}` }),
+      h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type}) · ${route.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' }),
+      h('div', { className: 'meta', textContent: route.courier ? `Courier: ${route.courier.name}` : '' })),
+    notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
+    courierRunPanel(route, (message) => courierRouteScreen(routeId, onBack, message)));
+  const day = h('input', { type: 'date', value: todayIso() });
+  const stopsBox = h('div', {});
+  box.append(
+    h('div', { className: 'row', style: 'margin-top:12px' }, h('h3', { textContent: 'Stops', style: 'margin:0' }), h('span', { className: 'fit' }, day)),
+    stopLegend(['open', 'delivered', 'attempted', 'failed']),
+    stopsBox);
+  const loadStops = async () => {
+    stopsBox.replaceChildren();
+    const stopsRes = await api('GET', withQuery(`/me/courier/routes/${route.id}/stops`, { delivery_date: day.value }));
+    if (!stopsRes.ok) {
+      stopsBox.append(h('div', { className: 'err', textContent: errorText(stopsRes) }));
+      return;
+    }
+    const stops = stopsRes.data;
+    const container = h('div', { style: `height:${MAP_HEIGHT_PX}px;margin:8px 0` });
+    const open = stops.filter((stop) => stop.stop_state === 'open').length;
+    stopsBox.append(
+      h('div', { className: 'hint', textContent: stops.length ? `${stops.length} stop${stops.length === 1 ? '' : 's'} on ${day.value}, ${open} still to deliver. Blue line is the route.` : `No stops on ${day.value}. Blue line is the route.` }),
+      container,
+      ...stops.map((stop) => h('div', { className: 'card' },
+        h('strong', { textContent: `${stop.stop_number ? `Stop ${stop.stop_number}/${stop.stop_count} · ` : ''}${stop.order_number} · ${stop.customer_name}` }),
+        h('div', { className: 'meta', style: `font-weight:600;color:${(STOP_STATE_STYLES[stop.stop_state] || STOP_STYLE).color}`, textContent: stopStateText(stop) }),
+        stop.shipping_address ? h('div', { className: 'meta', textContent: stop.shipping_address }) : '',
+        h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRequestScreen(stop.request_id, '', reopen) }))));
+    showCourierMap(container, route, stops.filter((stop) => stop.destination), false);
+  };
+  day.onchange = loadStops;
+  await loadStops();
 }
 
-async function courierRequestsScreen() {
+async function courierRequestsScreen(onBack = courierScreen) {
   const status = h('select', {}, REQUEST_STATUS_FILTERS.map((value) => h('option', { value, textContent: value || 'any status' })));
-  const date = h('input', { type: 'date' });
   const list = h('div', {});
   let latest = 0;
+  const reopen = () => courierRequestsScreen(onBack);
   const load = async () => {
     const mine = ++latest;
     list.replaceChildren();
-    const res = await api('GET', withQuery('/me/courier/requests', { status: status.value, delivery_date: date.value }));
+    const res = await api('GET', withQuery('/me/courier/requests', { status: status.value, ...range.params() }));
     if (mine !== latest) return;
     if (!res.ok) {
       list.append(h('div', { className: 'err', textContent: errorText(res) }));
       return;
     }
     if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'No delivery requests on your routes.' }));
-    res.data.forEach((request) => list.append(courierRequestCard(request)));
+    res.data.forEach((request) => list.append(courierRequestCard(request, reopen)));
   };
+  const range = dateRangeFilter(load);
   status.onchange = load;
-  date.onchange = load;
-  screenOf(backBar('My delivery requests', courierScreen), h('div', { className: 'row' }, status, date), list);
+  screenOf(backBar('My delivery requests', onBack), status, range.el, list);
   await load();
 }
 
 const HANDOVER_OTP_LENGTH = 6;
 const PROOF_IMAGE_TYPES = 'image/jpeg,image/png,image/webp';
 
-function courierHandoverPanel(request, reload) {
+function photoOnDemand(label, path) {
+  const slot = h('div', {});
+  const show = h('button', { type: 'button', textContent: label, onclick: () => { show.remove(); slot.append(privateImage(path)); } });
+  return h('div', {}, show, slot);
+}
+
+function attemptsCard(attempts, photoPath) {
+  if (!attempts || !attempts.length) return '';
+  return h('div', { className: 'card stack' },
+    h('strong', { textContent: `Failed attempts (${attempts.length})` }),
+    ...attempts.map((attempt) => h('div', {},
+      h('div', { className: 'meta', textContent: `#${attempt.attempt_number} · ${formatDate(attempt.attempted_at)} · ${FAILURE_REASON_LABELS[attempt.reason] || attempt.reason}${attempt.note ? ` · ${attempt.note}` : ''}` }),
+      attempt.photo_available ? photoOnDemand('Show attempt photo', photoPath(attempt.id)) : h('div', { className: 'hint', textContent: 'No photo' }))));
+}
+
+function courierFailForm(request, reload) {
+  const reason = h('select', { required: true }, h('option', { value: '', textContent: 'Choose a reason…' }), ...DELIVERY_FAILURE_REASONS.map((item) => h('option', { value: item.value, textContent: item.label })));
+  const note = h('textarea', { placeholder: 'Note (required for Other)', maxLength: 500 });
+  const photo = h('input', { type: 'file', accept: PROOF_IMAGE_TYPES });
+  photo.setAttribute('capture', 'environment');
+  const message = h('div', { className: 'err' });
+  const submit = h('button', { type: 'submit', textContent: 'Record failed attempt' });
+  const failForm = h('form', { className: 'stack' },
+    h('div', { className: 'hint', textContent: 'Use this when you cannot hand the parcel over. After the last allowed attempt (or a refusal) the delivery is marked failed and the order is cancelled.' }),
+    h('div', {}, h('label', { textContent: 'Reason *' }), reason),
+    h('div', {}, h('label', { textContent: 'Note' }), note),
+    h('div', {}, h('label', { textContent: 'Photo (optional)' }), photo),
+    submit,
+    message);
+  failForm.onsubmit = async (event) => {
+    event.preventDefault();
+    message.textContent = '';
+    if (reason.value === 'other' && !note.value.trim()) {
+      message.textContent = 'Add a note when the reason is Other.';
+      return;
+    }
+    const body = formOf({ reason: reason.value, note: note.value.trim() });
+    if (photo.files.length) body.append('photo', photo.files[0]);
+    submit.disabled = true;
+    const res = await api('POST', `/me/courier/requests/${request.id}/fail`, { form: body });
+    submit.disabled = false;
+    if (res.ok) reload(res.message);
+    else message.textContent = errorText(res);
+  };
+  return h('details', { className: 'card' }, h('summary', { textContent: 'Could not deliver?' }), failForm);
+}
+
+function courierHandoverPanel(request, reload, openRoute) {
   const message = h('div', { className: 'err' });
   const run = async (call, notice = '') => {
     message.textContent = '';
     const res = await call();
-    if (res.ok) reload(notice);
+    if (res.ok) reload(notice || res.message);
     else message.textContent = errorText(res);
   };
   if (request.status === 'delivered') {
     return h('div', { className: 'card' },
       h('strong', { textContent: `Delivered ${formatDate(request.delivered_at)}` }),
+      request.cash_collected_amount != null ? h('div', { className: 'meta', textContent: `Cash collected: ${request.cash_collected_amount} ${request.currency}` }) : '',
       request.proof_available ? privateImage(`/me/courier/requests/${request.id}/proof`) : '');
+  }
+  if (request.status === 'failed') {
+    return h('div', { className: 'card' }, h('strong', { textContent: 'Delivery failed. The order was cancelled and the parcel goes back to the seller.' }));
   }
   if (request.status !== 'accepted') {
     return h('div', { className: 'hint', textContent: `Nothing to hand over while the request is ${request.status}.` });
   }
+  const routeHint = request.route_id
+    ? h('div', { className: 'row wrap' }, h('span', { className: 'hint', textContent: 'The route must be running before you can start or fail this stop.' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Open route', onclick: openRoute })))
+    : '';
   const start = h('button', {
     className: request.started_at ? '' : 'primary',
     type: 'button',
@@ -5889,19 +6328,24 @@ function courierHandoverPanel(request, reload) {
     ),
   });
   if (!request.started_at) {
-    return h('div', { className: 'card stack' },
-      h('div', { className: 'hint', textContent: 'Start the delivery when you leave. The customer gets a 6-digit OTP on their order screen to read out at handover.' }),
-      start,
-      message);
+    return h('div', {},
+      h('div', { className: 'card stack' },
+        routeHint,
+        h('div', { className: 'hint', textContent: 'Start the delivery when you reach this stop. The customer gets a 6-digit OTP on their order screen to read out at handover.' }),
+        start,
+        message),
+      courierFailForm(request, reload));
   }
   const otp = h('input', { type: 'text', inputMode: 'numeric', maxLength: HANDOVER_OTP_LENGTH, placeholder: `${HANDOVER_OTP_LENGTH}-digit OTP from the customer`, required: true });
   const photo = h('input', { type: 'file', accept: PROOF_IMAGE_TYPES, required: true });
   photo.setAttribute('capture', 'environment');
+  const cash = collectsCash(request) ? h('input', { type: 'checkbox', required: true }) : null;
   const submit = h('button', { className: 'primary', type: 'submit', textContent: 'Complete delivery' });
   const completeForm = h('form', { className: 'stack' },
     h('div', { className: 'hint', textContent: `Delivery started ${formatDate(request.started_at)}. Ask the customer for the OTP and take a photo of the parcel you hand over.` }),
     h('div', {}, h('label', { textContent: 'OTP *' }), otp),
     h('div', {}, h('label', { textContent: 'Photo of the handed-over parcel *' }), photo),
+    cash ? h('label', { style: 'display:flex;gap:8px;align-items:center;font-weight:600' }, cash, h('span', { textContent: `I collected ${request.amount_to_collect} ${request.currency} in cash *` })) : '',
     submit);
   completeForm.onsubmit = async (event) => {
     event.preventDefault();
@@ -5909,34 +6353,45 @@ function courierHandoverPanel(request, reload) {
       message.textContent = 'Take or choose a photo of the parcel.';
       return;
     }
+    if (cash && !cash.checked) {
+      message.textContent = 'Confirm you collected the cash before completing.';
+      return;
+    }
     const body = new FormData();
     body.append('otp', otp.value.trim());
     body.append('proof_image', photo.files[0]);
+    if (cash) body.append('cash_collected', 'true');
     submit.disabled = true;
     await run(() => api('POST', `/me/courier/requests/${request.id}/complete`, { form: body }));
     submit.disabled = false;
   };
-  return h('div', { className: 'card stack' }, completeForm, start, message);
+  return h('div', {},
+    h('div', { className: 'card stack' }, completeForm, start, message),
+    courierFailForm(request, reload));
 }
 
-async function courierRequestScreen(requestId, notice = '') {
+async function courierRequestScreen(requestId, notice = '', onBack = () => courierRequestsScreen()) {
   const box = h('div', {});
-  screenOf(backBar('Delivery request', courierRequestsScreen), box);
+  screenOf(backBar('Delivery request', onBack), box);
   const res = await api('GET', `/me/courier/requests/${requestId}`);
   if (!res.ok) {
     box.append(h('div', { className: 'err', textContent: errorText(res) }));
     return;
   }
   const request = res.data;
+  const reopen = () => courierRequestScreen(requestId, '', onBack);
+  const openRoute = () => courierRouteScreen(request.route_id, reopen);
   box.append(h('div', { className: 'card' },
-    h('strong', { textContent: `${request.order_number} · ${request.customer_name}` }),
+    h('strong', { textContent: `${request.stop_number ? `Stop ${request.stop_number}/${request.stop_count} · ` : ''}${request.order_number} · ${request.customer_name}` }),
     h('div', { className: 'meta', textContent: `${request.status} · ${DELIVERY_OPTION_LABELS[request.option] || request.option} · ${request.delivery_date}` }),
+    courierAmountLine(request),
     h('div', { className: 'meta', textContent: request.route_name ? `Route: ${request.route_name}` : '' }),
     h('div', { className: 'meta', textContent: request.customer_phone ? `Customer phone: ${request.customer_phone}` : '' }),
     h('div', { className: 'meta', textContent: request.shipping_address || '' }),
     h('div', { className: 'meta', textContent: request.destination ? `Destination ${request.destination.latitude}, ${request.destination.longitude}` : '' })),
     notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
-    courierHandoverPanel(request, (message) => courierRequestScreen(requestId, message)));
+    attemptsCard(request.attempts, (attemptId) => `/me/courier/requests/${request.id}/attempts/${attemptId}/photo`),
+    courierHandoverPanel(request, (message) => courierRequestScreen(requestId, message, onBack), openRoute));
   const routeRes = request.route_id ? await api('GET', `/me/courier/routes/${request.route_id}`) : null;
   const stops = request.destination ? [{ ...request, destination: request.destination }] : [];
   const container = h('div', { style: `height:${MAP_HEIGHT_PX}px;margin:8px 0` });
@@ -5944,6 +6399,60 @@ async function courierRequestScreen(requestId, notice = '') {
     h('div', { className: 'hint', textContent: request.destination ? 'Red pin is the delivery address. The blue line is your route.' : 'This order has no map location.' }),
     container);
   showCourierMap(container, routeRes && routeRes.ok ? routeRes.data : null, stops, true);
+}
+
+function cashCollectionCard(item) {
+  return h('div', { className: 'card' },
+    h('strong', { textContent: `${item.order_number} · ${money(item.amount, item.currency)}` }),
+    h('div', { className: 'meta', textContent: `${item.customer_name} · collected ${formatDate(item.collected_at)} · ${item.handover_id ? 'handed over' : 'still with you'}` }));
+}
+
+function cashHandoverCard(item) {
+  return h('div', { className: 'card' },
+    h('strong', { textContent: `${money(item.amount, item.currency)} · ${item.collection_count} order${item.collection_count === 1 ? '' : 's'}` }),
+    h('div', { className: 'meta', textContent: `Received by your promoter ${formatDate(item.received_at)}` }));
+}
+
+async function courierCashScreen() {
+  const inHand = h('div', {});
+  const collected = h('div', {});
+  const handovers = h('div', {});
+  const loadCollected = async () => {
+    collected.replaceChildren();
+    const res = await api('GET', withQuery('/me/courier/cash', range.params()));
+    if (!res.ok) {
+      collected.append(h('div', { className: 'err', textContent: errorText(res) }));
+      return;
+    }
+    collected.append(
+      h('div', { className: 'card' }, h('strong', { textContent: `Collected ${rangeText(res.data.date_from, res.data.date_to)}: ${res.data.total} from ${res.data.count} order${res.data.count === 1 ? '' : 's'}` })),
+      ...res.data.collections.map(cashCollectionCard));
+  };
+  const range = dateRangeFilter(loadCollected);
+  const loadHandovers = () => {
+    handovers.replaceChildren();
+    pagedList(handovers, withQuery('/me/courier/cash/handovers', handoverRange.params()), cashHandoverCard, { empty: 'No handovers in this range.' });
+  };
+  const handoverRange = dateRangeFilter(loadHandovers);
+  screenOf(
+    backBar('Cash in hand & handovers', courierScreen),
+    h('div', { className: 'hint', textContent: 'Cash you collect on delivery stays with you until your promoter records a handover in their app.' }),
+    h('h3', { textContent: 'In hand now', style: 'margin:12px 0 4px' }), inHand,
+    h('h3', { textContent: 'Collected', style: 'margin:16px 0 4px' }),
+    h('div', { className: 'hint', textContent: 'Empty = today.' }),
+    range.el, collected,
+    h('h3', { textContent: 'Handovers', style: 'margin:16px 0 4px' }),
+    h('div', { className: 'hint', textContent: 'Filters by the day your promoter received the cash. Empty = all.' }),
+    handoverRange.el, handovers);
+  const res = await api('GET', '/me/courier/cash/in-hand');
+  if (!res.ok) inHand.append(h('div', { className: 'err', textContent: errorText(res) }));
+  else {
+    inHand.append(
+      h('div', { className: 'card' }, h('strong', { textContent: `${res.data.total} from ${res.data.count} order${res.data.count === 1 ? '' : 's'}` })),
+      ...res.data.collections.map(cashCollectionCard));
+  }
+  await loadCollected();
+  loadHandovers();
 }
 
 async function logout() {
@@ -5968,7 +6477,7 @@ function profileTab(content) {
     action('Change phone number', () => phoneChangeScreen()),
     action('Change native place', () => nativeScreen(true)),
     action('My addresses', myAddressesScreen),
-    action('Settings', mySettingsScreen),
+    action('Settings', () => mySettingsScreen()),
     action('Messages', messagesScreen),
     action('Blocked users', blockedUsersScreen),
     action('Change account role', () => roleScreen(true)),
@@ -5988,6 +6497,7 @@ function profileTab(content) {
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Delivery settings', deliverySettingsScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Team vehicles', teamVehiclesScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('My delivery team', deliveryTeamScreen) : '',
+    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Team cash & handovers', () => teamCashScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('My delivery routes', myRoutesScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('My packages', promoterPackagesScreen) : '',
     action('Saved posts', () => postsScreen('Saved posts', '/me/saved-posts')),

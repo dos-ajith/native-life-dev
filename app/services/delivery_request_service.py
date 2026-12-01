@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
@@ -31,7 +30,6 @@ from app.schemas.delivery_request import (
     DeliveryRequestAccept,
     DeliveryRequestRead,
     DeliveryReRequest,
-    DeliveryStopRead,
     RiderLocationRead,
 )
 from app.schemas.delivery_route import GeoPoint
@@ -49,7 +47,6 @@ from app.services.earning_ledger import EarningLedger
 from app.services.handover_otp import handover_otp, otp_expires_at, otp_is_active
 from app.services.live_location_store import get_live_location_store
 from app.services.notification_service import NotificationService
-from app.services.stop_sequence import UNNUMBERED_LAST, StopSequencer, stop_numbers
 from app.utils.datetime_format import format_date
 
 ENTITY_TYPE = "delivery_request"
@@ -59,6 +56,8 @@ ENTITY_TYPE = "delivery_request"
 class CancelledStop:
     request_id: UUID
     courier_id: UUID
+
+
 RESCHEDULABLE_ORDER_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
 OPEN_STATUSES = frozenset({DeliveryRequestStatus.REQUESTED})
 
@@ -81,7 +80,6 @@ class DeliveryRequestService:
         self._settings = DeliverySettingsRepository(db)
         self._orders = OrderRepository(db)
         self._attempts = DeliveryAttemptRepository(db)
-        self._sequencer = StopSequencer(db)
         self._live = get_live_location_store()
         self._users = UserRepository(db)
         self._invitations = DealInvitationRepository(db)
@@ -362,38 +360,6 @@ class DeliveryRequestService:
             raise NotFoundError(DeliveryRequestMessages.NO_DELIVERY)
         return self._read(request)
 
-    def stops(
-        self, route_id: UUID, delivery_date: date | None, actor: User
-    ) -> list[DeliveryStopRead]:
-        route = self._routes.get_by_id(route_id)
-        if route is None or route.user_id != actor.id:
-            raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
-        day = delivery_date or deal_clock_now().date()
-        numbers = stop_numbers(self._sequencer.positions(route_id, day))
-        stops: list[DeliveryStopRead] = []
-        for request in self._requests.list_stops(route_id, day):
-            order = self._order_of(request)
-            stop = numbers.get(request.id)
-            stops.append(
-                DeliveryStopRead(
-                    request_id=request.id,
-                    request_status=request.status,
-                    order_id=order.id,
-                    order_number=order.order_number,
-                    order_status=order.status,
-                    customer_name=order.customer_name,
-                    customer_phone=order.customer_phone,
-                    shipping_address=order.shipping_address,
-                    destination=_destination(order),
-                    stop_number=stop.number if stop is not None else None,
-                    stop_count=stop.count if stop is not None else None,
-                )
-            )
-        return sorted(
-            stops,
-            key=lambda item: item.stop_number if item.stop_number is not None else UNNUMBERED_LAST,
-        )
-
     def _open_request(self, request_id: UUID, actor: User) -> DeliveryRequest:
         request = self._requests.get(request_id, for_update=True)
         if request is None:
@@ -574,7 +540,7 @@ class DeliveryRequestService:
             proof_available=request.proof_image_path is not None,
             attempt_count=request.attempt_count,
             attempts=[
-                DeliveryAttemptRead.model_validate(attempt)
+                DeliveryAttemptRead.of(attempt)
                 for attempt in self._attempts.list_for_request(request.id)
             ],
         )

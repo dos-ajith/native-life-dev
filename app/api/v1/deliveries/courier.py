@@ -26,9 +26,11 @@ from app.schemas.courier import (
 from app.schemas.delivery_cash import (
     CashCollectedQuery,
     CashCollectedRead,
+    CashHandoverDateQuery,
     CashHandoverRead,
     CashInHandRead,
 )
+from app.schemas.delivery_request import DeliveryStopRead, DeliveryStopsQuery
 from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.services.courier_request_service import CourierRequestService
@@ -41,6 +43,7 @@ from app.services.delivery_handover_service import DeliveryHandoverService
 from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_route_run_service import DeliveryRouteRunService
 from app.services.handover_otp import HANDOVER_OTP_LENGTH
+from app.services.route_stops_service import RouteStopsService
 
 OTP_PATTERN = rf"^[0-9]{{{HANDOVER_OTP_LENGTH}}}$"
 
@@ -65,7 +68,7 @@ def get_my_delivery_summary(
 ) -> SuccessResponse[CourierSummaryRead]:
     return SuccessResponse(
         message=DeliveryTeamMessages.SUMMARY_RETRIEVED,
-        data=CourierSummaryService(db).summary(current_user, query.delivery_date),
+        data=CourierSummaryService(db).summary(current_user, query.period()),
     )
 
 
@@ -87,6 +90,17 @@ def get_my_assigned_route(
         message=DeliveryTeamMessages.ROUTE_RETRIEVED,
         data=CourierService(db).get_route(route_id, current_user),
     )
+
+
+@router.get("/routes/{route_id}/stops", response_model=SuccessResponse[list[DeliveryStopRead]])
+def list_my_route_stops(
+    route_id: UUID,
+    db: DbSessionDep,
+    current_user: DeliveryTeamMemberDep,
+    query: Annotated[DeliveryStopsQuery, Query()],
+) -> SuccessResponse[list[DeliveryStopRead]]:
+    stops = RouteStopsService(db).for_courier(route_id, query.delivery_date, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.STOPS_RETRIEVED, data=stops)
 
 
 @router.post("/routes/{route_id}/start", response_model=SuccessResponse[CourierRouteRead])
@@ -117,7 +131,7 @@ def list_my_assigned_requests(
     current_user: DeliveryTeamMemberDep,
     query: Annotated[CourierRequestListQuery, Query()],
 ) -> SuccessResponse[list[CourierRequestRead]]:
-    requests = CourierRequestService(db).list_for(current_user, query.status, query.delivery_date)
+    requests = CourierRequestService(db).list_for(current_user, query.status, query.period())
     return SuccessResponse(message=DeliveryTeamMessages.REQUESTS_RETRIEVED, data=requests)
 
 
@@ -187,7 +201,7 @@ def get_my_cash_collected(
 ) -> SuccessResponse[CashCollectedRead]:
     return SuccessResponse(
         message=DeliveryRequestMessages.CASH_RETRIEVED,
-        data=DeliveryCashService(db).for_courier(current_user, query.collected_on),
+        data=DeliveryCashService(db).for_courier(current_user, query.period()),
     )
 
 
@@ -203,9 +217,14 @@ def get_my_cash_in_hand(
 
 @router.get("/cash/handovers", response_model=SuccessResponse[Page[CashHandoverRead]])
 def list_my_cash_handovers(
-    db: DbSessionDep, current_user: DeliveryTeamMemberDep, params: PaginationDep
+    db: DbSessionDep,
+    current_user: DeliveryTeamMemberDep,
+    params: PaginationDep,
+    query: Annotated[CashHandoverDateQuery, Query()],
 ) -> SuccessResponse[Page[CashHandoverRead]]:
-    items, total = DeliveryCashHandoverService(db).list_for_courier(current_user, params)
+    items, total = DeliveryCashHandoverService(db).list_for_courier(
+        current_user, query.period(), params
+    )
     return SuccessResponse(
         message=DeliveryRequestMessages.CASH_HANDOVERS_RETRIEVED,
         data=Page[CashHandoverRead].create(items=items, total=total, params=params),
@@ -217,4 +236,12 @@ def get_my_delivery_proof(
     request_id: UUID, db: DbSessionDep, current_user: DeliveryTeamMemberDep
 ) -> FileResponse:
     path = DeliveryProofService(db).path_for_courier(request_id, current_user)
+    return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
+
+
+@router.get("/requests/{request_id}/attempts/{attempt_id}/photo")
+def get_my_attempt_photo(
+    request_id: UUID, attempt_id: UUID, db: DbSessionDep, current_user: DeliveryTeamMemberDep
+) -> FileResponse:
+    path = DeliveryProofService(db).attempt_photo_for_courier(request_id, attempt_id, current_user)
     return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
