@@ -93,6 +93,15 @@ class DeliveryHandoverService:
             order.customer_id, NotificationType.DELIVERY_STARTED, request.id, since
         ):
             raise BusinessRuleError(DeliveryRequestMessages.OTP_RESEND_TOO_SOON)
+        request.handover_otp_version += 1
+        self._db.commit()
+        self._activity_logs.log(
+            actor=actor,
+            action=ActivityAction.DELIVERY_OTP_RESENT,
+            entity_type=ENTITY_TYPE,
+            entity_id=request.id,
+            metadata={"order_id": str(order.id)},
+        )
         self._send_otp(request, order, actor)
 
     def _send_otp(self, request: DeliveryRequest, order: Order, actor: User) -> None:
