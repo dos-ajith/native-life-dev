@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
 from app.core.config import Settings
-from app.core.exceptions import AppError, BusinessRuleError, ConflictError
+from app.core.exceptions import BusinessRuleError, ConflictError
 from app.core.messages import PluginMessages
 from app.models.user import User
 from app.plugins.discovery import load_candidate
@@ -80,7 +80,7 @@ class PluginImportService:
     def _install_imported(self, key: str, root: Path, app: FastAPI) -> PluginInstallRead:
         try:
             return PluginInstallService(self._db, self._settings).install(key, app)
-        except AppError:
+        except Exception:
             shutil.rmtree(root, ignore_errors=True)
             raise
 
@@ -104,7 +104,7 @@ class PluginImportService:
             return install_archive(
                 self._plugins_dir,
                 archive,
-                replace=False,
+                replace=True,
                 is_registered=lambda key: self._plugins.get_by_key(key) is not None,
             )
         except PluginConflictError as exc:
