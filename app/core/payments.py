@@ -59,6 +59,8 @@ class PaymentGateway(Protocol):
 
     def fetch_link(self, link_id: str) -> PaymentLinkState: ...
 
+    def cancel_link(self, link_id: str) -> PaymentLinkState: ...
+
     def callback_is_authentic(self, callback: PaymentCallback) -> bool: ...
 
     def webhook_is_authentic(self, body: bytes, signature: str) -> bool: ...
@@ -147,6 +149,12 @@ class RazorpayGateway:
         )
         return PaymentLinkState(
             link_id=str(body["id"]), status=str(body["status"]), payment_id=payment_id
+        )
+
+    def cancel_link(self, link_id: str) -> PaymentLinkState:
+        body = self._request("POST", f"/payment_links/{link_id}/cancel")
+        return PaymentLinkState(
+            link_id=str(body["id"]), status=str(body["status"]), payment_id=None
         )
 
     def callback_is_authentic(self, callback: PaymentCallback) -> bool:

@@ -99,6 +99,8 @@ keeps full access even if a new permission is added before the seeder runs.
 | `business.create_any` | ✓ | ✓ |  |  |  |  |
 | `earning.view_any` | ✓ |  |  |  |  |  |
 | `payout.manage` | ✓ |  |  |  |  |  |
+| `booking.refund.view` | ✓ |  |  |  |  |  |
+| `booking.refund.manage` | ✓ |  |  |  |  |  |
 | `deal.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `deal.view_any` | ✓ |  |  |  |  |  |
 | `role_upgrade_request.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ |

@@ -74,9 +74,12 @@ def cancel_business_booking(
     booking_id: UUID,
     payload: BookingCancel,
     db: DbSessionDep,
+    gateway: PaymentGatewayDep,
     current_user: CurrentActiveUserDep,
 ) -> SuccessResponse[BookingRead]:
-    booking = BusinessBookingService(db).cancel(business_id, booking_id, payload, current_user)
+    booking = BusinessBookingService(db, gateway).cancel(
+        business_id, booking_id, payload, current_user
+    )
     return SuccessResponse(message=BookingMessages.CANCELLED, data=booking)
 
 

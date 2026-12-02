@@ -15,6 +15,7 @@ from app.models.booking import (
 )
 from app.models.payment_status import PaymentStatus
 from app.schemas.base import BaseReadSchema
+from app.schemas.booking_refund import BookingRefundRead, CancellationTierRead
 from app.schemas.validators import NonBlankStr
 
 MAX_PARTY_SIZE = 100
@@ -96,6 +97,8 @@ class BookingRead(BaseReadSchema):
     commission_amount: Decimal
     gateway_charge_percent: Decimal
     payment: BookingPaymentRead | None
+    cancellation_policy: list[CancellationTierRead]
+    refund: BookingRefundRead | None
     response_note: str | None
     responded_at: datetime | None
     created_at: datetime

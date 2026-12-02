@@ -41,6 +41,7 @@ BUSINESS_NAME_METADATA_KEY = "business_name"
 DEAL_ENTITY_TYPE = "deal"
 ORDER_ENTITY_TYPE = "order"
 BOOKING_ENTITY_TYPE = "booking"
+BOOKING_REFUND_ENTITY_TYPE = "booking_refund"
 DEAL_NAME_METADATA_KEY = "deal_name"
 PLUGIN_ITEM_NAME_METADATA_KEY = "plugin_item_name"
 DELIVERY_ENTITY_TYPE = "delivery_request"
@@ -109,6 +110,10 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.BOOKING_CANCELLED: NotificationMessages.BOOKING_CANCELLED,
     NotificationType.BOOKING_COMPLETED: NotificationMessages.BOOKING_COMPLETED,
     NotificationType.BOOKING_PAID: NotificationMessages.BOOKING_PAID,
+    NotificationType.BOOKING_REFUND_PENDING: NotificationMessages.BOOKING_REFUND_PENDING,
+    NotificationType.BOOKING_REFUNDED: NotificationMessages.BOOKING_REFUNDED,
+    NotificationType.BOOKING_REFUND_REQUESTED: NotificationMessages.BOOKING_REFUND_REQUESTED,
+    NotificationType.BOOKING_REFUND_COMPLETED: NotificationMessages.BOOKING_REFUND_COMPLETED,
     NotificationType.COD_DUES_OWED: NotificationMessages.COD_DUES_OWED,
     NotificationType.DUES_STATEMENT: NotificationMessages.DUES_STATEMENT,
     NotificationType.DUES_PAID: NotificationMessages.DUES_PAID,
@@ -142,6 +147,14 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.LOST_FOUND_CLAIMED: NotificationMessages.LOST_FOUND_CLAIMED,
     NotificationType.LOST_FOUND_CLOSED: NotificationMessages.LOST_FOUND_CLOSED,
 }
+
+
+def _booking_refund_metadata(booking_number: str, item_name: str, amount: str) -> dict[str, Any]:
+    return {
+        ORDER_NUMBER_METADATA_KEY: booking_number,
+        PLUGIN_ITEM_NAME_METADATA_KEY: item_name,
+        AMOUNT_METADATA_KEY: amount,
+    }
 
 
 class NotificationService:
@@ -597,6 +610,48 @@ class NotificationService:
             is_enabled=lambda settings: settings.system_updates,
             metadata=metadata,
         )
+
+    def notify_booking_refund(
+        self,
+        recipient_id: UUID,
+        actor_id: UUID | None,
+        type_: NotificationType,
+        booking_id: UUID,
+        booking_number: str,
+        item_name: str,
+        amount: str,
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor_id,
+            type_=type_,
+            entity_type=BOOKING_ENTITY_TYPE,
+            entity_id=booking_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata=_booking_refund_metadata(booking_number, item_name, amount),
+        )
+
+    def notify_booking_refund_reviewers(
+        self,
+        actor_id: UUID | None,
+        refund_id: UUID,
+        booking_number: str,
+        item_name: str,
+        amount: str,
+    ) -> None:
+        reviewers = self._users.list_active_with_permission(
+            [PermissionName.BOOKING_REFUND_MANAGE], frozenset({RoleSlug.SUPER_ADMIN})
+        )
+        for reviewer in reviewers:
+            self._create_if_enabled(
+                recipient_id=reviewer.id,
+                actor_id=actor_id,
+                type_=NotificationType.BOOKING_REFUND_REQUESTED,
+                entity_type=BOOKING_REFUND_ENTITY_TYPE,
+                entity_id=refund_id,
+                is_enabled=lambda settings: settings.system_updates,
+                metadata=_booking_refund_metadata(booking_number, item_name, amount),
+            )
 
     def notify_finance(
         self,

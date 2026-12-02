@@ -878,17 +878,25 @@ function placeCard(place) {
     place.image_url ? h('img', { src: mediaUrl(place.image_url), alt: '' }) : '');
 }
 
+const BOOKING_ENTITY_TYPE = 'booking';
+const BOOKING_REFUND_ENTITY_TYPE = 'booking_refund';
+const BOOKING_REFUNDS_ADMIN_LABEL = 'Booking refunds';
+
 function notificationCard(item) {
   const opensReport = item.entity_type === LOST_FOUND_ENTITY_TYPE && item.entity_id;
   const opensInvitations = item.type === DEAL_ACCEPTANCE_REQUESTED_TYPE;
   const opensDeliveries = item.type === DELIVERY_REQUESTED_NOTIFICATION;
-  const opens = opensReport || opensInvitations || opensDeliveries;
+  const opensBooking = item.entity_type === BOOKING_ENTITY_TYPE && item.entity_id;
+  const opensRefunds = item.entity_type === BOOKING_REFUND_ENTITY_TYPE;
+  const opens = opensReport || opensInvitations || opensDeliveries || opensBooking || opensRefunds;
   const card = h('div', { className: 'card' },
     h('div', { textContent: item.message, style: item.is_read ? '' : 'font-weight:600' }),
     h('div', { className: 'meta', textContent: formatDate(item.created_at) }),
     opensReport ? h('div', { className: 'meta', textContent: 'Tap to open the report' }) : '',
     opensInvitations ? h('div', { className: 'meta', textContent: 'Tap to review the deal' }) : '',
-    opensDeliveries ? h('div', { className: 'meta', textContent: 'Tap to review the delivery request' }) : '');
+    opensDeliveries ? h('div', { className: 'meta', textContent: 'Tap to review the delivery request' }) : '',
+    opensBooking ? h('div', { className: 'meta', textContent: 'Tap to open the booking' }) : '',
+    opensRefunds ? h('div', { className: 'meta', textContent: 'Tap to open booking refunds (admin)' }) : '');
   if (!item.is_read || opens) {
     card.style.cursor = 'pointer';
     card.onclick = async () => {
@@ -899,6 +907,8 @@ function notificationCard(item) {
       if (opensReport) lostFoundDetailScreen(item.entity_id);
       if (opensInvitations) dealInvitationsScreen(() => homeScreen('activity'));
       if (opensDeliveries) deliveryRequestsScreen(() => homeScreen('activity'));
+      if (opensBooking) openBookingFromNotification(item.entity_id);
+      if (opensRefunds) openBookingRefundsAdmin();
     };
   }
   return card;
@@ -6775,7 +6785,7 @@ const PACKAGES_PROMOTER_BASE = '/plugins/packages/promoter';
 const PACKAGES_EXPLORE = '/plugins/packages/explore';
 const PACKAGE_CATEGORIES = [{ id: 'travel', label: 'Travel' }, { id: 'resort', label: 'Resort' }];
 const PACKAGE_MAX_ROUTE_POINTS = 20;
-const PACKAGE_STEP_TITLES = ['Information', 'Media', 'Business', 'Pricing', 'Visibility', 'Preview'];
+const PACKAGE_STEP_TITLES = ['Information', 'Media', 'Business', 'Pricing & cancellation', 'Visibility', 'Preview'];
 const PACKAGE_PREVIEW_STEP = PACKAGE_STEP_TITLES.length;
 const PACKAGE_MEDIA_ACCEPT = 'image/jpeg,image/png,video/mp4';
 const PACKAGE_LOCATION_PAGE_SIZE = 100;
@@ -6786,6 +6796,139 @@ const PACKAGE_ROUTE_COLOR = '#1565c0';
 const PACKAGE_ORIGIN_COLOR = '#2e7d32';
 const BYTES_PER_MB = 1024 * 1024;
 const PACKAGE_STATUS_LABELS = { draft: 'Draft', pending_approval: 'Waiting for approval', published: 'Published', unpublished: 'Unpublished', rejected: 'Rejected' };
+
+const MAX_CANCELLATION_TIERS = 5;
+const MAX_CANCELLATION_DAYS = 365;
+const CANCELLATION_PRESETS = [
+  { label: 'Flexible', tiers: [{ min_days_before: 1, charge_percent: 0 }] },
+  { label: 'Moderate', tiers: [{ min_days_before: 7, charge_percent: 0 }, { min_days_before: 2, charge_percent: 50 }] },
+  { label: 'Strict', tiers: [{ min_days_before: 14, charge_percent: 10 }, { min_days_before: 7, charge_percent: 50 }] },
+];
+const REFUND_STATUS_LABELS = { pending: 'Refund being processed', refunded: 'Refunded', not_due: 'No refund due' };
+const REFUND_REASON_LABELS = { customer_cancelled: 'cancelled by the customer', business_cancelled: 'cancelled by the business', paid_after_cancel: 'paid after cancellation' };
+
+function plural(count, word) {
+  return `${count} ${word}${Number(count) === 1 ? '' : 's'}`;
+}
+
+function cancellationPolicyLines(tiers) {
+  const ordered = [...(tiers || [])].sort((a, b) => Number(b.min_days_before) - Number(a.min_days_before));
+  if (!ordered.length) return [];
+  const charge = (tier) => (Number(tier.charge_percent) === 0 ? 'full refund' : `${Number(tier.charge_percent)}% charge`);
+  const lines = ordered.map((tier, index) => {
+    const days = Number(tier.min_days_before);
+    if (index === 0) return `${plural(days, 'day')}+ before start: ${charge(tier)}`;
+    const upper = Number(ordered[index - 1].min_days_before) - 1;
+    return `${upper === days ? plural(days, 'day') : `${days}–${upper} days`} before: ${charge(tier)}`;
+  });
+  lines.push(`less than ${plural(ordered[ordered.length - 1].min_days_before, 'day')} before: no refund`);
+  return lines;
+}
+
+function cancellationPolicyText(tiers) {
+  const lines = cancellationPolicyLines(tiers);
+  return lines.length ? lines.join(' · ') : 'No cancellation policy set';
+}
+
+function cancellationPolicyEditor(initial) {
+  let rows = (initial || []).map((tier) => ({ min_days_before: Number(tier.min_days_before), charge_percent: Number(tier.charge_percent) }));
+  const list = h('div', { className: 'stack' });
+  const preview = h('div', { className: 'meta' });
+  const add = h('button', { type: 'button', textContent: '+ Add tier' });
+  const draw = () => {
+    list.replaceChildren(...rows.map((row, index) => {
+      const days = h('input', { type: 'number', min: '1', max: String(MAX_CANCELLATION_DAYS), step: '1', value: row.min_days_before, placeholder: 'Days before start' });
+      const charge = h('input', { type: 'number', min: '0', max: '100', step: '0.01', value: row.charge_percent, placeholder: 'Charge %' });
+      days.oninput = () => { row.min_days_before = days.value === '' ? '' : Number(days.value); refresh(); };
+      charge.oninput = () => { row.charge_percent = charge.value === '' ? '' : Number(charge.value); refresh(); };
+      return h('div', { className: 'row' },
+        h('span', { className: 'meta', textContent: 'At least' }), days,
+        h('span', { className: 'meta', textContent: 'days before: keep' }), charge,
+        h('span', { className: 'meta', textContent: '%' }),
+        h('button', { type: 'button', className: 'fit', textContent: '✕', onclick: () => { rows.splice(index, 1); draw(); } }));
+    }));
+    refresh();
+  };
+  const refresh = () => {
+    add.disabled = rows.length >= MAX_CANCELLATION_TIERS;
+    preview.textContent = cancellationPolicyText(rows.filter((row) => row.min_days_before !== '' && row.charge_percent !== ''));
+  };
+  add.onclick = () => { rows.push({ min_days_before: 1, charge_percent: 0 }); draw(); };
+  const presets = h('div', { className: 'row wrap' }, h('span', { className: 'meta', textContent: 'Presets:' }),
+    CANCELLATION_PRESETS.map((preset) => h('button', { type: 'button', textContent: preset.label, onclick: () => { rows = preset.tiers.map((tier) => ({ ...tier })); draw(); } })));
+  draw();
+  return {
+    el: h('div', { className: 'card stack' },
+      h('strong', { textContent: 'Cancellation policy *' }),
+      h('div', { className: 'hint', textContent: `1 to ${MAX_CANCELLATION_TIERS} tiers. When a customer cancels a paid booking, the tier with the most days that still applies sets the % of the package amount that is kept (its tax is kept too). Below the smallest tier nothing is refunded. The business cancelling always refunds in full.` }),
+      presets, list, add, preview),
+    value: () => rows.map((row) => ({ min_days_before: row.min_days_before, charge_percent: row.charge_percent })),
+  };
+}
+
+function bookingRefundBlock(booking) {
+  const refund = booking.refund;
+  if (!refund) return '';
+  const kept = Number(refund.charge_amount) + Number(refund.charge_tax_amount);
+  return h('div', { className: 'card stack' },
+    h('strong', { className: refund.status === 'refunded' ? 'ok' : refund.status === 'pending' ? '' : 'err', textContent: `${REFUND_STATUS_LABELS[refund.status] || refund.status}: ${packageMoney(refund.refund_amount)} ${refund.currency}` }),
+    h('div', { className: 'meta', textContent: `Paid ${packageMoney(refund.paid_amount)} · ${REFUND_REASON_LABELS[refund.reason] || refund.reason}${refund.days_before_start != null ? ` · ${plural(refund.days_before_start, 'day')} before start` : ''}` }),
+    kept > 0 ? h('div', { className: 'meta', textContent: `Kept: ${refund.charge_percent}% charge ${packageMoney(refund.charge_amount)} + tax ${packageMoney(refund.charge_tax_amount)}` }) : '',
+    refund.adjustment_reason ? h('div', { className: 'meta', textContent: `Adjusted by admin: ${refund.adjustment_reason}` }) : '',
+    refund.status === 'refunded' ? h('div', { className: 'meta', textContent: `Refunded ${formatDate(refund.refunded_at)}${refund.provider_refund_id ? ` · ref ${refund.provider_refund_id}` : ''}` }) : '');
+}
+
+async function cancelBookingAsCustomer(booking, post, message) {
+  message.textContent = '';
+  const quote = await api('GET', `/me/bookings/${booking.id}/cancellation`);
+  if (!quote.ok) {
+    message.textContent = packageErrorText(quote);
+    return;
+  }
+  const q = quote.data;
+  if (!q.can_cancel) {
+    message.textContent = q.blocked_reason || 'This booking cannot be cancelled.';
+    return;
+  }
+  const question = q.paid
+    ? (Number(q.refund_amount) > 0
+      ? `Cancel booking #${booking.booking_number}?\n\nYou get ${packageMoney(q.refund_amount)} ${q.currency} back.\nCancellation charge: ${q.charge_percent}% = ${packageMoney(q.charge_amount)} + tax ${packageMoney(q.charge_tax_amount)}.\n${plural(q.days_before_start, 'day')} before start.\n\nRefunds are sent by our team within a few working days.`
+      : `Cancel booking #${booking.booking_number}?\n\nNothing will be refunded: you are inside the no-refund period (${plural(q.days_before_start, 'day')} before start).`)
+    : `Cancel booking #${booking.booking_number}?`;
+  if (!window.confirm(question)) return;
+  const reason = prompt('Reason for cancelling (optional)', '');
+  if (reason === null) return;
+  post(`/me/bookings/${booking.id}/cancel`, reason.trim() ? { reason: reason.trim() } : {});
+}
+
+async function openBookingFromNotification(bookingId) {
+  const mine = await api('GET', `/me/bookings/${bookingId}`);
+  if (mine.ok) return bookingDetailScreen(mine.data, false);
+  const businesses = await api('GET', '/me/businesses?page=1&page_size=100');
+  for (const business of businesses.ok ? listOf(businesses.data) : []) {
+    const owned = await api('GET', `/me/businesses/${business.id}/bookings/${bookingId}`);
+    if (owned.ok) return bookingDetailScreen(owned.data, true);
+  }
+  return null;
+}
+
+function bookingDetailScreen(booking, owner) {
+  const message = h('div', { className: 'err' });
+  const holder = h('div', {});
+  const reload = async () => {
+    const path = owner ? `/me/businesses/${booking.business_id}/bookings/${booking.id}` : `/me/bookings/${booking.id}`;
+    const res = await api('GET', path);
+    if (res.ok) holder.replaceChildren(bookingCard(res.data, { owner, reload, message }));
+    else message.textContent = errorText(res);
+  };
+  screenOf(backBar(`Booking #${booking.booking_number}`, () => homeScreen('activity')), message, holder);
+  holder.replaceChildren(bookingCard(booking, { owner, reload, message }));
+}
+
+function openBookingRefundsAdmin() {
+  const entry = ADMIN_SECTIONS.flatMap((section) => section.entries).find((item) => item.label === BOOKING_REFUNDS_ADMIN_LABEL);
+  if (entry) adminEntryScreen(entry, permissionChecker(session.me));
+}
 
 function packageMoney(value) {
   return value == null ? '—' : Number(value).toFixed(2);
@@ -6886,6 +7029,7 @@ function packageDetailView(pkg) {
     h('div', {},
       h('strong', { textContent: packagePriceLine(pkg) }),
       pkg.saving != null ? h('span', { className: 'meta', textContent: `  you save ${packageMoney(pkg.saving)}` }) : ''),
+    h('div', { className: 'meta', textContent: `Cancellation: ${cancellationPolicyText(pkg.cancellation_tiers)}` }),
     pkg.visibility_locations.length
       ? h('div', { className: 'meta', textContent: `Also shown in: ${pkg.visibility_locations.map((place) => place.name).join(', ')}` })
       : '');
@@ -7245,11 +7389,16 @@ async function packageWizardScreen(business, packageId, step = 1) {
     };
     source.onchange = sync;
     sync();
+    const policy = cancellationPolicyEditor(pkg.cancellation_tiers);
     const save = async () => {
       const json = { source: source.value, package_price: price.value, tax_percent: tax.value || '0' };
       if (source.value === 'manual') json.direct_value = direct.value;
       const res = await api('PUT', `${base}/packages/${pkg.id}/pricing`, { json });
       if (!res.ok) return say(packageErrorText(res));
+      const tiers = policy.value();
+      if (!tiers.length) return say('Prices saved. Add at least one cancellation tier (or pick a preset) to finish this step.');
+      const saved = await api('PUT', `${base}/packages/${pkg.id}/cancellation-policy`, { json: { tiers } });
+      if (!saved.ok) return say(`Prices saved, but the cancellation policy was not: ${packageErrorText(saved)}`);
       return go(pkg.id, 5);
     };
     const ownerDefault = business.promoter ? '' : (() => {
@@ -7270,6 +7419,7 @@ async function packageWizardScreen(business, packageId, step = 1) {
       h('label', { textContent: 'Original price *' }), direct,
       h('label', { textContent: 'Offer price *' }), price,
       h('label', { textContent: 'GST / tax % (added on top of the offer price when the customer pays)' }), tax, result,
+      policy.el,
       h('div', { className: 'row' }, nav(3, '← Back'), saveButton('Save & next →', save)));
   };
 
@@ -7450,10 +7600,15 @@ function bookingCard(booking, { owner, reload, message }) {
     }
     if (booking.status === 'confirmed') {
       buttons.push(h('button', { className: 'primary', type: 'button', textContent: 'Mark completed', onclick: () => post(`${base}/complete`) }));
-      buttons.push(h('button', { type: 'button', textContent: 'Cancel', onclick: () => { const reason = ask('Reason for cancelling (optional)', false); if (reason !== null) post(`${base}/cancel`, reason ? { reason } : {}); } }));
+      const paid = booking.payment && booking.payment.status === 'paid';
+      buttons.push(h('button', { type: 'button', textContent: 'Cancel', onclick: () => {
+        if (paid && !window.confirm(`The customer has paid. Cancelling refunds them ${packageMoney(booking.payment.total_amount)} ${booking.payment.currency} in full. Continue?`)) return;
+        const reason = ask('Reason for cancelling (optional)', false);
+        if (reason !== null) post(`${base}/cancel`, reason ? { reason } : {});
+      } }));
     }
   } else if (CUSTOMER_CANCELLABLE_BOOKING_STATUSES.includes(booking.status)) {
-    buttons.push(h('button', { type: 'button', textContent: 'Cancel booking', onclick: () => { const reason = ask('Reason for cancelling (optional)', false); if (reason !== null) post(`${base}/cancel`, reason ? { reason } : {}); } }));
+    buttons.push(h('button', { type: 'button', textContent: 'Cancel booking', onclick: () => cancelBookingAsCustomer(booking, post, message) }));
   }
   return h('div', { className: 'card stack' },
     h('strong', { textContent: `${booking.item_name} · ${BOOKING_STATUS_LABELS[booking.status] || booking.status}` }),
@@ -7463,6 +7618,10 @@ function bookingCard(booking, { owner, reload, message }) {
     booking.note ? h('div', { textContent: `Note: ${booking.note}` }) : '',
     booking.response_note ? h('div', { className: booking.status === 'rejected' ? 'err' : 'meta', textContent: `Business note: ${booking.response_note}` }) : '',
     bookingPaymentBlock(booking, { owner, reload, message }),
+    bookingRefundBlock(booking),
+    booking.cancellation_policy && booking.cancellation_policy.length && !['cancelled', 'rejected', 'completed'].includes(booking.status)
+      ? h('div', { className: 'meta', textContent: `Cancellation: ${cancellationPolicyText(booking.cancellation_policy)}` })
+      : '',
     buttons.length ? h('div', { className: 'row wrap' }, buttons) : '');
 }
 
@@ -7582,6 +7741,7 @@ function bookPackageScreen(pkg, back) {
       h('strong', { textContent: pkg.title }),
       h('strong', { textContent: packagePriceLine(pkg) })),
     h('div', { className: 'hint', textContent: 'The business confirms your request first. After it confirms, you get a payment link (price × people + tax) under My bookings.' }),
+    h('div', { className: 'meta', textContent: `Cancellation policy: ${cancellationPolicyText(pkg.cancellation_tiers)}` }),
     h('label', { textContent: 'Start date *' }), start,
     h('label', { textContent: 'End date (optional)' }), end,
     h('label', { textContent: 'Number of people *' }), people,
@@ -7841,6 +8001,13 @@ const COORDINATE_FIELDS = [
   { name: 'radius_m', label: 'Radius (metres)', type: 'number' },
 ];
 
+const BOOKING_REFUND_STATUS_CHIPS = [
+  { id: '', label: 'All' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'refunded', label: 'Refunded' },
+  { id: 'not_due', label: 'Not due' },
+];
+
 const ADMIN_SECTIONS = [
   {
     title: 'Reviews & Approvals',
@@ -7966,6 +8133,25 @@ const ADMIN_SECTIONS = [
           { ...reject(['payout.manage'], (i) => `/admin/payouts/${i.id}/mark-paid`, 'payment_reference'), label: 'Mark paid (UTR)', when: (i) => i.status === 'draft' },
           { label: 'Send via RazorpayX', perm: ['payout.manage'], method: 'POST', path: (i) => `/admin/payouts/${i.id}/send`, body: 'none', when: (i) => i.status === 'draft' },
           { label: 'Cancel', perm: ['payout.manage'], method: 'POST', path: (i) => `/admin/payouts/${i.id}/cancel`, body: 'none', confirm: true, when: (i) => i.status === 'draft' },
+        ],
+      },
+      {
+        label: BOOKING_REFUNDS_ADMIN_LABEL,
+        view: ['booking.refund.view'],
+        path: '/admin/booking-refunds',
+        statusChips: BOOKING_REFUND_STATUS_CHIPS,
+        title: (i) => `${i.booking_number} · refund ${i.refund_amount} ${i.currency} · ${i.status}`,
+        subtitle: (i) => `${i.item_name} · ${i.customer_name} ${i.customer_phone} · ${REFUND_REASON_LABELS[i.reason] || i.reason} · paid ${i.paid_amount}${Number(i.charge_amount) > 0 ? ` · kept ${i.charge_percent}% ${i.charge_amount} + tax ${i.charge_tax_amount}` : ''} · calculated ${i.calculated_amount}${i.provider_payment_id ? ` · payment ${i.provider_payment_id}` : ''}${i.provider_refund_id ? ` · refund ref ${i.provider_refund_id}` : ''}${i.adjustment_reason ? ` · adjusted: ${i.adjustment_reason}` : ''}`,
+        toolbar: [],
+        actions: [
+          {
+            ...formAction('Mark refunded', ['booking.refund.manage'], 'Mark refund as sent', 'POST', (i) => `/admin/booking-refunds/${i.id}/mark-refunded`, [
+              { name: 'provider_refund_id', label: 'Razorpay refund ID (rfnd_…)' },
+              { name: 'refund_amount', label: 'Refund amount (leave as calculated unless you adjust it)', type: 'number', initial: (i) => i.calculated_amount },
+              { name: 'adjustment_reason', label: 'Adjustment reason (required if the amount differs)', type: 'textarea' },
+            ], 'json'),
+            when: (i) => i.status === 'pending',
+          },
         ],
       },
       {

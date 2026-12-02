@@ -212,6 +212,10 @@
     {
       "key": "delivery_attempt_id",
       "value": ""
+    },
+    {
+      "key": "booking_refund_id",
+      "value": ""
     }
   ],
   "item": [
@@ -9703,6 +9707,48 @@
                   }
                 },
                 {
+                  "name": "4b. Set cancellation policy (step 4)",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/plugins/packages/businesses/{{business_id}}/packages/{{package_id}}/cancellation-policy",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "plugins",
+                        "packages",
+                        "businesses",
+                        "{{business_id}}",
+                        "packages",
+                        "{{package_id}}",
+                        "cancellation-policy"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"tiers\": [\n    {\n      \"min_days_before\": 7,\n      \"charge_percent\": 10\n    },\n    {\n      \"min_days_before\": 2,\n      \"charge_percent\": 50\n    }\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "source manual: send direct_value and package_price. source business_default: send only package_price; the original price is the business default price. tax_percent (0-100, default 0) is the GST % added on top when a booking is paid."
+                  },
+                  "response": []
+                },
+                {
                   "name": "5. Set visibility locations (step 5)",
                   "request": {
                     "method": "PUT",
@@ -10540,6 +10586,47 @@
                         },
                         "description": "source manual: send direct_value and package_price. source business_default: send only package_price; the original price is the business default price. tax_percent (0-100, default 0) is the GST % added on top when a booking is paid."
                       }
+                    },
+                    {
+                      "name": "4b. Set cancellation policy",
+                      "request": {
+                        "method": "PUT",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{access_token}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "url": {
+                          "raw": "{{base_url}}/plugins/packages/promoter/packages/{{package_id}}/cancellation-policy",
+                          "host": [
+                            "{{base_url}}"
+                          ],
+                          "path": [
+                            "plugins",
+                            "packages",
+                            "promoter",
+                            "packages",
+                            "{{package_id}}",
+                            "cancellation-policy"
+                          ]
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"tiers\": [\n    {\n      \"min_days_before\": 7,\n      \"charge_percent\": 10\n    },\n    {\n      \"min_days_before\": 2,\n      \"charge_percent\": 50\n    }\n  ]\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "source manual: send direct_value and package_price. source business_default: send only package_price; the original price is the business default price. tax_percent (0-100, default 0) is the GST % added on top when a booking is paid."
+                      },
+                      "response": []
                     },
                     {
                       "name": "5. Set visibility locations",
@@ -13072,6 +13159,32 @@
                   }
                 },
                 {
+                  "name": "Cancellation quote",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/bookings/{{booking_id}}/cancellation",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "bookings",
+                        "{{booking_id}}",
+                        "cancellation"
+                      ]
+                    },
+                    "description": "What cancelling now would refund (tiers, charge, refund) and whether cancel is allowed."
+                  },
+                  "response": []
+                },
+                {
                   "name": "Cancel my booking",
                   "request": {
                     "method": "POST",
@@ -13106,7 +13219,7 @@
                         }
                       }
                     },
-                    "description": "Allowed while the booking is requested or confirmed."
+                    "description": "Allowed while requested or confirmed; a paid booking only before its start date. A paid booking opens a refund by the package policy."
                   }
                 }
               ]
@@ -20194,6 +20307,113 @@
                     },
                     "description": "Dues payment links and their status."
                   }
+                }
+              ]
+            },
+            {
+              "name": "Booking Refunds",
+              "item": [
+                {
+                  "name": "List booking refunds",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/booking-refunds?status=pending&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "booking-refunds"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "pending"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Needs booking.refund.view. status: pending | refunded | not_due (omit for all)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get booking refund",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/booking-refunds/{{booking_refund_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "booking-refunds",
+                        "{{booking_refund_id}}"
+                      ]
+                    },
+                    "description": "Needs booking.refund.view. Includes provider_payment_id to refund in Razorpay."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Mark refund refunded",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/booking-refunds/{{booking_refund_id}}/mark-refunded",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "booking-refunds",
+                        "{{booking_refund_id}}",
+                        "mark-refunded"
+                      ]
+                    },
+                    "description": "Needs booking.refund.manage. refund_amount defaults to the calculated amount; a different amount needs adjustment_reason.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"provider_refund_id\": \"rfnd_XXXXXXXX\",\n  \"refund_amount\": null,\n  \"adjustment_reason\": null\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
                 }
               ]
             }

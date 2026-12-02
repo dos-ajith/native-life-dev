@@ -1,7 +1,7 @@
 import enum
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -15,12 +15,14 @@ from sqlalchemy import (
     String,
     Text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.booking_payment import BookingPayment
+    from app.models.booking_refund import BookingRefund
 
 BOOKING_NUMBER_LENGTH = 20
 PLUGIN_KEY_LENGTH = 64
@@ -108,5 +110,9 @@ class Booking(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
     responded_at: Mapped[datetime | None] = mapped_column(default=None)
+    cancellation_policy: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB(), server_default="[]", default=list
+    )
 
     payment: Mapped["BookingPayment | None"] = relationship(lazy="selectin", viewonly=True)
+    refund: Mapped["BookingRefund | None"] = relationship(lazy="selectin", viewonly=True)

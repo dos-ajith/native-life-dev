@@ -8,6 +8,7 @@ from app.core.messages import BookingMessages, PaymentMessages
 from app.core.openapi_tags import ApiTag
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.booking import BookingCancel, BookingCreate, BookingListQuery, BookingRead
+from app.schemas.booking_refund import CancellationQuoteRead
 from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.services.booking_payment_service import BookingPaymentService
@@ -58,14 +59,25 @@ def get_my_booking(
     )
 
 
+@router.get("/{booking_id}/cancellation", response_model=SuccessResponse[CancellationQuoteRead])
+def get_my_booking_cancellation(
+    booking_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[CancellationQuoteRead]:
+    return SuccessResponse(
+        message=BookingMessages.CANCELLATION_QUOTE_RETRIEVED,
+        data=BookingService(db).cancellation_quote(booking_id, current_user),
+    )
+
+
 @router.post("/{booking_id}/cancel", response_model=SuccessResponse[BookingRead])
 def cancel_my_booking(
     booking_id: UUID,
     payload: BookingCancel,
     db: DbSessionDep,
+    gateway: PaymentGatewayDep,
     current_user: CurrentActiveUserDep,
 ) -> SuccessResponse[BookingRead]:
-    booking = BookingService(db).cancel_mine(booking_id, payload, current_user)
+    booking = BookingService(db, gateway=gateway).cancel_mine(booking_id, payload, current_user)
     return SuccessResponse(message=BookingMessages.CANCELLED, data=booking)
 
 

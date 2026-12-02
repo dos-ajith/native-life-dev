@@ -6,7 +6,7 @@ from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.user import User
 from app.plugins.activity import record_activity
 from app.plugins.approvals import notify_approval_decided, notify_approval_requested
-from app.plugins.booking import BookableItem, BookingProvider
+from app.plugins.booking import BookableItem, BookingProvider, CancellationTier
 from app.plugins.businesses import (
     NativeOrigin,
     category_slugs_for_businesses,
@@ -43,6 +43,7 @@ __all__ = [
     "AIToolContext",
     "AuthorizationError",
     "BookableItem",
+    "CancellationTier",
     "BookingProvider",
     "BaseReadSchema",
     "BusinessRuleError",

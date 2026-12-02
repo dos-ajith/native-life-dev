@@ -278,6 +278,20 @@ def test_verification_and_status_rules_are_enforced(
     assert _enable(client, owner, inactive).status_code == 422
 
 
+def test_approving_a_business_enables_its_category_plugins(
+    client: TestClient, actor: ActorFactory, plugins: PluginWorkspace
+) -> None:
+    owner = actor("provider")
+    admin = actor("super_admin")
+    business = add_business(owner.user, "business-service-hotel", status=BusinessStatus.INACTIVE)
+    response = client.post(f"{API}/admin/businesses/{business.id}/approve", headers=admin.headers)
+    assert response.status_code == 200, response.text
+    assert _business_plugin_rows() == [("hotel", BusinessPluginStatus.ACTIVE)]
+    assert _log_count(ActivityAction.BUSINESS_PLUGIN_ENABLED) == 1
+    capabilities = client.get(_path(business, "/capabilities"), headers=owner.headers)
+    assert [p["key"] for p in capabilities.json()["data"]["enabled_plugins"]] == ["hotel"]
+
+
 def test_super_admin_can_manage_any_business(
     client: TestClient, actor: ActorFactory, plugins: PluginWorkspace
 ) -> None:

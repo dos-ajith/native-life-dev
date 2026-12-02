@@ -82,6 +82,7 @@ class ApiTag:
     ADMIN_EARNINGS = "2.7 Earnings & Payouts · Earnings"
     ADMIN_PAYOUTS = "2.7 Earnings & Payouts · Payouts"
     ADMIN_COD_DUES = "2.7 Earnings & Payouts · COD Dues"
+    ADMIN_BOOKING_REFUNDS = "2.7 Earnings & Payouts · Booking Refunds"
     ADMIN_DASHBOARD = "2.8 Dashboard · Summary"
     ADMIN_ACTIVITY_LOGS = "2.8 Dashboard · Activity Logs"
 

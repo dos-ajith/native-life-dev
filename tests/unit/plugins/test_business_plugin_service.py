@@ -361,3 +361,11 @@ def test_integrity_errors_without_a_sqlstate_are_not_treated_as_foreign_key_viol
         scenario.enable(scenario.owner)
     assert scenario.repository.rollbacks == 1
     assert scenario.actions() == []
+
+
+def test_an_unverified_business_is_offered_no_plugins() -> None:
+    scenario = Scenario(_provider())
+    scenario.business.status = BusinessStatus.INACTIVE
+    scenario.repository.list_for_business = lambda business_id: []  # type: ignore[attr-defined]
+    overview = scenario.service.overview(scenario.business.id, scenario.owner, _registry())
+    assert overview.offers == []

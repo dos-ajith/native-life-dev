@@ -12,8 +12,10 @@ from app.core.exceptions import (
     NotFoundError,
 )
 from app.core.messages import BookingMessages
+from app.core.payments import PaymentGateway
 from app.core.timezone import app_now
 from app.models.booking import CUSTOMER_CANCELLABLE_STATUSES, Booking, BookingStatus
+from app.models.booking_refund import BookingRefundReason
 from app.models.business import BusinessStatus
 from app.models.notification import NotificationType
 from app.models.user import User
@@ -21,11 +23,15 @@ from app.plugins.registry import PluginRegistry
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.business_repository import BusinessRepository
 from app.schemas.booking import BookingCancel, BookingCreate, BookingRead
+from app.schemas.booking_refund import CancellationQuoteRead
 from app.schemas.pagination import PaginationParams
 from app.services.activity_log_service import ActivityLogService
 from app.services.booking_charges import booking_charges
 from app.services.booking_notifier import BookingNotifier
+from app.services.booking_payment_service import BookingPaymentService
 from app.services.booking_provider_resolver import BookingProviderResolver
+from app.services.booking_refund_policy import policy_snapshot
+from app.services.booking_refund_service import BookingRefundService, customer_cancel_block
 from app.services.earning_ledger import EarningLedger
 from app.services.finance_settings_service import (
     FeeKind,
@@ -43,8 +49,15 @@ def new_booking_number() -> str:
 
 
 class BookingService:
-    def __init__(self, db: Session, registry: PluginRegistry | None = None) -> None:
+    def __init__(
+        self,
+        db: Session,
+        registry: PluginRegistry | None = None,
+        gateway: PaymentGateway | None = None,
+    ) -> None:
         self._db = db
+        self._payments = BookingPaymentService(db, gateway)
+        self._refunds = BookingRefundService(db)
         self._bookings = BookingRepository(db)
         self._businesses = BusinessRepository(db)
         self._providers = BookingProviderResolver(db, registry)
@@ -89,6 +102,7 @@ class BookingService:
                 unit_price=item.price,
                 tax_percent=item.tax_percent,
                 currency=item.currency,
+                cancellation_policy=policy_snapshot(item.cancellation_tiers),
             )
         )
         snapshot_charges(
@@ -108,8 +122,16 @@ class BookingService:
     def get_mine(self, booking_id: UUID, actor: User) -> BookingRead:
         return BookingRead.from_booking(self._own_booking(booking_id, actor))
 
+    def cancellation_quote(self, booking_id: UUID, actor: User) -> CancellationQuoteRead:
+        booking = self._own_booking(booking_id, actor)
+        return self._refunds.quote(booking, app_now().date())
+
     def cancel_mine(self, booking_id: UUID, payload: BookingCancel, actor: User) -> BookingRead:
         booking = self._own_booking(booking_id, actor)
+        self._ensure_customer_can_cancel(booking)
+        self._payments.close_pending(booking, actor)
+        booking = self._reload(booking.id)
+        self._ensure_customer_can_cancel(booking)
         moved = self._bookings.transition(
             booking.id,
             CUSTOMER_CANCELLABLE_STATUSES,
@@ -121,16 +143,25 @@ class BookingService:
         if not moved:
             self._db.rollback()
             raise ConflictError(BookingMessages.NOT_CANCELLABLE)
+        self._refunds.open_for_cancellation(
+            self._reload(booking.id), BookingRefundReason.CUSTOMER_CANCELLED, app_now().date()
+        )
         self._db.commit()
         saved = self._reload(booking.id)
         self._log(actor, ActivityAction.BOOKING_CANCELLED, saved)
+        self._refunds.announce_opened(saved.id, actor)
         self._earnings.sync_booking(saved.id, actor)
         owner = self._businesses.get_by_id(saved.business_id)
         if owner is not None:
             self._notifier.responded(
                 saved, owner.owner_id, actor, NotificationType.BOOKING_CANCELLED, payload.reason
             )
-        return BookingRead.from_booking(saved)
+        return BookingRead.from_booking(self._reload(saved.id))
+
+    def _ensure_customer_can_cancel(self, booking: Booking) -> None:
+        blocked = customer_cancel_block(booking, app_now().date())
+        if blocked is not None:
+            raise ConflictError(blocked)
 
     def _own_booking(self, booking_id: UUID, actor: User) -> Booking:
         booking = self._bookings.get(booking_id)

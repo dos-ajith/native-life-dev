@@ -142,6 +142,8 @@ class PermissionName:
 
     EARNING_VIEW_ANY = "earning.view_any"
     PAYOUT_MANAGE = "payout.manage"
+    BOOKING_REFUND_VIEW = "booking.refund.view"
+    BOOKING_REFUND_MANAGE = "booking.refund.manage"
 
     DASHBOARD_VIEW_USERS = "dashboard.view_users"
     DASHBOARD_VIEW_BUSINESSES = "dashboard.view_businesses"

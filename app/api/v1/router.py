@@ -11,6 +11,7 @@ from app.api.v1.ai import routes as ai_routes
 from app.api.v1.auth import google_routes as google_auth_routes
 from app.api.v1.auth import phone_routes as phone_auth_routes
 from app.api.v1.auth import routes as auth_routes
+from app.api.v1.booking_refunds import routes as booking_refund_routes
 from app.api.v1.bookings import business as booking_business_routes
 from app.api.v1.bookings import routes as booking_routes
 from app.api.v1.business_plugins import routes as business_plugin_routes
@@ -180,6 +181,7 @@ api_router.include_router(order_business_routes.router)
 api_router.include_router(booking_routes.router)
 api_router.include_router(booking_routes.place_router)
 api_router.include_router(booking_business_routes.router)
+api_router.include_router(booking_refund_routes.router)
 api_router.include_router(payment_routes.router)
 api_router.include_router(order_seller_routes.router)
 api_router.include_router(plugin_admin_routes.router)

@@ -15,6 +15,7 @@ from app.models.booking import (
     Booking,
     BookingStatus,
 )
+from app.models.booking_refund import BookingRefundReason
 from app.models.business import Business
 from app.models.notification import NotificationType
 from app.models.user import User
@@ -24,6 +25,7 @@ from app.schemas.pagination import PaginationParams
 from app.services.activity_log_service import ActivityLogService
 from app.services.booking_notifier import BookingNotifier
 from app.services.booking_payment_service import BookingPaymentService
+from app.services.booking_refund_service import BookingRefundService
 from app.services.business_service import BusinessService
 from app.services.earning_ledger import EarningLedger
 
@@ -39,6 +41,7 @@ class BusinessBookingService:
         self._notifier = BookingNotifier(db)
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
+        self._refunds = BookingRefundService(db)
 
     def list_bookings(
         self,
@@ -99,17 +102,33 @@ class BusinessBookingService:
     def cancel(
         self, business_id: UUID, booking_id: UUID, payload: BookingCancel, actor: User
     ) -> BookingRead:
-        return self._respond(
-            business_id,
-            booking_id,
+        business = self._owned_business(business_id, actor)
+        booking = self._booking_of(business, booking_id)
+        if booking.status not in OWNER_CANCELLABLE_STATUSES:
+            raise ConflictError(BookingMessages.NOT_CONFIRMED)
+        self._payments.close_pending(booking, actor)
+        self._move(
+            booking,
             actor,
             OWNER_CANCELLABLE_STATUSES,
             BookingStatus.CANCELLED,
             payload.reason,
-            ActivityAction.BOOKING_CANCELLED,
-            NotificationType.BOOKING_CANCELLED,
             BookingMessages.NOT_CONFIRMED,
         )
+        self._refunds.open_for_cancellation(
+            self._booking_of(business, booking_id),
+            BookingRefundReason.BUSINESS_CANCELLED,
+            app_now().date(),
+        )
+        self._db.commit()
+        saved = self._booking_of(business, booking_id)
+        self._log(actor, ActivityAction.BOOKING_CANCELLED, saved)
+        self._refunds.announce_opened(saved.id, actor)
+        self._earnings.sync_booking(saved.id, actor)
+        self._notifier.responded(
+            saved, saved.customer_id, actor, NotificationType.BOOKING_CANCELLED, payload.reason
+        )
+        return BookingRead.from_booking(self._booking_of(business, booking_id))
 
     def complete(self, business_id: UUID, booking_id: UUID, actor: User) -> BookingRead:
         return self._respond(

@@ -7,6 +7,12 @@ from sqlalchemy.orm import Session
 
 
 @dataclass(frozen=True)
+class CancellationTier:
+    min_days_before: int
+    charge_percent: Decimal
+
+
+@dataclass(frozen=True)
 class BookableItem:
     id: UUID
     name: str
@@ -15,6 +21,7 @@ class BookableItem:
     is_active: bool
     original_price: Decimal | None = None
     tax_percent: Decimal = Decimal(0)
+    cancellation_tiers: tuple[CancellationTier, ...] = ()
 
 
 class BookingProvider(ABC):

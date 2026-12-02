@@ -436,6 +436,25 @@ class BookingMessages:
     NOT_REQUESTED = "Only a requested booking can be confirmed or rejected"
     NOT_CONFIRMED = "Only a confirmed booking can be completed or cancelled by the business"
     NOT_CANCELLABLE = "This booking can no longer be cancelled"
+    CANCEL_AFTER_START = (
+        "A paid booking can only be cancelled before its start date; contact the business"
+    )
+    CANCELLATION_QUOTE_RETRIEVED = "Cancellation details retrieved"
+    PAYMENT_STILL_OPEN = (
+        "The payment for this booking could not be closed right now; try again in a moment"
+    )
+
+
+class BookingRefundMessages:
+    LIST_RETRIEVED = "Booking refunds retrieved"
+    RETRIEVED = "Booking refund retrieved"
+    MARKED_REFUNDED = "Refund marked as completed"
+    NOT_FOUND = "Booking refund not found"
+    NOT_PENDING = "Only a pending refund can be marked as refunded"
+    AMOUNT_ABOVE_PAID = "The refund cannot be more than the {paid} the customer paid"
+    ADJUSTMENT_REASON_REQUIRED = (
+        "Give a reason when the refund differs from the calculated {calculated}"
+    )
 
 
 class PaymentMessages:
@@ -775,6 +794,19 @@ class NotificationMessages:
     BOOKING_CANCELLED = "Booking {order_number} for '{plugin_item_name}' was cancelled"
     BOOKING_COMPLETED = "Your booking {order_number} for '{plugin_item_name}' is complete"
     BOOKING_PAID = "{actor} paid for booking {order_number} for '{plugin_item_name}'"
+    BOOKING_REFUND_PENDING = (
+        "Your refund of {amount} for booking {order_number} ('{plugin_item_name}') "
+        "is being processed"
+    )
+    BOOKING_REFUNDED = (
+        "Your refund of {amount} for booking {order_number} ('{plugin_item_name}') was sent"
+    )
+    BOOKING_REFUND_REQUESTED = (
+        "Refund of {amount} due for booking {order_number} ('{plugin_item_name}')"
+    )
+    BOOKING_REFUND_COMPLETED = (
+        "Booking {order_number} ('{plugin_item_name}') was refunded {amount} to the customer"
+    )
     COD_DUES_OWED = "You owe {amount} in platform fee and commission for cash order {order_number}"
     DUES_STATEMENT = "You have {amount} in unpaid COD dues. Please pay them to the platform"
     DUES_PAID = "Your COD dues payment of {amount} was received"

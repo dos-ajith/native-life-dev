@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.timezone import app_now, to_naive_app_time
 from app.models.booking import Booking, BookingStatus
+from app.models.booking_refund import BookingRefund, BookingRefundReason, BookingRefundStatus
 from app.models.business import Business
 from app.models.earning import (
     DuesStatus,
@@ -100,7 +101,24 @@ def order_status_for_earnings(order: Order) -> EarningStatus | None:
     return EarningStatus.PENDING
 
 
+def kept_cancellation_charge(booking: Booking) -> BookingRefund | None:
+    refund = booking.refund
+    if (
+        booking.status != BookingStatus.CANCELLED
+        or refund is None
+        or refund.reason != BookingRefundReason.CUSTOMER_CANCELLED
+        or refund.charge_amount + refund.charge_tax_amount <= ZERO
+    ):
+        return None
+    return refund
+
+
 def booking_status_for_earnings(booking: Booking) -> EarningStatus | None:
+    kept = kept_cancellation_charge(booking)
+    if kept is not None:
+        if kept.status == BookingRefundStatus.PENDING:
+            return EarningStatus.PENDING
+        return EarningStatus.AVAILABLE
     if booking.status in CLOSED_BOOKING_STATUSES:
         return EarningStatus.REVERSED
     if booking.status == BookingStatus.COMPLETED:
@@ -188,6 +206,33 @@ def _is_locked(row: Earning) -> bool:
     )
 
 
+def _booking_sale(booking: Booking) -> SaleAmounts:
+    charges = booking_charges(booking)
+    online = _paid_online(booking)
+    paid_total = booking.payment.total_amount if booking.payment is not None else ZERO
+    return SaleAmounts(
+        subtotal=charges.subtotal,
+        tax=charges.tax_amount,
+        platform_fee=booking.platform_fee_amount,
+        commission=booking.commission_amount,
+        gateway_charge=percent_of(paid_total, booking.gateway_charge_percent) if online else ZERO,
+        cash=not online,
+    )
+
+
+def _kept_charge_sale(booking: Booking, kept: BookingRefund) -> SaleAmounts:
+    return SaleAmounts(
+        subtotal=kept.charge_amount,
+        tax=kept.charge_tax_amount,
+        platform_fee=percent_of(kept.charge_amount, booking.platform_fee_percent),
+        commission=percent_of(kept.charge_amount, booking.commission_percent),
+        gateway_charge=percent_of(
+            kept.charge_amount + kept.charge_tax_amount, booking.gateway_charge_percent
+        ),
+        cash=False,
+    )
+
+
 class EarningLedger:
     def __init__(self, db: Session) -> None:
         self._earnings = EarningRepository(db)
@@ -272,19 +317,9 @@ class EarningLedger:
         return [promoter, courier]
 
     def _booking_plan(self, booking: Booking) -> SourcePlan:
-        charges = booking_charges(booking)
         online = _paid_online(booking)
-        paid_total = booking.payment.total_amount if booking.payment is not None else ZERO
-        sale = SaleAmounts(
-            subtotal=charges.subtotal,
-            tax=charges.tax_amount,
-            platform_fee=booking.platform_fee_amount,
-            commission=booking.commission_amount,
-            gateway_charge=(
-                percent_of(paid_total, booking.gateway_charge_percent) if online else ZERO
-            ),
-            cash=not online,
-        )
+        kept = kept_cancellation_charge(booking)
+        sale = _kept_charge_sale(booking, kept) if kept is not None else _booking_sale(booking)
         business = self._businesses.get_by_id(booking.business_id)
         seller = seller_entry(
             EarningBeneficiary.BUSINESS,

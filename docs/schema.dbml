@@ -78,6 +78,18 @@ Enum booking_status {
   "completed"
 }
 
+Enum booking_refund_reason {
+  "customer_cancelled"
+  "business_cancelled"
+  "paid_after_cancel"
+}
+
+Enum booking_refund_status {
+  "pending"
+  "refunded"
+  "not_due"
+}
+
 Enum payment_status {
   "pending"
   "paid"
@@ -290,6 +302,10 @@ Enum notification_type {
   "delivery_route_unassigned"
   "delivery_stop_rescheduled"
   "delivery_cash_received"
+  "booking_refund_pending"
+  "booking_refunded"
+  "booking_refund_requested"
+  "booking_refund_completed"
 }
 
 Enum payee_type {
@@ -994,6 +1010,7 @@ Table bookings {
   response_note varchar(500)
   responded_by uuid
   responded_at timestamp
+  cancellation_policy jsonb [not null, default: `'[]'::jsonb`]
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
@@ -1003,7 +1020,7 @@ Table bookings {
     customer_id [name: "ix_bookings_customer_id"]
   }
 
-  Note: 'CHECK party_size >= 1: a booking is for at least one person. CHECK end_date IS NULL OR end_date >= start_date. item_id points at the plugin record (plugin_key) that was booked, with no foreign key. tax_percent is a snapshot of the item tax rate at booking time.'
+  Note: 'CHECK party_size >= 1: a booking is for at least one person. CHECK end_date IS NULL OR end_date >= start_date. item_id points at the plugin record (plugin_key) that was booked, with no foreign key. tax_percent is a snapshot of the item tax rate at booking time. cancellation_policy is a snapshot of the item cancellation tiers at booking time: [{min_days_before, charge_percent}], highest days first.'
 }
 
 Table booking_payments {
@@ -1027,6 +1044,29 @@ Table booking_payments {
   updated_at timestamp [not null, default: `now()`]
 
   Note: 'One payment link per booking, created when the owner confirms. UNIQUE booking_id: one link per booking. UNIQUE provider_link_id: callbacks and webhooks look the payment up by the gateway link id. Amounts are a snapshot: subtotal = unit_price x party_size, tax_amount = subtotal x tax_percent / 100.'
+}
+
+Table booking_refunds {
+  booking_id uuid [not null, unique]
+  reason booking_refund_reason [not null]
+  status booking_refund_status [not null]
+  days_before_start integer
+  paid_amount numeric(12,2) [not null]
+  charge_percent numeric(5,2) [not null]
+  charge_amount numeric(12,2) [not null]
+  charge_tax_amount numeric(12,2) [not null]
+  calculated_amount numeric(12,2) [not null]
+  refund_amount numeric(12,2) [not null]
+  currency varchar(3) [not null]
+  adjustment_reason varchar(500)
+  provider_refund_id varchar(64)
+  refunded_by uuid
+  refunded_at timestamp
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  Note: 'Opened when a paid booking is cancelled (or paid after cancellation). UNIQUE booking_id: at most one refund per booking. calculated_amount follows the booking cancellation_policy; refund_amount is what an admin actually refunded (adjustment_reason when it differs). not_due: nothing to refund (100% charge).'
 }
 
 Table order_payments {
@@ -2114,6 +2154,8 @@ Ref: bookings.business_id > businesses.id [delete: cascade]
 Ref: bookings.customer_id > users.id [delete: cascade]
 Ref: bookings.responded_by >? users.id [delete: set null]
 Ref: booking_payments.booking_id - bookings.id [delete: cascade]
+Ref: booking_refunds.booking_id - bookings.id [delete: cascade]
+Ref: booking_refunds.refunded_by >? users.id [delete: set null]
 Ref: order_items.order_id > orders.id [delete: cascade]
 Ref: orders.business_id > businesses.id [delete: restrict]
 Ref: order_payments.order_id - orders.id [delete: cascade]

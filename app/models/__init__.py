@@ -5,6 +5,7 @@ from app.models.auth_identity import AuthIdentity
 from app.models.base import Base
 from app.models.booking import Booking
 from app.models.booking_payment import BookingPayment
+from app.models.booking_refund import BookingRefund
 from app.models.business import Business
 from app.models.business_document import BusinessDocument
 from app.models.business_image import BusinessImage
@@ -100,6 +101,7 @@ __all__ = [
     "Base",
     "Booking",
     "BookingPayment",
+    "BookingRefund",
     "Business",
     "BusinessDocument",
     "BusinessImage",
