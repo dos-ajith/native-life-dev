@@ -1,6 +1,7 @@
+from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.delivery_route_run import DeliveryRouteRun
@@ -34,6 +35,21 @@ class DeliveryRouteRunRepository:
             select(DeliveryRouteRun).where(
                 DeliveryRouteRun.route_id.in_(route_ids), DeliveryRouteRun.finished_at.is_(None)
             )
+        )
+        return {run.route_id: run for run in runs}
+
+    def latest_for_routes_on(
+        self, route_ids: list[UUID], run_date: date
+    ) -> dict[UUID, DeliveryRouteRun]:
+        if not route_ids:
+            return {}
+        runs = self._db.scalars(
+            select(DeliveryRouteRun)
+            .where(
+                DeliveryRouteRun.route_id.in_(route_ids),
+                or_(DeliveryRouteRun.run_date == run_date, DeliveryRouteRun.finished_at.is_(None)),
+            )
+            .order_by(DeliveryRouteRun.started_at)
         )
         return {run.route_id: run for run in runs}
 

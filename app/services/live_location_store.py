@@ -33,6 +33,7 @@ class Recipient:
 @dataclass(frozen=True)
 class RouteAudience:
     courier_id: UUID
+    promoter_id: UUID
     recipients: tuple[Recipient, ...]
     loaded_at: float
 
@@ -74,9 +75,13 @@ class LiveLocationStore:
             return audience
 
     def remember_audience(
-        self, route_id: UUID, courier_id: UUID, recipients: tuple[Recipient, ...]
+        self,
+        route_id: UUID,
+        courier_id: UUID,
+        promoter_id: UUID,
+        recipients: tuple[Recipient, ...],
     ) -> RouteAudience:
-        audience = RouteAudience(courier_id, recipients, self._clock())
+        audience = RouteAudience(courier_id, promoter_id, recipients, self._clock())
         with self._lock:
             self._audiences[route_id] = audience
         return audience
