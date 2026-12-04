@@ -85,7 +85,9 @@ AUDIENCES: dict[DocsAudience, AudienceDefinition] = {
     DocsAudience.COMMON: AudienceDefinition("Common (auth, notifications)", tag_prefix="0."),
     DocsAudience.MOBILE: AudienceDefinition("Platform App (Mobile)", tag_prefix="1."),
     DocsAudience.ADMIN: AudienceDefinition(
-        "Admin Panel (Back Office)", tag_prefix="2.", tags=frozenset({ApiTag.DELIVERY_TEAM})
+        "Admin Panel (Back Office)",
+        tag_prefix="2.",
+        tags=frozenset({ApiTag.DELIVERY_TEAM, ApiTag.DEAL_HOLD}),
     ),
     DocsAudience.INDIVIDUAL: AudienceDefinition(
         "Individual User",
@@ -97,6 +99,7 @@ AUDIENCES: dict[DocsAudience, AudienceDefinition] = {
         tags=frozenset(
             {
                 ApiTag.DEAL_ACCEPTANCE,
+                ApiTag.DEAL_HOLD,
                 ApiTag.DEAL_DELIVERY,
                 ApiTag.DELIVERY_TEAM,
                 ApiTag.DELIVERY_ROUTES,

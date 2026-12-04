@@ -41,6 +41,8 @@ class NotificationType(enum.StrEnum):
     DEAL_REPUBLISH_APPROVED = "deal_republish_approved"
     DEAL_REPUBLISH_REJECTED = "deal_republish_rejected"
     DEAL_CANCELLED = "deal_cancelled"
+    DEAL_HELD = "deal_held"
+    DEAL_HOLD_RELEASED = "deal_hold_released"
     DEAL_ORDER_CANCELLED = "deal_order_cancelled"
     DEAL_ORDER_REFUND_DUE = "deal_order_refund_due"
     DEAL_ORDER_PLACED = "deal_order_placed"

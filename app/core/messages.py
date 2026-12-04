@@ -366,6 +366,14 @@ class DealMessages:
     REPUBLISH_REQUESTED = "Republish requested. The business owner must approve it."
     REPUBLISH_APPROVED = "Deal approved and published again"
     REPUBLISH_REJECTED = "Republish rejected. The deal stays blocked."
+    HELD = "Deal put on hold"
+    HOLD_RELEASED = "Hold released. The deal is published again."
+    HOLDS_RETRIEVED = "Deal hold history retrieved"
+    NOT_HOLDABLE = "Only a published deal can be put on hold"
+    NOT_ON_HOLD = "This deal is not on hold"
+    ON_HOLD = "This deal is on hold right now"
+    CANNOT_HOLD = "Only an admin or the promoter who accepted this deal can put it on hold"
+    CANNOT_RELEASE_HOLD = "Only the person who placed this hold or an admin can release it"
     PROMOTABLE_BUSINESSES_RETRIEVED = "Businesses you can create deals for retrieved"
     PRIMARY_NATIVE_REQUIRED = "Set your primary native place before creating or submitting a deal"
     SECONDARY_NATIVE_NOT_SET = "You have not set a secondary native place"
@@ -814,6 +822,10 @@ class NotificationMessages:
     DEAL_REPUBLISH_APPROVED = "{actor} approved your deal '{deal_name}'. It is published again."
     DEAL_REPUBLISH_REJECTED = "{actor} rejected publishing your deal '{deal_name}' again"
     DEAL_CANCELLED = "{actor} cancelled the deal '{deal_name}' you joined"
+    DEAL_HELD = "{actor} put the deal '{deal_name}' on hold."
+    DEAL_HOLD_RELEASED = (
+        "{actor} released the hold on the deal '{deal_name}'. It is published again."
+    )
     DEAL_ORDER_CANCELLED = (
         "Your order {order_number} was cancelled because the deal '{deal_name}' was cancelled"
     )

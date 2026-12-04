@@ -65,6 +65,7 @@ Enum deal_status {
   "published"
   "blocked"
   "pending_owner_approval"
+  "on_hold"
   "closed"
   "cancelled"
   "expired"
@@ -261,6 +262,8 @@ Enum notification_type {
   "deal_republish_approved"
   "deal_republish_rejected"
   "deal_cancelled"
+  "deal_held"
+  "deal_hold_released"
   "deal_order_cancelled"
   "deal_order_refund_due"
   "deal_order_placed"
@@ -1149,6 +1152,22 @@ Table order_items {
   }
 
   Note: 'product_id references a commerce plugin product (no FK); null for manual items of deals sold by an individual'
+}
+
+Table deal_holds {
+  deal_id uuid [not null]
+  held_by uuid
+  held_by_role varchar(100) [not null]
+  reason varchar(500) [not null]
+  released_by uuid
+  released_at timestamp
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    deal_id [name: "ix_deal_holds_deal_id"]
+  }
 }
 
 Table deal_invitations {
@@ -2138,6 +2157,9 @@ Ref: email_verification_otps.user_id > users.id [delete: cascade]
 Ref: password_reset_otps.user_id > users.id [delete: cascade]
 Ref: emails.user_id >? users.id [delete: set null]
 Ref: deal_images.deal_id > deals.id [delete: cascade]
+Ref: deal_holds.deal_id > deals.id [delete: cascade]
+Ref: deal_holds.held_by > users.id [delete: set null]
+Ref: deal_holds.released_by > users.id [delete: set null]
 Ref: deal_invitations.deal_id > deals.id [delete: cascade]
 Ref: deal_invitations.role_id > roles.id [delete: restrict]
 Ref: deal_invitations.user_id > users.id [delete: cascade]

@@ -32,6 +32,7 @@ from app.api.v1.deals import acceptance as deal_acceptance_routes
 from app.api.v1.deals import admin_routes as deal_admin_routes
 from app.api.v1.deals import delivery as deal_delivery_routes
 from app.api.v1.deals import explore as deal_explore_routes
+from app.api.v1.deals import hold as deal_hold_routes
 from app.api.v1.deals import images as deal_image_routes
 from app.api.v1.deals import items as deal_item_routes
 from app.api.v1.deals import orders as deal_order_routes
@@ -157,6 +158,7 @@ api_router.include_router(deal_routes.router)
 api_router.include_router(deal_routes.me_router)
 api_router.include_router(deal_owner_review_routes.router)
 api_router.include_router(deal_owner_review_routes.me_router)
+api_router.include_router(deal_hold_routes.router)
 api_router.include_router(deal_item_routes.router)
 api_router.include_router(deal_image_routes.router)
 api_router.include_router(deal_acceptance_routes.router)

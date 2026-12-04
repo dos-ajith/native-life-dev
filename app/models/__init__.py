@@ -20,6 +20,7 @@ from app.models.community_member import CommunityMember
 from app.models.community_message import CommunityMessage
 from app.models.community_poll import CommunityPoll, CommunityPollOption, CommunityPollVote
 from app.models.deal import Deal
+from app.models.deal_hold import DealHold
 from app.models.deal_image import DealImage
 from app.models.deal_invitation import DealInvitation
 from app.models.deal_item import DealItem
@@ -110,6 +111,7 @@ __all__ = [
     "Deal",
     "DeviceToken",
     "DealImage",
+    "DealHold",
     "DealInvitation",
     "DealItem",
     "DealNative",

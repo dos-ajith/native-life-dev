@@ -22,6 +22,7 @@ CANCELLABLE_STATUSES = (
     DealStatus.PUBLISHED,
     DealStatus.BLOCKED,
     DealStatus.PENDING_OWNER_APPROVAL,
+    DealStatus.ON_HOLD,
 )
 
 

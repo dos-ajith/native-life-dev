@@ -2675,6 +2675,7 @@ const DEAL_STATUS_CHIPS = [
   { id: 'published', label: 'Published' },
   { id: 'blocked', label: 'Blocked' },
   { id: 'pending_owner_approval', label: 'Awaiting owner' },
+  { id: 'on_hold', label: 'On hold' },
   { id: 'closed', label: 'Closed' },
   { id: 'cancelled', label: 'Cancelled' },
   { id: 'expired', label: 'Expired' },
@@ -2691,10 +2692,68 @@ const DEAL_STATUS_LABELS = {
   pending_acceptance: 'Pending acceptance',
   pending_owner_approval: 'Awaiting business owner approval',
   blocked: 'Blocked by business owner',
+  on_hold: 'On hold',
 };
 
 function dealStatusLabel(status) {
   return DEAL_STATUS_LABELS[status] ?? status;
+}
+
+function dealHoldText(deal) {
+  if (!deal.hold) return '';
+  const who = deal.hold.held_by ? deal.hold.held_by.name : 'Unknown user';
+  return `On hold by ${who} (${deal.hold.held_by_role}) since ${formatDate(deal.hold.held_at)}: ${deal.hold.reason}`;
+}
+
+function dealHoldLine(deal) {
+  const text = dealHoldText(deal);
+  return text ? h('div', { className: 'meta', style: 'color:#b26a00;font-weight:600', textContent: text }) : '';
+}
+
+function dealHoldControls(deal, run, holdBox, onBack) {
+  const buttons = [];
+  if (deal.status === 'published') {
+    buttons.push(h('button', {
+      type: 'button',
+      textContent: 'Put on hold',
+      onclick: () => {
+        const reason = h('textarea', { placeholder: 'Reason (required, 3-500 characters). Creator, promoter and business owner are notified.' });
+        const confirmButton = h('button', { type: 'button', textContent: 'Confirm hold', onclick: () => run(() => api('POST', `/deals/${deal.id}/hold`, { json: { reason: reason.value } })) });
+        holdBox.replaceChildren(reason, confirmButton);
+      },
+    }));
+  }
+  if (deal.status === 'on_hold') {
+    buttons.push(h('button', {
+      type: 'button',
+      textContent: 'Release hold',
+      onclick: () => {
+        if (window.confirm(`Release the hold on "${deal.name}"? It goes back to published.`)) run(() => api('POST', `/deals/${deal.id}/release-hold`));
+      },
+    }));
+  }
+  buttons.push(h('button', { type: 'button', textContent: 'Hold history', onclick: () => dealHoldHistoryScreen(deal, onBack) }));
+  return buttons;
+}
+
+async function dealHoldHistoryScreen(deal, onBack = () => homeScreen('profile')) {
+  const content = h('div', {});
+  screenOf(backBar(`Hold history · ${deal.name}`, onBack), content);
+  const res = await api('GET', `/deals/${deal.id}/holds`);
+  if (!res.ok) {
+    content.append(h('div', { className: 'err', textContent: errorText(res) }));
+    return;
+  }
+  if (!res.data.length) {
+    content.append(h('div', { className: 'hint', textContent: 'This deal has never been put on hold.' }));
+    return;
+  }
+  content.append(...res.data.map((hold) => h('div', { className: 'card' },
+    h('strong', { textContent: hold.reason }),
+    h('div', { className: 'meta', textContent: `Held by ${hold.held_by ? hold.held_by.name : 'Unknown user'} (${hold.held_by_role}) · ${formatDate(hold.held_at)}` }),
+    h('div', { className: 'meta', textContent: hold.released_at
+      ? `Released by ${hold.released_by ? hold.released_by.name : 'Unknown user'} · ${formatDate(hold.released_at)}`
+      : 'Still on hold' }))));
 }
 
 function createMenuScreen() {
@@ -3024,6 +3083,7 @@ async function dealPreviewScreen(dealId) {
     deal.images.map((image) => privateImage(image.file_url)),
     h('strong', { textContent: deal.name }),
     line(`Status: ${deal.status} · ${deal.category.name}`),
+    dealHoldLine(deal),
     line(`By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''}`),
     deal.description ? h('div', { textContent: deal.description }) : '',
     h('div', { style: 'margin-top:8px' }, deal.items.map((item) => h('div', { className: 'row' },
@@ -3216,7 +3276,10 @@ function myDealCard(deal, reload) {
   if (deal.status === 'blocked') {
     buttons.push(h('button', { type: 'button', textContent: 'Request republish', onclick: () => run(() => api('POST', `/deals/${deal.id}/request-republish`)) }));
   }
-  if (['pending_acceptance', 'published', 'blocked', 'pending_owner_approval'].includes(deal.status)) {
+  if (['published', 'on_hold'].includes(deal.status)) {
+    buttons.push(h('button', { type: 'button', textContent: 'Hold history', onclick: () => dealHoldHistoryScreen(deal, myDealsScreen) }));
+  }
+  if (['pending_acceptance', 'published', 'blocked', 'pending_owner_approval', 'on_hold'].includes(deal.status)) {
     buttons.push(h('button', {
       type: 'button',
       textContent: 'Cancel deal',
@@ -3231,6 +3294,7 @@ function myDealCard(deal, reload) {
     deal.thumbnail_url ? privateImage(deal.thumbnail_url) : '',
     h('strong', { textContent: deal.name }),
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `Status: ${dealStatusLabel(deal.status)}` }),
+    dealHoldLine(deal),
     h('div', { className: 'meta', textContent: `${deal.joined_count} joined · until ${formatDate(deal.valid_until)}` }),
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, buttons),
@@ -5169,6 +5233,42 @@ function dealInvitationCard(invitation, reload) {
     message);
 }
 
+function acceptedDealCard(deal, reload, onBack) {
+  const message = h('div', { className: 'err' });
+  const holdBox = h('div', { className: 'stack' });
+  const run = async (request) => {
+    message.textContent = '';
+    const res = await request();
+    if (res.ok) reload();
+    else message.textContent = errorText(res);
+  };
+  return h('div', { className: 'card' },
+    deal.thumbnail_url ? privateImage(deal.thumbnail_url) : '',
+    h('strong', { textContent: deal.name }),
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: `Status: ${dealStatusLabel(deal.status)}` }),
+    dealHoldLine(deal),
+    h('div', { className: 'meta', textContent: `By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''} · ${deal.joined_count} joined · until ${formatDate(deal.valid_until)}` }),
+    h('div', { className: 'row wrap', style: 'margin-top:8px' }, dealHoldControls(deal, run, holdBox, onBack)),
+    holdBox,
+    message);
+}
+
+function acceptedDealsScreen(onBack = () => homeScreen('profile')) {
+  const list = h('div', {});
+  const state = { status: '' };
+  const reopen = () => acceptedDealsScreen(onBack);
+  const load = () => {
+    list.replaceChildren();
+    pagedList(list, withQuery('/me/accepted-deals', { status: state.status }), (deal) => acceptedDealCard(deal, load, reopen), { empty: 'You have not accepted any deals yet.' });
+  };
+  const { row, select } = chipRow(DEAL_STATUS_CHIPS, (status) => {
+    state.status = status;
+    load();
+  });
+  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
+  select('');
+}
+
 function dealInvitationsScreen(onBack = () => homeScreen('profile')) {
   const list = h('div', {});
   const load = () => {
@@ -6503,6 +6603,7 @@ function profileTab(content) {
     action('Deals on my businesses', ownerReviewScreen),
     action('Orders on my deals', () => sellerOrdersScreen()),
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Deal invitations', () => dealInvitationsScreen()) : '',
+    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Accepted deals (hold)', () => acceptedDealsScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Delivery requests', () => deliveryRequestsScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Delivery settings', deliverySettingsScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Team vehicles', teamVehiclesScreen) : '',
@@ -8230,12 +8331,38 @@ const ADMIN_SECTIONS = [
       },
       {
         label: 'Deals',
-        view: ['deal.view_any', 'deal.unpublish_any'],
+        view: ['deal.view_any', 'deal.unpublish_any', 'deal.hold_any'],
         path: '/admin/deals',
         statusChips: DEAL_STATUS_CHIPS,
         title: (i) => i.name,
-        subtitle: (i) => `${dealStatusLabel(i.status)} · by ${i.creator.name}${i.business ? ` · ${i.business.name}` : ''} · ${i.joined_count} joined${i.natives.length ? ` · ${i.natives.map((n) => n.village_name).join(', ')}` : ''}`,
+        subtitle: (i) => `${dealStatusLabel(i.status)} · by ${i.creator.name}${i.business ? ` · ${i.business.name}` : ''} · ${i.joined_count} joined${i.natives.length ? ` · ${i.natives.map((n) => n.village_name).join(', ')}` : ''}${i.hold ? ` · ${dealHoldText(i)}` : ''}`,
         actions: [
+          {
+            label: 'Hold',
+            perm: ['deal.hold_any'],
+            method: 'POST',
+            path: (i) => `/deals/${i.id}/hold`,
+            body: 'note',
+            field: 'reason',
+            encoding: 'json',
+            when: (i) => i.status === 'published',
+          },
+          {
+            label: 'Release hold',
+            perm: ['deal.hold_any'],
+            method: 'POST',
+            path: (i) => `/deals/${i.id}/release-hold`,
+            body: 'none',
+            confirm: true,
+            when: (i) => i.status === 'on_hold',
+          },
+          {
+            label: 'Hold history (see Console)',
+            perm: ['deal.hold_any', 'deal.view_any'],
+            method: 'GET',
+            path: (i) => `/deals/${i.id}/holds`,
+            body: 'none',
+          },
           {
             label: 'Unpublish (back to draft)',
             perm: ['deal.unpublish_any'],

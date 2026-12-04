@@ -14,6 +14,7 @@ from app.models.deal import Deal, DealStatus
 from app.models.deal_invitation import DealInvitationStatus
 from app.models.user import User
 from app.repositories.deal_invitation_repository import DealInvitationRepository
+from app.repositories.deal_participant_repository import DealParticipantRepository
 from app.repositories.deal_repository import DealRepository
 from app.repositories.user_native_place_repository import UserNativePlaceRepository
 from app.services.authorization_service import has_permission
@@ -37,6 +38,7 @@ class DealAccessPolicy:
     def __init__(self, db: Session) -> None:
         self._deals = DealRepository(db)
         self._invitations = DealInvitationRepository(db)
+        self._participants = DealParticipantRepository(db)
         self._places = UserNativePlaceRepository(db)
         self._eligibility = DealEligibilityService(db)
 
@@ -80,6 +82,8 @@ class DealAccessPolicy:
         if deal.business is not None and deal.business.owner_id == viewer.id:
             return True
         if self._is_participating_invitee(deal, viewer):
+            return True
+        if deal.status == DealStatus.ON_HOLD and self._participants.exists(deal.id, viewer.id):
             return True
         village_ids = [place.village_id for place in self._places.list_hierarchy(viewer.id)]
         return self._deals.is_published_visible_in(deal.id, village_ids, deal_clock_now())

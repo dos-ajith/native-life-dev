@@ -23,6 +23,7 @@ from app.models.order import DeliveryOption
 from app.models.user_native_place import NativePlaceSlot
 from app.schemas.base import BaseReadSchema
 from app.schemas.category import CategoryRef
+from app.schemas.deal_hold import DealHoldRead
 from app.schemas.post import PostAuthorRead
 from app.schemas.validators import NonBlankStr
 
@@ -284,6 +285,12 @@ class SellerType(enum.StrEnum):
     BUSINESS = "business"
 
 
+def _current_hold(deal: "Deal") -> DealHoldRead | None:
+    if deal.status != DealStatus.ON_HOLD or deal.active_hold is None:
+        return None
+    return DealHoldRead.from_hold(deal.active_hold)
+
+
 class DealRead(BaseReadSchema):
     id: UUID
     status: DealStatus
@@ -309,6 +316,7 @@ class DealRead(BaseReadSchema):
     published_at: datetime | None
     is_mine: bool
     has_joined: bool
+    hold: DealHoldRead | None
     created_at: datetime
     updated_at: datetime
 
@@ -349,6 +357,7 @@ class DealRead(BaseReadSchema):
             published_at=deal.published_at,
             is_mine=deal.created_by == viewer.id,
             has_joined=has_joined,
+            hold=_current_hold(deal),
             created_at=deal.created_at,
             updated_at=deal.updated_at,
         )

@@ -121,6 +121,8 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_REPUBLISH_APPROVED: NotificationMessages.DEAL_REPUBLISH_APPROVED,
     NotificationType.DEAL_REPUBLISH_REJECTED: NotificationMessages.DEAL_REPUBLISH_REJECTED,
     NotificationType.DEAL_CANCELLED: NotificationMessages.DEAL_CANCELLED,
+    NotificationType.DEAL_HELD: NotificationMessages.DEAL_HELD,
+    NotificationType.DEAL_HOLD_RELEASED: NotificationMessages.DEAL_HOLD_RELEASED,
     NotificationType.DEAL_ORDER_CANCELLED: NotificationMessages.DEAL_ORDER_CANCELLED,
     NotificationType.DEAL_ORDER_REFUND_DUE: NotificationMessages.DEAL_ORDER_REFUND_DUE,
     NotificationType.DEAL_ORDER_PLACED: NotificationMessages.DEAL_ORDER_PLACED,
@@ -493,8 +495,9 @@ class NotificationService:
         type_: NotificationType,
         deal_id: UUID,
         deal_name: str,
+        note: str | None = None,
     ) -> None:
-        self._notify_deal(recipient_id, actor.id, type_, deal_id, deal_name)
+        self._notify_deal(recipient_id, actor.id, type_, deal_id, deal_name, note)
 
     def notify_deal_order_cancelled(
         self,
@@ -551,7 +554,11 @@ class NotificationService:
         type_: NotificationType,
         deal_id: UUID,
         deal_name: str,
+        note: str | None = None,
     ) -> None:
+        metadata: dict[str, Any] = {DEAL_NAME_METADATA_KEY: deal_name}
+        if note:
+            metadata[RESPONSE_NOTE_METADATA_KEY] = note
         self._create_if_enabled(
             recipient_id=recipient_id,
             actor_id=actor_id,
@@ -559,7 +566,7 @@ class NotificationService:
             entity_type=DEAL_ENTITY_TYPE,
             entity_id=deal_id,
             is_enabled=lambda settings: settings.system_updates,
-            metadata={DEAL_NAME_METADATA_KEY: deal_name},
+            metadata=metadata,
         )
 
     def notify_plugin_approval(

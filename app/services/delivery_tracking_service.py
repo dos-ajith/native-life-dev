@@ -1,6 +1,7 @@
 import enum
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -62,6 +63,16 @@ class LocationReport:
     recorded_at: datetime | None
 
 
+def _position(route_id: UUID, point: LivePoint) -> dict[str, Any]:
+    return {
+        "route_id": str(route_id),
+        "latitude": point.latitude,
+        "longitude": point.longitude,
+        "accuracy_m": point.accuracy_m,
+        "updated_at": point.recorded_at.isoformat(),
+    }
+
+
 class DeliveryTrackingService:
     def __init__(
         self,
@@ -113,10 +124,14 @@ class DeliveryTrackingService:
         cached = self._store.audience(route_id)
         if cached is not None:
             return cached
+        route = self._routes.get_by_id(route_id)
+        if route is None:
+            raise LocationRejectedError(
+                LocationErrorCode.NOT_YOUR_ROUTE, LiveLocationMessages.NOT_YOUR_ROUTE
+            )
         run = self._runs.running_for_route(route_id)
         if run is None or run.courier_id is None:
-            route = self._routes.get_by_id(route_id)
-            if route is None or route.courier_id != actor_id:
+            if route.courier_id != actor_id:
                 raise LocationRejectedError(
                     LocationErrorCode.NOT_YOUR_ROUTE, LiveLocationMessages.NOT_YOUR_ROUTE
                 )
@@ -128,24 +143,25 @@ class DeliveryTrackingService:
             for request in self._requests.list_accepted_stops(route_id, deal_clock_now().date())
             if (order := self._orders.get(request.order_id)) is not None
         )
-        return self._store.remember_audience(route_id, run.courier_id, recipients)
+        return self._store.remember_audience(route_id, run.courier_id, route.user_id, recipients)
 
     def _broadcast(self, route_id: UUID, audience: RouteAudience, point: LivePoint) -> None:
+        position = _position(route_id, point)
         for recipient in audience.recipients:
             self._publisher.publish_to_user(
                 recipient.customer_id,
                 RealtimeEvent(
                     type=RealtimeEventType.DELIVERY_LOCATION_UPDATED,
-                    data={
-                        "order_id": str(recipient.order_id),
-                        "route_id": str(route_id),
-                        "latitude": point.latitude,
-                        "longitude": point.longitude,
-                        "accuracy_m": point.accuracy_m,
-                        "updated_at": point.recorded_at.isoformat(),
-                    },
+                    data={"order_id": str(recipient.order_id), **position},
                 ),
             )
+        self._publisher.publish_to_user(
+            audience.promoter_id,
+            RealtimeEvent(
+                type=RealtimeEventType.DELIVERY_LOCATION_UPDATED,
+                data={"courier_id": str(audience.courier_id), **position},
+            ),
+        )
 
     def _write(self, route_id: UUID, point: LivePoint) -> None:
         route = self._routes.get_by_id(route_id)

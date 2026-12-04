@@ -108,6 +108,16 @@ class DealInvitationRepository:
             )
         )
 
+    def accepted_user_ids(self, deal_id: UUID) -> list[UUID]:
+        return list(
+            self._db.scalars(
+                select(DealInvitation.user_id).where(
+                    DealInvitation.deal_id == deal_id,
+                    DealInvitation.status == DealInvitationStatus.ACCEPTED,
+                )
+            )
+        )
+
     def list_unnotified(self, deal_id: UUID) -> list[DealInvitation]:
         return list(
             self._db.scalars(

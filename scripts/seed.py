@@ -85,6 +85,7 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.EVENTS_DELETE_ANY,
     PermissionName.EVENTS_FEATURE,
     PermissionName.DEAL_UNPUBLISH_ANY,
+    PermissionName.DEAL_HOLD_ANY,
     PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER,
     PermissionName.COMMUNITY_VIEW_PENDING,
     PermissionName.COMMUNITY_APPROVE,
