@@ -130,6 +130,19 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
     NotificationType.DELIVERY_STARTED: NotificationMessages.DELIVERY_STARTED,
     NotificationType.DELIVERY_DELIVERED: NotificationMessages.DELIVERY_DELIVERED,
+    NotificationType.ORDER_REPRESENTATIVE_NAMED: NotificationMessages.ORDER_REPRESENTATIVE_NAMED,
+    NotificationType.DELIVERY_STARTED_WITH_REPRESENTATIVE: (
+        NotificationMessages.DELIVERY_STARTED_WITH_REPRESENTATIVE
+    ),
+    NotificationType.REPRESENTED_DELIVERY_STARTED: (
+        NotificationMessages.REPRESENTED_DELIVERY_STARTED
+    ),
+    NotificationType.REPRESENTED_DELIVERY_ATTEMPT_FAILED: (
+        NotificationMessages.REPRESENTED_DELIVERY_ATTEMPT_FAILED
+    ),
+    NotificationType.REPRESENTED_DELIVERY_DELIVERED: (
+        NotificationMessages.REPRESENTED_DELIVERY_DELIVERED
+    ),
     NotificationType.DELIVERY_ATTEMPT_FAILED: NotificationMessages.DELIVERY_ATTEMPT_FAILED,
     NotificationType.DELIVERY_FAILED: NotificationMessages.DELIVERY_FAILED,
     NotificationType.DELIVERY_FAILED_REFUND_DUE: NotificationMessages.DELIVERY_FAILED_REFUND_DUE,
@@ -706,6 +719,38 @@ class NotificationService:
             entity_id=request_id,
             is_enabled=lambda settings: settings.system_updates,
             metadata=metadata,
+        )
+
+    def notify_represented_order(
+        self,
+        representative_id: UUID,
+        actor_id: UUID | None,
+        type_: NotificationType,
+        order_id: UUID,
+        order_number: str,
+        handover_otp: str | None = None,
+        delivery_date: str | None = None,
+    ) -> None:
+        metadata = {ORDER_NUMBER_METADATA_KEY: order_number}
+        if handover_otp is not None:
+            metadata[HANDOVER_OTP_METADATA_KEY] = handover_otp
+        if delivery_date is not None:
+            metadata[DELIVERY_DATE_METADATA_KEY] = delivery_date
+        self._create_if_enabled(
+            recipient_id=representative_id,
+            actor_id=actor_id,
+            type_=type_,
+            entity_type=ORDER_ENTITY_TYPE,
+            entity_id=order_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata=metadata,
+        )
+
+    def represented_order_notified_since(
+        self, representative_id: UUID, type_: NotificationType, order_id: UUID, since: datetime
+    ) -> bool:
+        return self._notifications.exists_for_entity_since(
+            representative_id, type_, order_id, since
         )
 
     def notify_delivery_alert(

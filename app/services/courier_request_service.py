@@ -17,6 +17,7 @@ from app.schemas.courier import CourierRequestRead
 from app.schemas.date_range import DateRange
 from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
+from app.services.order_representative import representative_name, representative_phone
 from app.services.stop_sequence import UNNUMBERED_LAST, StopNumber, StopSequencer
 
 ZERO = Decimal(0)
@@ -82,6 +83,8 @@ class CourierRequestService:
             route_name=route.name if route is not None else None,
             customer_name=order.customer_name,
             customer_phone=order.customer_phone,
+            representative_name=representative_name(order),
+            representative_phone=representative_phone(order),
             shipping_address=order.shipping_address,
             destination=(
                 GeoPoint(latitude=order.shipping_latitude, longitude=order.shipping_longitude)

@@ -316,6 +316,11 @@ Enum notification_type {
   "booking_refunded"
   "booking_refund_requested"
   "booking_refund_completed"
+  "order_representative_named"
+  "delivery_started_with_representative"
+  "represented_delivery_started"
+  "represented_delivery_attempt_failed"
+  "represented_delivery_delivered"
 }
 
 Enum payee_type {
@@ -1132,10 +1137,12 @@ Table orders {
   expected_delivery_to time
   payment_method payment_method [not null, default: `'cash_on_delivery'`]
   tax_amount numeric(14,2) [not null, default: `0`]
+  representative_id uuid [note: 'Another registered user who receives the order: gets the handover OTP and live tracking. Delivery still goes to the address the buyer chose.']
 
   indexes {
     business_id [name: "ix_orders_business_id"]
     customer_id [name: "ix_orders_customer_id"]
+    representative_id [name: "ix_orders_representative_id"]
   }
 
   Note: 'CHECK (order_type = deal) = (deal_id IS NOT NULL): deal orders reference a deal, direct orders do not. CHECK business_id IS NOT NULL OR order_type = deal: only deal orders may have no business (deals sold by an individual)'
@@ -1782,7 +1789,8 @@ Table product_cart_items {
 }
 
 Table ratings {
-  order_id uuid [not null]
+  order_id uuid
+  booking_id uuid
   rater_id uuid [not null]
   subject_type rating_subject [not null]
   deal_id uuid
@@ -1802,12 +1810,13 @@ Table ratings {
 
   indexes {
     (order_id, subject_type) [unique, name: "uq_ratings_order_id_subject_type"]
+    booking_id [unique, name: "uq_ratings_booking_id", note: 'where booking_id is not null']
     deal_id [name: "ix_ratings_deal_id", note: 'where deal_id is not null']
     business_id [name: "ix_ratings_business_id", note: 'where business_id is not null']
     (user_id, subject_type) [name: "ix_ratings_user_id_subject_type", note: 'where user_id is not null']
   }
 
-  Note: 'ck_ratings_target_matches_subject: deal_id for deal, business_id for business, user_id for promoter and delivery_partner'
+  Note: 'ck_ratings_target_matches_subject: deal_id for deal, business_id for business, user_id for promoter and delivery_partner. ck_ratings_order_or_booking: exactly one of order_id, booking_id. ck_ratings_booking_rates_business: a booking rating is a business rating.'
 }
 
 Table refresh_tokens {
@@ -2222,6 +2231,7 @@ Ref: order_payments.order_id - orders.id [delete: cascade]
 Ref: orders.customer_id > users.id [delete: cascade]
 Ref: orders.deal_id >? deals.id [delete: restrict]
 Ref: orders.promoter_id >? users.id [delete: set null]
+Ref: orders.representative_id >? users.id [delete: set null]
 Ref: orders.shipping_address_id >? user_addresses.id [delete: set null]
 Ref: orders.shipping_village_id >? gis_villages.id [delete: restrict]
 Ref: events.category_id > categories.id [delete: restrict]
@@ -2286,7 +2296,8 @@ Ref: delivery_route_runs.courier_id >? users.id [delete: set null]
 Ref: delivery_route_runs.vehicle_id >? delivery_vehicles.id [delete: set null]
 Ref: product_cart_items.business_id > businesses.id [delete: cascade]
 Ref: product_cart_items.user_id > users.id [delete: cascade]
-Ref: ratings.order_id > orders.id [delete: cascade]
+Ref: ratings.order_id >? orders.id [delete: cascade]
+Ref: ratings.booking_id >? bookings.id [delete: cascade]
 Ref: ratings.rater_id > users.id [delete: cascade]
 Ref: ratings.deal_id >? deals.id [delete: cascade]
 Ref: ratings.business_id >? businesses.id [delete: cascade]

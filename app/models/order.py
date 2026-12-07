@@ -25,6 +25,7 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 if TYPE_CHECKING:
     from app.models.deal import Deal
     from app.models.order_payment import OrderPayment
+    from app.models.user import User
 
 ORDER_NUMBER_LENGTH = 40
 CUSTOMER_NAME_LENGTH = 150
@@ -110,6 +111,7 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ),
         Index("ix_orders_customer_id", "customer_id"),
         Index("ix_orders_business_id", "business_id"),
+        Index("ix_orders_representative_id", "representative_id"),
     )
 
     order_number: Mapped[str] = mapped_column(String(ORDER_NUMBER_LENGTH), unique=True)
@@ -129,6 +131,9 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     customer_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     promoter_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None
+    )
+    representative_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
     delivery_option: Mapped[DeliveryOption | None] = mapped_column(
@@ -210,6 +215,13 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     payment: Mapped["OrderPayment | None"] = relationship(lazy="selectin", viewonly=True)
     deal: Mapped["Deal | None"] = relationship(lazy="selectin", viewonly=True)
+    representative: Mapped["User | None"] = relationship(
+        foreign_keys=[representative_id], lazy="selectin", viewonly=True
+    )
+
+    @property
+    def handover_recipient_id(self) -> UUID:
+        return self.representative_id or self.customer_id
 
     @property
     def shipping_latitude(self) -> float | None:

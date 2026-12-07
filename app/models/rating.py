@@ -41,7 +41,21 @@ class Rating(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "AND (subject_type IN ('promoter', 'delivery_partner')) = (user_id IS NOT NULL)",
             name="ck_ratings_target_matches_subject",
         ),
+        CheckConstraint(
+            "(order_id IS NULL) <> (booking_id IS NULL)",
+            name="ck_ratings_order_or_booking",
+        ),
+        CheckConstraint(
+            "booking_id IS NULL OR subject_type = 'business'",
+            name="ck_ratings_booking_rates_business",
+        ),
         Index("uq_ratings_order_id_subject_type", "order_id", "subject_type", unique=True),
+        Index(
+            "uq_ratings_booking_id",
+            "booking_id",
+            unique=True,
+            postgresql_where=text("booking_id IS NOT NULL"),
+        ),
         Index(
             "ix_ratings_deal_id",
             "deal_id",
@@ -60,7 +74,12 @@ class Rating(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ),
     )
 
-    order_id: Mapped[UUID] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    order_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), default=None
+    )
+    booking_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), default=None
+    )
     rater_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     subject_type: Mapped[RatingSubject] = mapped_column(
         Enum(

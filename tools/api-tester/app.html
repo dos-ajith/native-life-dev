@@ -982,6 +982,7 @@ function orderCard(order, reload = null) {
     reload ? order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity} — ${item.line_total}` })) : h('div', { className: 'meta', textContent: `${order.items.length} items` }),
     reload && order.delivery_option ? h('div', { className: 'meta', textContent: `${DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option}${Number(order.delivery_fee) ? ` · fee ${order.delivery_fee}` : ''}` }) : '',
     reload && order.shipping_address ? h('div', { className: 'meta', textContent: `Deliver to: ${order.shipping_address}` }) : '',
+    reload && order.representative_name ? h('div', { className: 'meta', textContent: `Received by: ${order.representative_name} (gets the OTP)` }) : '',
     reload ? pickupDirections(order) : '',
     reload ? h('div', { className: 'meta', textContent: `Expected: ${expectedDeliveryText(order)} · Payment: ${paymentLabel(order.payment_method)}` }) : '',
     reload && order.cancellation_reason ? h('div', { className: 'meta', textContent: `Cancelled: ${order.cancellation_reason}` }) : '',
@@ -1000,6 +1001,37 @@ function orderCard(order, reload = null) {
         },
       }) : ''),
     message);
+}
+
+const REPRESENTED_ORDERS_BASE = '/me/represented-orders';
+
+function representedOrderCard(order) {
+  const delivered = order.delivery_option && order.delivery_option !== 'self_pickup';
+  return h('div', { className: 'card' },
+    h('strong', { textContent: `${order.order_number} · from ${order.buyer_name || 'a buyer'}` }),
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: `${orderStatusLabel(order.status)} · ${order.total_amount} ${order.currency} · ${paymentLabel(order.payment_method)}` }),
+    order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity}` })),
+    order.delivery_option ? h('div', { className: 'meta', textContent: DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option }) : '',
+    order.shipping_address ? h('div', { className: 'meta', textContent: `Deliver to: ${order.shipping_address}` }) : '',
+    pickupDirections(order),
+    h('div', { className: 'meta', textContent: `Expected: ${expectedDeliveryText(order)}` }),
+    delivered ? h('div', { className: 'row wrap', style: 'margin-top:8px' },
+      h('button', { type: 'button', textContent: 'Track delivery / OTP', onclick: () => orderDeliveryScreen(order, representedOrdersScreen, true) })) : '');
+}
+
+function representedOrdersScreen() {
+  const list = h('div', {});
+  const state = { status: '' };
+  const load = () => {
+    list.replaceChildren();
+    pagedList(list, withQuery(REPRESENTED_ORDERS_BASE, { status: state.status }), representedOrderCard, { empty: 'Nobody has named you to receive an order.' });
+  };
+  const { row, select } = chipRow(MY_ORDER_STATUS_CHIPS, (status) => {
+    state.status = status;
+    load();
+  });
+  screenOf(backBar('Orders I receive', () => homeScreen('profile')), row, list);
+  select('');
 }
 
 const MY_ORDER_STATUS_CHIPS = [
@@ -1028,13 +1060,14 @@ function myOrdersScreen() {
 
 const RATING_SUBJECT_LABELS = { deal: 'Deal', promoter: 'Promoter', delivery_partner: 'Delivery Partner', business: 'Business' };
 const RATEABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
+const RATEABLE_BOOKING_STATUSES = ['completed'];
 const LOW_RATING_MAX = 2;
 
 function stars(score) {
   return '★'.repeat(score) + '☆'.repeat(5 - score);
 }
 
-function ratingOptionRow(order, option, reload) {
+function ratingOptionRow(path, option, reload, withSubject) {
   const title = h('div', { className: 'row' },
     h('strong', { textContent: RATING_SUBJECT_LABELS[option.subject_type] || option.subject_type }),
     h('span', { className: 'meta', textContent: option.target_name }));
@@ -1057,9 +1090,9 @@ function ratingOptionRow(order, option, reload) {
     textContent: 'Rate',
     onclick: async () => {
       message.textContent = '';
-      const body = { subject_type: option.subject_type, score: Number(score.value) };
+      const body = withSubject ? { subject_type: option.subject_type, score: Number(score.value) } : { score: Number(score.value) };
       if (comment.value.trim()) body.comment = comment.value;
-      const res = await api('POST', `/me/orders/${order.id}/ratings`, { json: body });
+      const res = await api('POST', path, { json: body });
       if (res.ok) reload();
       else message.textContent = errorText(res);
     },
@@ -1074,19 +1107,28 @@ function ratingOptionRow(order, option, reload) {
 
 function orderRatingsBlock(order) {
   if (!RATEABLE_ORDER_STATUSES.includes(order.status)) return '';
+  return ratingsBlock(`/me/orders/${order.id}/ratings`, true);
+}
+
+function bookingRatingsBlock(booking) {
+  if (!RATEABLE_BOOKING_STATUSES.includes(booking.status)) return '';
+  return ratingsBlock(`/me/bookings/${booking.id}/ratings`, false);
+}
+
+function ratingsBlock(path, withSubject) {
   const card = h('div', { className: 'card stack' });
   const load = async () => {
     card.replaceChildren(h('strong', { textContent: 'Rate and review' }));
-    const res = await api('GET', `/me/orders/${order.id}/ratings`);
+    const res = await api('GET', path);
     if (!res.ok) {
       card.append(h('div', { className: 'err', textContent: errorText(res) }));
       return;
     }
     if (!res.data.length) {
-      card.append(h('div', { className: 'hint', textContent: 'Nothing to rate on this order.' }));
+      card.append(h('div', { className: 'hint', textContent: 'Nothing to rate here.' }));
       return;
     }
-    res.data.forEach((option) => card.append(ratingOptionRow(order, option, load)));
+    res.data.forEach((option) => card.append(ratingOptionRow(path, option, load, withSubject)));
   };
   load();
   return card;
@@ -1127,6 +1169,7 @@ async function orderDetailScreen(order, onBack = myOrdersScreen) {
       row('Option', DELIVERY_OPTION_LABELS[detail.delivery_option] || detail.delivery_option || '—'),
       detail.customer_name ? row('Name', detail.customer_name) : '',
       detail.customer_phone ? row('Phone', detail.customer_phone) : '',
+      detail.representative_name ? row('Received by', detail.representative_name) : '',
       detail.shipping_address ? h('div', { className: 'meta', textContent: detail.shipping_address }) : '',
       detail.notes ? row('Notes', detail.notes) : ''),
     pickupDirections(detail),
@@ -4865,6 +4908,23 @@ function orderBusinessCard(business) {
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `Subtotal ${business.subtotal} · Tax ${business.tax_total} · ${business.total}` }));
 }
 
+function representativePicker() {
+  const search = h('input', { type: 'search', placeholder: 'Search a registered user by name' });
+  const select = h('select', {}, h('option', { value: '', textContent: 'I receive it myself' }));
+  const hint = h('div', { className: 'hint', textContent: 'A representative gets the handover OTP, live tracking and delivery notifications. Delivery still goes to the address you pick above, so save their address in your addresses first.' });
+  const find = h('button', {
+    type: 'button',
+    textContent: 'Find',
+    onclick: async () => {
+      const res = await api('GET', withQuery('/users', { search: search.value.trim(), page_size: 20 }));
+      const people = res.ok ? res.data.items : [];
+      select.replaceChildren(h('option', { value: '', textContent: 'I receive it myself' }), ...people.map((person) => h('option', { value: person.id, textContent: person.name })));
+      if (people.length) select.value = people[0].id;
+    },
+  });
+  return { el: h('div', { className: 'stack' }, h('div', { className: 'row' }, search, find), select, hint), value: () => select.value };
+}
+
 async function checkoutScreen(group) {
   await refreshMe();
   const me = session.me;
@@ -4876,6 +4936,7 @@ async function checkoutScreen(group) {
   const notes = h('textarea', { placeholder: 'Notes for the seller or delivery (optional)', maxLength: 500 });
   const addressSelect = h('select', {});
   const addressBox = h('div', {});
+  const representative = representativePicker();
   const optionsBox = h('div', {});
   const routeSelect = h('select', {}, h('option', { value: '', textContent: 'Any available promoter' }));
   const routeCaption = h('div', { className: 'meta' });
@@ -5012,6 +5073,7 @@ async function checkoutScreen(group) {
         payment_method: paymentChoice.api,
         address_id: state.option === 'self_pickup' ? null : addressSelect.value || null,
         route_id: routeSelect.value || null,
+        representative_id: representative.value() || null,
         notes: notes.value || null,
       },
     });
@@ -5028,6 +5090,7 @@ async function checkoutScreen(group) {
     h('label', { textContent: 'Your name' }), name,
     h('label', { textContent: 'Contact number' }), phone,
     h('label', { textContent: 'Delivery address' }), addressSelect, newAddress, addressBox,
+    h('label', { textContent: 'Who receives it?' }), representative.el,
     h('label', { textContent: 'Delivery option' }), optionsBox, routeBox,
     h('label', { textContent: 'Payment method' }), paymentBox,
     h('label', { textContent: 'Delivery instructions (optional)' }), notes,
@@ -5135,11 +5198,11 @@ function orderPlacedScreen(order, group) {
   content.append(linkButton('Continue Shopping', () => homeScreen('home')));
 }
 
-async function orderDeliveryScreen(order, onBack = () => homeScreen('activity')) {
+async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'), receiving = false) {
   const info = h('div', { className: 'card stack' });
   const container = h('div', { style: `height:${MAP_HEIGHT_PX}px;margin:8px 0` });
   screenOf(backBar(`Delivery · ${order.order_number}`, () => onBack()), info, container);
-  const res = await api('GET', `/me/orders/${order.id}/delivery`);
+  const res = await api('GET', receiving ? `${REPRESENTED_ORDERS_BASE}/${order.id}/delivery` : `/me/orders/${order.id}/delivery`);
   if (!res.ok) {
     info.append(h('div', { className: 'err', textContent: errorText(res) }));
     return;
@@ -5153,13 +5216,15 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'))
   if (delivery.handover_otp) {
     info.append(h('div', { className: 'card' },
       h('strong', { textContent: `Handover OTP: ${delivery.handover_otp}` }),
-      h('div', { className: 'hint', textContent: `Your order is out for delivery. Read this code to the delivery person only when you have your parcel. Valid until ${formatDate(delivery.handover_otp_expires_at)}.` })));
+      h('div', { className: 'hint', textContent: `${receiving ? 'The order you are receiving' : 'Your order'} is out for delivery. Read this code to the delivery person only when you have your parcel. Valid until ${formatDate(delivery.handover_otp_expires_at)}.` })));
+  } else if (!receiving && order.representative_name && delivery.started_at && delivery.status === 'accepted') {
+    info.append(h('div', { className: 'hint', textContent: `Out for delivery. ${order.representative_name} has the handover OTP.` }));
   }
-  info.append(attemptsCard(delivery.attempts, (attemptId) => `/me/orders/${order.id}/delivery/attempts/${attemptId}/photo`));
+  if (!receiving) info.append(attemptsCard(delivery.attempts, (attemptId) => `/me/orders/${order.id}/delivery/attempts/${attemptId}/photo`));
   if (delivery.status === 'delivered') {
     info.append(h('div', { className: 'card' },
       h('strong', { textContent: `Delivered ${formatDate(delivery.delivered_at)}` }),
-      delivery.proof_available ? privateImage(`/me/orders/${order.id}/delivery/proof`) : ''));
+      delivery.proof_available && !receiving ? privateImage(`/me/orders/${order.id}/delivery/proof`) : ''));
   }
   if (!delivery.destination) return;
   const toLatLng = (point) => [point.latitude, point.longitude];
@@ -5863,6 +5928,7 @@ function routePreviewScreen(route, onBack = myRoutesScreen, deliveryDate = '') {
         h('strong', { textContent: `${number}${stop.order_number} · ${stop.customer_name}` }),
         h('div', { className: 'meta', style: `font-weight:600;color:${(STOP_STATE_STYLES[stop.stop_state] || STOP_STYLE).color}`, textContent: stopStateText(stop) }),
         h('div', { className: 'meta', textContent: `Order ${stop.order_status}${stop.customer_phone ? ` · ${stop.customer_phone}` : ''}` }),
+        stop.representative_name ? h('div', { className: 'meta', textContent: `Hand over to ${stop.representative_name}${stop.representative_phone ? ` · ${stop.representative_phone}` : ''} (has the OTP)` }) : '',
         stop.shipping_address ? h('div', { className: 'meta', textContent: stop.shipping_address }) : ''));
     });
   };
@@ -6453,6 +6519,7 @@ async function courierRouteScreen(routeId, onBack = () => courierRoutesScreen(),
       ...stops.map((stop) => h('div', { className: 'card' },
         h('strong', { textContent: `${stop.stop_number ? `Stop ${stop.stop_number}/${stop.stop_count} · ` : ''}${stop.order_number} · ${stop.customer_name}` }),
         h('div', { className: 'meta', style: `font-weight:600;color:${(STOP_STATE_STYLES[stop.stop_state] || STOP_STYLE).color}`, textContent: stopStateText(stop) }),
+        stop.representative_name ? h('div', { className: 'meta', textContent: `Hand over to ${stop.representative_name} (has the OTP)` }) : '',
         stop.shipping_address ? h('div', { className: 'meta', textContent: stop.shipping_address }) : '',
         h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRequestScreen(stop.request_id, '', reopen) }))));
     showCourierMap(container, route, stops.filter((stop) => stop.destination), false);
@@ -6626,6 +6693,7 @@ async function courierRequestScreen(requestId, notice = '', onBack = () => couri
     courierAmountLine(request),
     h('div', { className: 'meta', textContent: request.route_name ? `Route: ${request.route_name}` : '' }),
     h('div', { className: 'meta', textContent: request.customer_phone ? `Customer phone: ${request.customer_phone}` : '' }),
+    request.representative_name ? h('div', { className: 'meta', style: 'font-weight:600', textContent: `Hand over to ${request.representative_name}${request.representative_phone ? ` · ${request.representative_phone}` : ''}. They have the OTP.` }) : '',
     h('div', { className: 'meta', textContent: request.shipping_address || '' }),
     h('div', { className: 'meta', textContent: request.destination ? `Destination ${request.destination.latitude}, ${request.destination.longitude}` : '' })),
     notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
@@ -6724,6 +6792,7 @@ function profileTab(content) {
     action('My communities', communitiesScreen),
     action('My posts', myPostsScreen),
     action('My orders', myOrdersScreen),
+    action('Orders I receive', representedOrdersScreen),
     action('My bookings', myBookingsScreen),
     action('My businesses', myBusinessesScreen),
     action('My earnings', () => earningsScreen('My earnings', '/me/earnings', () => homeScreen('profile'))),
@@ -7151,7 +7220,7 @@ function bookingDetailScreen(booking, owner) {
     if (res.ok) holder.replaceChildren(bookingCard(res.data, { owner, reload, message }));
     else message.textContent = errorText(res);
   };
-  screenOf(backBar(`Booking #${booking.booking_number}`, () => homeScreen('activity')), message, holder);
+  screenOf(backBar(`Booking #${booking.booking_number}`, () => homeScreen('activity')), message, holder, owner ? '' : bookingRatingsBlock(booking));
   holder.replaceChildren(bookingCard(booking, { owner, reload, message }));
 }
 
@@ -7839,6 +7908,8 @@ function bookingCard(booking, { owner, reload, message }) {
     }
   } else if (CUSTOMER_CANCELLABLE_BOOKING_STATUSES.includes(booking.status)) {
     buttons.push(h('button', { type: 'button', textContent: 'Cancel booking', onclick: () => cancelBookingAsCustomer(booking, post, message) }));
+  } else if (RATEABLE_BOOKING_STATUSES.includes(booking.status)) {
+    buttons.push(h('button', { type: 'button', textContent: 'Rate and review', onclick: () => bookingDetailScreen(booking, false) }));
   }
   return h('div', { className: 'card stack' },
     h('strong', { textContent: `${booking.item_name} · ${BOOKING_STATUS_LABELS[booking.status] || booking.status}` }),

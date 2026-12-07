@@ -44,6 +44,7 @@ class ApiTag:
     DEAL_HOLD = "1.6 Deals · Hold"
     CART = "1.7 Orders · Cart"
     ORDERS = "1.7 Orders · My Orders"
+    REPRESENTED_ORDERS = "1.7 Orders · Orders I Receive"
     BUSINESS_ORDERS = "1.7 Orders · Business Orders"
     SELLER_ORDERS = "1.7 Orders · Seller Orders (Individual)"
     BOOKINGS = "1.7 Orders · My Bookings"

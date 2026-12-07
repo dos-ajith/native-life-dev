@@ -102,6 +102,8 @@ class DeliveryStopRead(BaseReadSchema):
     order_status: OrderStatus
     customer_name: str
     customer_phone: str | None
+    representative_name: str | None
+    representative_phone: str | None
     shipping_address: str | None
     destination: GeoPoint | None
     stop_number: int | None = None

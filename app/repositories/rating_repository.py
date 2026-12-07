@@ -43,6 +43,9 @@ class RatingRepository:
     def list_for_order(self, order_id: UUID) -> list[Rating]:
         return list(self._db.scalars(select(Rating).where(Rating.order_id == order_id)))
 
+    def get_for_booking(self, booking_id: UUID) -> Rating | None:
+        return self._db.scalar(select(Rating).where(Rating.booking_id == booking_id))
+
     def summary(self, subject: RatingSubject, target_id: UUID) -> RatingSummary:
         stmt = select(func.count(Rating.id), func.avg(Rating.score)).where(
             Rating.subject_type == subject,

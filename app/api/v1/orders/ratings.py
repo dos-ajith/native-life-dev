@@ -5,17 +5,17 @@ from fastapi import APIRouter, status
 from app.api.deps import CurrentActiveUserDep, DbSessionDep
 from app.core.messages import RatingMessages
 from app.core.openapi_tags import ApiTag
-from app.schemas.rating import OrderRatingOption, RatingCreate, RatingRead
+from app.schemas.rating import RatingCreate, RatingOption, RatingRead
 from app.schemas.response import SuccessResponse
 from app.services.rating_service import RatingService
 
 router = APIRouter(prefix="/me/orders/{order_id}/ratings", tags=[ApiTag.ORDERS])
 
 
-@router.get("", response_model=SuccessResponse[list[OrderRatingOption]])
+@router.get("", response_model=SuccessResponse[list[RatingOption]])
 def list_order_ratings(
     order_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
-) -> SuccessResponse[list[OrderRatingOption]]:
+) -> SuccessResponse[list[RatingOption]]:
     options = RatingService(db).options_for_order(order_id, current_user)
     return SuccessResponse(message=RatingMessages.LIST_RETRIEVED, data=options)
 

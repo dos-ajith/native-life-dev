@@ -226,10 +226,20 @@ class DeliveryRequestService:
     def get_for_order(self, order_id: UUID, actor: User) -> DeliveryRequestRead:
         self.expire_overdue()
         order = self._own_order(order_id, actor)
+        return self._read_tracked(order, show_otp=order.representative_id is None)
+
+    def get_for_representative(self, order_id: UUID, actor: User) -> DeliveryRequestRead:
+        self.expire_overdue()
+        order = self._orders.get_for_representative(order_id, actor.id)
+        if order is None:
+            raise NotFoundError(OrderMessages.NOT_FOUND)
+        return self._read_tracked(order, show_otp=True)
+
+    def _read_tracked(self, order: Order, show_otp: bool) -> DeliveryRequestRead:
         request = self._requests.latest_for_order(order.id)
         if request is None:
             raise NotFoundError(DeliveryRequestMessages.NO_DELIVERY)
-        return self._read(request, with_rider=True)
+        return self._read(request, with_rider=True, show_otp=show_otp)
 
     def accept(
         self, request_id: UUID, payload: DeliveryRequestAccept, actor: User
@@ -461,7 +471,9 @@ class DeliveryRequestService:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         return order
 
-    def _read(self, request: DeliveryRequest, with_rider: bool = False) -> DeliveryRequestRead:
+    def _read(
+        self, request: DeliveryRequest, with_rider: bool = False, show_otp: bool = False
+    ) -> DeliveryRequestRead:
         order = self._order_of(request)
         route = self._routes.get_by_id(request.route_id) if request.route_id else None
         promoter = (
@@ -495,7 +507,7 @@ class DeliveryRequestService:
                 updated_at=route.location_updated_at,
             )
         otp_visible = (
-            with_rider
+            show_otp
             and request.status == DeliveryRequestStatus.ACCEPTED
             and otp_is_active(request, deal_clock_now())
         )

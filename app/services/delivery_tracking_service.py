@@ -138,10 +138,16 @@ class DeliveryTrackingService:
             raise LocationRejectedError(
                 LocationErrorCode.ROUTE_NOT_RUNNING, LiveLocationMessages.ROUTE_NOT_RUNNING
             )
-        recipients = tuple(
-            Recipient(customer_id=order.customer_id, order_id=order.id)
+        orders = [
+            order
             for request in self._requests.list_accepted_stops(route_id, deal_clock_now().date())
             if (order := self._orders.get(request.order_id)) is not None
+        ]
+        recipients = tuple(
+            Recipient(customer_id=user_id, order_id=order.id)
+            for order in orders
+            for user_id in (order.customer_id, order.representative_id)
+            if user_id is not None
         )
         return self._store.remember_audience(route_id, run.courier_id, route.user_id, recipients)
 

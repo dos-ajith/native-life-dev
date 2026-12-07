@@ -43,10 +43,15 @@ from app.services.finance_settings_service import (
     FinanceSettingsService,
     snapshot_charges,
 )
+from app.services.notification_service import NotificationService
 from app.services.order_numbers import new_order_number
 from app.services.order_payment_service import (
     OrderPaymentService,
     ensure_payment_method_available,
+)
+from app.services.order_representative import (
+    OrderRepresentativePolicy,
+    notify_representative_named,
 )
 from app.services.order_tax import tax_for
 from app.services.user_address_service import UserAddressService, format_shipping_address
@@ -109,6 +114,8 @@ class DirectOrderService:
         self._finance = FinanceSettingsService(db)
         self._earnings = EarningLedger(db)
         self._activity_logs = ActivityLogService(db)
+        self._representatives = OrderRepresentativePolicy(db)
+        self._notifications = NotificationService(db)
 
     def place(self, business_id: UUID, payload: DirectOrderCreate, actor: User) -> OrderRead:
         return self.place_many([(business_id, payload)], actor)[0]
@@ -139,6 +146,7 @@ class DirectOrderService:
         self._businesses.get_active(business_id)
         provider = self._resolver.provider_for(business_id)
         address = self._address(payload.address_id, actor)
+        representative_id = self._representatives.resolve(payload.representative_id, actor)
         plan = self._plans.plan(
             payload.delivery_option,
             DeliveryTarget.from_address(address) if address is not None else None,
@@ -160,6 +168,7 @@ class DirectOrderService:
                 business_id=business_id,
                 customer_id=actor.id,
                 promoter_id=plan.promoter_id,
+                representative_id=representative_id,
                 delivery_option=plan.option,
                 delivery_fee=plan.fee,
                 payment_method=payload.payment_method,
@@ -208,9 +217,13 @@ class DirectOrderService:
                 "item_count": len(order.items),
                 "total_amount": str(order.total_amount),
                 "delivery_option": entry.plan.option.value,
+                "representative_id": (
+                    str(order.representative_id) if order.representative_id else None
+                ),
             },
         )
         self._delivery_requests.announce(entry.request, entry.plan, order, actor)
+        notify_representative_named(self._notifications, order)
 
     def _address(self, address_id: UUID | None, actor: User) -> UserAddress | None:
         if address_id is None:

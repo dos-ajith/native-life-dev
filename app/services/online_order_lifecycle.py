@@ -13,7 +13,9 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_order_notifier import DealOrderNotifier
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.earning_ledger import EarningLedger
+from app.services.notification_service import NotificationService
 from app.services.order_cancellation import OrderCancellation
+from app.services.order_representative import notify_representative_named
 
 ENTITY_TYPE = "order"
 
@@ -30,6 +32,7 @@ class OnlineOrderLifecycle:
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
         self._order_notifier = DealOrderNotifier(db)
+        self._notifications = NotificationService(db)
 
     def release(self, order_id: UUID) -> None:
         order = self._awaiting(order_id)
@@ -55,6 +58,7 @@ class OnlineOrderLifecycle:
         self._earnings.sync_order(order.id, customer)
         if order.order_type == OrderType.DEAL:
             self._order_notifier.notify_placed(order)
+        notify_representative_named(self._notifications, order)
         if customer is None:
             return
         for request in released:

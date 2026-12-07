@@ -15,6 +15,7 @@ from app.schemas.delivery_request import DeliveryStopRead
 from app.schemas.delivery_route import GeoPoint
 from app.schemas.stop_state import StopState
 from app.services.deal_expiry_service import deal_clock_now
+from app.services.order_representative import representative_name, representative_phone
 from app.services.stop_sequence import StopNumber, StopPosition, StopSequencer, stop_state
 
 
@@ -80,6 +81,8 @@ class RouteStopsService:
             order_status=order.status,
             customer_name=order.customer_name,
             customer_phone=order.customer_phone,
+            representative_name=representative_name(order),
+            representative_phone=representative_phone(order),
             shipping_address=order.shipping_address,
             destination=_destination(order),
             stop_number=number.number if number is not None else None,

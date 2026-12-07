@@ -1,0 +1,168 @@
+# Mobile prompt: Individual User
+
+Give this file to the mobile developer or their coding assistant: "Update the app for the task section below. Use only the endpoints, fields and errors listed; ask the backend team if something is missing."
+
+## IU-7: Post Public / Private
+
+Base `/api/v1`, Bearer token. No new endpoints; request and response shapes are unchanged.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /posts` | `visibility=private` no longer needs `community_id` |
+| `PATCH /posts/{post_id}` | same as above |
+| All post reads (`GET /posts`, `GET /posts/{slug}`, updates, search, saved, collections) | a private post without a community shows only to its author and users whose primary or secondary native place is the post's village; others get it filtered out (404 on detail) |
+
+New error (HTTP 422, create and update): `Set your primary native place to create a private post`. It replaces the old "private requires community" rule.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Create / edit post | `POST /posts`, `PATCH /posts/{post_id}` (multipart) | `visibility` = `public` \| `private`; `latitude` + `longitude` so the post appears in the default feed |
+| User has no primary village and picks Private | `GET /native-places/search?q=`, then `PUT /users/me/native-places/primary` | `{"village_id": "<uuid>"}` |
+
+## IU-1: Pickup location pin
+
+Base `/api/v1`, Bearer token. No new endpoints. The creator's pickup location is the first hub.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals` (multipart) | new optional `pickup_latitude`, `pickup_longitude` |
+| `PATCH /deals/{deal_id}` (JSON, draft only) | same two fields; `null` for both clears the pin |
+| All deal reads | deal now returns `pickup_latitude`, `pickup_longitude` (`null` when not pinned) |
+| `POST /deals/{deal_id}/submit` | fails until the deal has a pin |
+
+A business deal sent without coordinates takes the business location, if the business has one.
+
+Errors (HTTP 422): `Pin the pickup location on the map before submitting the deal` (submit); `Provide both pickup_latitude and pickup_longitude` (create, update; shown in `errors[]` of a validation response).
+
+### What the backend needs from the app
+
+| When | Send |
+|---|---|
+| Individual deal | a map picker for the pickup location, starting at the user's current GPS; send both coordinates |
+| Business deal | omit coordinates to use the business location; send them only if the creator moves the pin |
+| Existing or AI-created draft without a pin | open the map picker, `PATCH` both coordinates, then submit |
+
+## IU-2: Deal delivery options
+
+Base `/api/v1`, Bearer token. No new endpoints. Every creator can offer `instant`, `route` and `self_pickup`. A representative is chosen by the buyer later (IU-6), not on the deal.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals/{deal_id}/accept` | new optional JSON body `delivery_options`; it replaces the creator's choices, omit to keep them |
+| Order reads (buyer and seller) | new `pickup_location`, `pickup_latitude`, `pickup_longitude`; filled for `self_pickup` deal orders, otherwise `null` |
+
+Errors (HTTP 422): empty or repeated options; `pickup_location is required when self pickup is offered`.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Creating a deal | let the creator tick any of the three options |
+| Promoter opens an invitation | show the deal's options as ticks; send the final list with accept |
+| Showing checkout | use `GET /deals/{deal_id}/delivery-options`; instant and route appear only if the accepting Promoter has set a fee for them |
+| Buyer views a self pickup order | show the pickup text and open map directions to the coordinates |
+
+## IU-3: Rating model
+
+No mobile change: internal data model and rules only; the rating endpoints arrive with IU-4.
+
+## IU-4: Rate and review
+
+Base `/api/v1`, Bearer token. Two new endpoints; only the order's buyer can call them (others get 404 `Order not found`).
+
+### New endpoints
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /me/orders/{order_id}/ratings` | — | list of what can be rated: `subject_type` (`deal` \| `promoter` \| `delivery_partner` \| `business`), `target_id`, `target_name`, `low_only`, `rating` (`null` until rated) |
+| `POST /me/orders/{order_id}/ratings` (201) | `{"subject_type": "...", "score": 1-5, "comment": "..."}` | the rating: `id`, `subject_type`, `score`, `comment`, `comment_hidden`, `invalid`, `created_at` |
+
+The list is empty unless the order is `delivered`, or `cancelled` after a failed delivery attempt. After a failed delivery there is no deal entry, and every entry has `low_only: true`. Subjects missing from the order, and the buyer themself (for example a seller buying from their own business), are left out.
+
+Errors: 422 `Give a reason for a low rating`; 422 `Only delivered orders or failed deliveries can be rated`; 422 `The deal cannot be rated after a failed delivery`; 422 `Only a low rating can be given after a failed delivery`; 422 `There is nothing of this type to rate on this order`; 422 `You cannot rate yourself`; 409 `You have already rated this for this order`. A score outside 1-5 is a validation error.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Order detail, status `delivered` or `cancelled` | call `GET .../ratings`; show a row per entry with `target_name` |
+| Entry has `rating` | show the stars and comment; no edit (one rating per subject per order) |
+| Entry has no `rating` | star picker and text box; offer only 1-2 stars when `low_only`; require text for 1 or 2 stars; send `POST` |
+| `comment_hidden` or `invalid` is true | show the rating to the buyer with a note; it is moderated |
+
+## IU-5: Booking rating
+
+Base `/api/v1`, Bearer token. Two new endpoints; only the booking's customer can call them (others get 404 `Booking not found`). A booking rating is a rating of the business and counts in its average with order ratings.
+
+### New endpoints
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /me/bookings/{booking_id}/ratings` | — | same shape as the order list (IU-4): one entry with `subject_type: "business"`, `target_id`, `target_name`, `low_only: false`, `rating` (`null` until rated); empty until the booking is `completed`, and for the business's own owner |
+| `POST /me/bookings/{booking_id}/ratings` (201) | `{"score": 1-5, "comment": "..."}` (no `subject_type`) | the rating, same shape as IU-4 |
+
+Errors: 422 `Only completed bookings can be rated`; 422 `Give a reason for a low rating`; 422 `You cannot rate yourself`; 409 `You have already rated this booking`. A score outside 1-5 is a validation error.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Booking detail, status `completed` | call `GET .../ratings`; reuse the order rating row from IU-4 |
+| Entry has no `rating` | star picker and text box; require text for 1 or 2 stars; send `POST` with `score` and `comment` |
+| Entry has `rating` | show it; one rating per booking, no edit |
+
+## IU-6: Representative order
+
+Base `/api/v1`, Bearer token. The buyer can name another registered user to receive the order. Delivery still goes to `address_id`, one of the buyer's own saved addresses, so the buyer saves the representative's address there first. The representative gets the handover OTP, live tracking and delivery notifications. The buyer no longer sees the OTP.
+
+### Changed endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals/{deal_id}/orders`, `POST /me/cart/checkout`, `POST /businesses/{business_id}/orders`, `POST /me/cart/businesses/{business_id}/checkout`, `POST /me/cart/products/checkout` | optional body field `representative_id` (a user id from `GET /users?search=`) |
+| `OrderRead` (all order responses) | new `representative_id`, `representative_name` (`null` when the buyer receives it) |
+| `GET /me/orders/{order_id}/delivery` | `handover_otp` stays `null` when the order has a representative |
+| `GET /me/courier/routes/{route_id}/stops`, `GET /me/courier/requests/{id}`, `GET /me/delivery-routes/{route_id}/stops` | new `representative_name`, `representative_phone` |
+| `delivery.location.updated` socket event | also sent to the representative, with `order_id` |
+
+### New endpoints (for the representative)
+
+| Endpoint | Returns |
+|---|---|
+| `GET /me/represented-orders?page=&page_size=&status=` | page of orders you receive: `id`, `order_number`, `status`, `buyer_id`, `buyer_name`, `delivery_option`, `payment_method`, expected delivery fields, `shipping_address` and coordinates, `pickup_location` and coordinates (self pickup), `currency`, `total_amount`, `items`, `created_at` |
+| `GET /me/represented-orders/{order_id}` | one of those orders |
+| `GET /me/represented-orders/{order_id}/delivery` | same shape as the buyer's delivery view, with `handover_otp` and `rider_location` |
+
+Anyone else gets 404 `Order not found`.
+
+### New notifications
+
+| `type` | To | `entity_type` / `entity_id` |
+|---|---|---|
+| `order_representative_named` | representative, when the order is placed (cash) or paid (online) | `order` / order id |
+| `represented_delivery_started` | representative; the message contains the OTP | `order` / order id |
+| `represented_delivery_attempt_failed` | representative, with the new date | `order` / order id |
+| `represented_delivery_delivered` | representative | `order` / order id |
+| `delivery_started_with_representative` | buyer, in place of `delivery_started`; no OTP | `delivery_request` / request id |
+
+Errors at checkout: 422 `You cannot name yourself as the representative`; 404 `Representative not found` (unknown, inactive, or a block in either direction).
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Checkout | add "Someone else receives it": search with `GET /users?search=`, send the chosen `id` as `representative_id`; remind the buyer to pick or save the receiver's address |
+| Buyer views an order with `representative_name` | show "Received by …"; on the delivery screen say the representative has the OTP |
+| Profile / orders menu | add "Orders I receive" using `GET /me/represented-orders` |
+| Notification with `entity_type: "order"` and a `represented_*` or `order_representative_named` type | open the "Orders I receive" detail for `entity_id` |
+| Representative opens a delivery | show `handover_otp` and track `rider_location` and `delivery.location.updated` events |
+| Self pickup | the representative is notified and sees the pickup point; the pickup OTP comes later (BIZ-8) |
+| Courier stop / request has `representative_name` | show "Hand over to … · phone"; they have the OTP |

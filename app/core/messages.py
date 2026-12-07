@@ -503,6 +503,10 @@ class OrderMessages:
     CONFLICT = "The order could not be saved; try again"
     PAYMENT_REQUIRED = "This order is paid online; it can be shipped once the payment is received"
     PAYMENT_NOT_COMPLETED = "Online payment was not completed"
+    REPRESENTATIVE_IS_SELF = "You cannot name yourself as the representative"
+    REPRESENTATIVE_NOT_FOUND = "Representative not found"
+    REPRESENTED_LIST_RETRIEVED = "Orders you are receiving retrieved"
+    REPRESENTED_RETRIEVED = "Order you are receiving retrieved"
 
 
 class DeliveryMessages:
@@ -843,6 +847,18 @@ class NotificationMessages:
         "Share it with the delivery person only when you have your parcel"
     )
     DELIVERY_DELIVERED = "Your order {order_number} was delivered"
+    ORDER_REPRESENTATIVE_NAMED = "{actor} named you to receive order {order_number}"
+    DELIVERY_STARTED_WITH_REPRESENTATIVE = (
+        "Your order {order_number} is out for delivery. Your representative has the handover OTP"
+    )
+    REPRESENTED_DELIVERY_STARTED = (
+        "Order {order_number}, which you are receiving, is out for delivery. Your handover OTP "
+        "is {handover_otp}. Share it with the delivery person only when you have the parcel"
+    )
+    REPRESENTED_DELIVERY_ATTEMPT_FAILED = (
+        "We couldn't deliver order {order_number} to you today. We'll try again on {delivery_date}"
+    )
+    REPRESENTED_DELIVERY_DELIVERED = "Order {order_number} was handed over to you"
     DELIVERY_ATTEMPT_FAILED = (
         "We couldn't deliver your order {order_number} today. We'll try again on {delivery_date}"
     )
@@ -1681,6 +1697,8 @@ class RatingMessages:
     SUBJECT_NOT_ON_ORDER = "There is nothing of this type to rate on this order"
     SELF_RATING = "You cannot rate yourself"
     ALREADY_RATED = "You have already rated this for this order"
+    BOOKING_NOT_RATEABLE = "Only completed bookings can be rated"
+    BOOKING_ALREADY_RATED = "You have already rated this booking"
     NO_COMMENT = "This rating has no text to hide"
     COMMENT_ALREADY_HIDDEN = "The text of this rating is already hidden"
     ALREADY_INVALID = "This rating is already marked invalid"

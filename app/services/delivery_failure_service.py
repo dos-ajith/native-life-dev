@@ -121,6 +121,15 @@ class DeliveryFailureService:
             order.order_number,
             delivery_date=new_date,
         )
+        if order.representative_id is not None:
+            self._notifications.notify_represented_order(
+                order.representative_id,
+                None,
+                NotificationType.REPRESENTED_DELIVERY_ATTEMPT_FAILED,
+                order.id,
+                order.order_number,
+                delivery_date=new_date,
+            )
         if request.promoter_id is not None:
             self._notifications.notify_delivery_alert(
                 request.promoter_id,

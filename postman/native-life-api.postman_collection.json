@@ -216,6 +216,10 @@
     {
       "key": "booking_refund_id",
       "value": ""
+    },
+    {
+      "key": "representative_user_id",
+      "value": ""
     }
   ],
   "item": [
@@ -12026,10 +12030,10 @@
                         "orders"
                       ]
                     },
-                    "description": "Any signed-in user who has joined the published deal (see Participation). `address_id` (optional) is one of your saved delivery addresses; it is copied onto the order as `shipping_address`, together with its map pin (`shipping_latitude`, `shipping_longitude`, `shipping_village_id`), so later edits to the address don't change the order. `items` is a list of `{deal_item_id, quantity}` (each deal item once). Product stock is taken immediately and the order starts as `pending` with `order_type` `deal`. Fails if the deal is not published or running, the quantity exceeds what is left in the deal or in stock, or the deal price is above the product's current selling price. Saves `order_id`. `delivery_option` is required: `instant`, `route` or `self_pickup` (see Delivery > List deal delivery options). Instant and route need `address_id`; self_pickup ignores it. The order stores the option, the fee (`delivery_fee`, added to `total_amount`) and the deal's accepting promoter (`promoter_id`). For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released.",
+                    "description": "Any signed-in user who has joined the published deal (see Participation). `address_id` (optional) is one of your saved delivery addresses; it is copied onto the order as `shipping_address`, together with its map pin (`shipping_latitude`, `shipping_longitude`, `shipping_village_id`), so later edits to the address don't change the order. `items` is a list of `{deal_item_id, quantity}` (each deal item once). Product stock is taken immediately and the order starts as `pending` with `order_type` `deal`. Fails if the deal is not published or running, the quantity exceeds what is left in the deal or in stock, or the deal price is above the product's current selling price. Saves `order_id`. `delivery_option` is required: `instant`, `route` or `self_pickup` (see Delivery > List deal delivery options). Instant and route need `address_id`; self_pickup ignores it. The order stores the option, the fee (`delivery_fee`, added to `total_amount`) and the deal's accepting promoter (`promoter_id`). For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\",\n  \"items\": [\n    {\n      \"deal_item_id\": \"{{deal_item_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\",\n  \"items\": [\n    {\n      \"deal_item_id\": \"{{deal_item_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
                     }
                   },
                   "event": [
@@ -12459,10 +12463,10 @@
                         "checkout"
                       ]
                     },
-                    "description": "Places one order from all your cart lines for `deal_id`. Same rules and response as Place deal order; `address_id` is one of your saved delivery addresses. Saves `order_id`. `delivery_option` is required, as for Place deal order. For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released.",
+                    "description": "Places one order from all your cart lines for `deal_id`. Same rules and response as Place deal order; `address_id` is one of your saved delivery addresses. Saves `order_id`. `delivery_option` is required, as for Place deal order. For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"deal_id\": \"{{deal_id}}\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
+                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"deal_id\": \"{{deal_id}}\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
                     }
                   },
                   "event": [
@@ -12635,10 +12639,10 @@
                         "checkout"
                       ]
                     },
-                    "description": "Places one direct order from all your product lines for this business, with the same rules and response as Place direct order (stock is reserved, delivery request created). `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. On success those cart lines are removed; if the order fails the cart is kept. Track it with My orders and Get order delivery. Saves `order_id`.",
+                    "description": "Places one direct order from all your product lines for this business, with the same rules and response as Place direct order (stock is reserved, delivery request created). `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. On success those cart lines are removed; if the order fails the cart is kept. Track it with My orders and Get order delivery. Saves `order_id`. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
+                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
                     }
                   },
                   "event": [
@@ -12681,10 +12685,10 @@
                         "checkout"
                       ]
                     },
-                    "description": "Bulk order: places one order per business from all your product lines in one request. Delivery address, option, route, payment and notes apply to every order. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. Online orders get one payment link per order. All or nothing: if any line fails (inactive product, not enough stock, bad route) no order is placed and the cart is kept. Each order carries its tax (`tax_amount`, per item `tax_percent`/`tax_amount`) and `total_amount` = items + tax + delivery fee. Returns the list of orders. Pick a route from Delivery > Customer Delivery > List available routes (without deal_id).",
+                    "description": "Bulk order: places one order per business from all your product lines in one request. Delivery address, option, route, payment and notes apply to every order. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. Online orders get one payment link per order. All or nothing: if any line fails (inactive product, not enough stock, bad route) no order is placed and the cart is kept. Each order carries its tax (`tax_amount`, per item `tax_percent`/`tax_amount`) and `total_amount` = items + tax + delivery fee. Returns the list of orders. Pick a route from Delivery > Customer Delivery > List available routes (without deal_id). `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
+                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
                     }
                   },
                   "event": [
@@ -12884,11 +12888,103 @@
                         "orders"
                       ]
                     },
-                    "description": "Buy products straight from a business, without a deal. `delivery_option` is instant, route or self_pickup. Route needs `route_id`; instant is offered to every promoter whose route reaches the address; self_pickup is free and needs no address. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released.",
+                    "description": "Buy products straight from a business, without a deal. `delivery_option` is instant, route or self_pickup. Route needs `route_id`; instant is offered to every promoter whose route reaches the address; self_pickup is free and needs no address. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"route_id\": \"{{delivery_route_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+                      "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"route_id\": \"{{delivery_route_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
                     }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Orders I Receive",
+              "item": [
+                {
+                  "name": "List orders I receive",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/represented-orders?page=1&page_size=20&status=pending",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "represented-orders"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        },
+                        {
+                          "key": "status",
+                          "value": "pending",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Orders where another buyer named you as the representative, newest first. Unpaid online orders are hidden. Optional `status` filter. Shows the buyer, items, total, delivery option, the delivery address the buyer chose, or the pickup point for self pickup."
+                  }
+                },
+                {
+                  "name": "Get order I receive",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/represented-orders/{{order_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "represented-orders",
+                        "{{order_id}}"
+                      ]
+                    },
+                    "description": "One order you are receiving. 404 unless you are its representative."
+                  }
+                },
+                {
+                  "name": "Get delivery of order I receive",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/represented-orders/{{order_id}}/delivery",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "represented-orders",
+                        "{{order_id}}",
+                        "delivery"
+                      ]
+                    },
+                    "description": "Delivery status of an order you are receiving, with the rider's last position. While it is out for delivery, `handover_otp` holds the code to read out at handover (the buyer does not see it)."
                   }
                 }
               ]
@@ -13388,6 +13484,64 @@
                       }
                     },
                     "description": "Allowed while requested or confirmed; a paid booking only before its start date. A paid booking opens a refund by the package policy."
+                  }
+                },
+                {
+                  "name": "List booking rating",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/bookings/{{booking_id}}/ratings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "bookings",
+                        "{{booking_id}}",
+                        "ratings"
+                      ]
+                    },
+                    "description": "The business entry the customer can rate, with the rating once given. Empty until the booking is `completed`, and for the business owner."
+                  }
+                },
+                {
+                  "name": "Rate my booking",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/bookings/{{booking_id}}/ratings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "bookings",
+                        "{{booking_id}}",
+                        "ratings"
+                      ]
+                    },
+                    "description": "Once per booking, completed bookings only. Rates the business: `score` 1-5; a score of 1 or 2 needs a `comment`.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"score\": 4,\n  \"comment\": \"Great houseboat, a little late\"\n}"
+                    }
                   }
                 }
               ]
@@ -14686,7 +14840,7 @@
                         "delivery"
                       ]
                     },
-                    "description": "Latest delivery request for the order: status (requested, accepted, rejected, expired, cancelled), route, promoter, delivery date and, once accepted, the rider's last position. While the delivery person is out for delivery, `handover_otp` holds the 6-digit code to read out at handover (the same code is in the notification) (only you see it, and only until it is used or expires); `started_at`, `delivered_at` and `proof_available` show progress."
+                    "description": "Latest delivery request for the order: status (requested, accepted, rejected, expired, cancelled), route, promoter, delivery date and, once accepted, the rider's last position. While the delivery person is out for delivery, `handover_otp` holds the 6-digit code to read out at handover (the same code is in the notification) (only you see it, and only until it is used or expires); `started_at`, `delivered_at` and `proof_available` show progress. When the order names a representative, `handover_otp` stays null here; the representative sees it under Orders I Receive."
                   }
                 },
                 {

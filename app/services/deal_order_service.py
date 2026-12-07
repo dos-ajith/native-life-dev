@@ -46,10 +46,15 @@ from app.services.finance_settings_service import (
     FinanceSettingsService,
     snapshot_charges,
 )
+from app.services.notification_service import NotificationService
 from app.services.order_numbers import new_order_number
 from app.services.order_payment_service import (
     OrderPaymentService,
     ensure_payment_method_available,
+)
+from app.services.order_representative import (
+    OrderRepresentativePolicy,
+    notify_representative_named,
 )
 from app.services.user_address_service import UserAddressService, format_shipping_address
 
@@ -132,6 +137,8 @@ class DealOrderService:
         self._addresses = UserAddressService(db)
         self._activity_logs = ActivityLogService(db)
         self._order_notifier = DealOrderNotifier(db)
+        self._representatives = OrderRepresentativePolicy(db)
+        self._notifications = NotificationService(db)
 
     def place(self, deal_id: UUID, payload: DealOrderCreate, actor: User) -> OrderRead:
         ensure_payment_method_available(payload.payment_method)
@@ -145,6 +152,7 @@ class DealOrderService:
         business_id = deal.business_id
         provider = self._provider_for(business_id)
         address = self._address(payload.address_id, actor)
+        representative_id = self._representatives.resolve(payload.representative_id, actor)
         plan = self._delivery.quote(
             deal,
             payload.delivery_option,
@@ -172,6 +180,7 @@ class DealOrderService:
                 business_id=business_id,
                 customer_id=actor.id,
                 promoter_id=self._delivery.accepted_promoter_id(deal),
+                representative_id=representative_id,
                 delivery_option=plan.option,
                 delivery_fee=plan.fee,
                 payment_method=payload.payment_method,
@@ -224,11 +233,13 @@ class DealOrderService:
                 "item_count": len(order.items),
                 "total_amount": str(order.total_amount),
                 "delivery_option": plan.option.value,
+                "representative_id": str(representative_id) if representative_id else None,
             },
         )
         self._delivery_requests.announce(request, plan, order, actor)
         self._earnings.sync_order(order.id, actor)
         self._order_notifier.notify_placed(order)
+        notify_representative_named(self._notifications, order)
         return OrderRead.from_order(order)
 
     def _provider_for(self, business_id: UUID | None) -> DealCommerceProvider | None:

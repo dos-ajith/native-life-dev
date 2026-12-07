@@ -27,5 +27,5 @@ Some flows cross roles. Each tasks file says which parts are built in a later st
 - Permission changes are in `scripts/seed.py` and [roles-and-permissions.md](../roles-and-permissions.md).
 - New business logic has tests; `ruff check .`, `mypy app` and `pytest` pass (known baseline failures aside).
 - The flow tester [app.html](../../tools/api-tester/app.html) supports the change, and the task's flow is run through it in a browser.
-- The role folder's `mobile-prompt.md` has a section for the task.
+- The role's file in [mobile/](mobile/README.md) has a section for the task.
 - [progress.md](progress.md) is updated in the same change.

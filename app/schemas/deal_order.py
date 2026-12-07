@@ -25,6 +25,7 @@ class OrderDetails(BaseModel):
     customer_phone: CustomerPhone | None = None
     address_id: UUID | None = None
     route_id: UUID | None = None
+    representative_id: UUID | None = None
     notes: OrderNotes | None = None
 
 

@@ -11,7 +11,9 @@ from app.schemas.payment import OrderPaymentRead
 from app.schemas.validators import NonBlankStr
 
 if TYPE_CHECKING:
+    from app.models.deal import Deal
     from app.models.order import Order, OrderItem
+    from app.models.user import User
 
 CancellationReason = Annotated[NonBlankStr, Field(max_length=500)]
 ORDER_SEARCH_MAX_LENGTH = 100
@@ -76,6 +78,14 @@ class OrderItemRead(BaseModel):
         )
 
 
+def _person_name(user: "User | None") -> str | None:
+    return f"{user.first_name} {user.last_name}" if user is not None else None
+
+
+def _pickup_point(order: "Order") -> "Deal | None":
+    return order.deal if order.delivery_option == DeliveryOption.SELF_PICKUP else None
+
+
 class OrderRead(BaseReadSchema):
     id: UUID
     order_number: str
@@ -84,6 +94,8 @@ class OrderRead(BaseReadSchema):
     business_id: UUID | None
     customer_id: UUID
     promoter_id: UUID | None
+    representative_id: UUID | None
+    representative_name: str | None
     delivery_option: DeliveryOption | None
     delivery_fee: Decimal
     payment_method: PaymentMethod
@@ -118,7 +130,7 @@ class OrderRead(BaseReadSchema):
 
     @classmethod
     def from_order(cls, order: "Order") -> "OrderRead":
-        pickup = order.deal if order.delivery_option == DeliveryOption.SELF_PICKUP else None
+        pickup = _pickup_point(order)
         return cls(
             id=order.id,
             order_number=order.order_number,
@@ -127,6 +139,8 @@ class OrderRead(BaseReadSchema):
             business_id=order.business_id,
             customer_id=order.customer_id,
             promoter_id=order.promoter_id,
+            representative_id=order.representative_id,
+            representative_name=_person_name(order.representative),
             delivery_option=order.delivery_option,
             delivery_fee=order.delivery_fee,
             payment_method=order.payment_method,
@@ -162,4 +176,53 @@ class OrderRead(BaseReadSchema):
             ),
             created_at=order.created_at,
             updated_at=order.updated_at,
+        )
+
+
+class RepresentedOrderRead(BaseReadSchema):
+    id: UUID
+    order_number: str
+    status: OrderStatus
+    buyer_id: UUID
+    buyer_name: str | None
+    delivery_option: DeliveryOption | None
+    payment_method: PaymentMethod
+    expected_delivery_date: date | None
+    expected_delivery_from: time | None
+    expected_delivery_to: time | None
+    shipping_address: str | None
+    shipping_latitude: float | None
+    shipping_longitude: float | None
+    pickup_location: str | None
+    pickup_latitude: float | None
+    pickup_longitude: float | None
+    currency: str
+    total_amount: Decimal
+    items: list[OrderItemRead]
+    created_at: datetime
+
+    @classmethod
+    def from_order(cls, order: "Order", buyer: "User | None") -> "RepresentedOrderRead":
+        pickup = _pickup_point(order)
+        return cls(
+            id=order.id,
+            order_number=order.order_number,
+            status=order.status,
+            buyer_id=order.customer_id,
+            buyer_name=_person_name(buyer),
+            delivery_option=order.delivery_option,
+            payment_method=order.payment_method,
+            expected_delivery_date=order.expected_delivery_date,
+            expected_delivery_from=order.expected_delivery_from,
+            expected_delivery_to=order.expected_delivery_to,
+            shipping_address=order.shipping_address,
+            shipping_latitude=order.shipping_latitude,
+            shipping_longitude=order.shipping_longitude,
+            pickup_location=pickup.pickup_location if pickup else None,
+            pickup_latitude=pickup.pickup_latitude if pickup else None,
+            pickup_longitude=pickup.pickup_longitude if pickup else None,
+            currency=order.currency,
+            total_amount=order.total_amount,
+            items=[OrderItemRead.from_item(item) for item in order.items],
+            created_at=order.created_at,
         )

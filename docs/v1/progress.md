@@ -1,18 +1,18 @@
 # v1 progress
 
-Last updated: 2026-12-04
+Last updated: 2026-12-07
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 1, Individual User. **Done:** 4 of 52 tasks. IU-7 was taken first on request.
+**Current step:** 2, Promoter. **Done:** 7 of 52 tasks. Step 1 is complete.
 
-**Next:** IU-4, rate and review.
+**Next:** PR-1, publication settings.
 
 ## By role
 
 | Step | Role | Tasks | Done | State |
 |---|---|---|---|---|
-| 1 | Individual User | 7 | 4 | In progress |
+| 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 0 | Not started |
 | 3 | Delivery Partner | 18 | 0 | Not started |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
@@ -27,9 +27,9 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | IU-1 | Pinned deal hub | Done |
 | IU-2 | Deal delivery options | Done |
 | IU-3 | Rating model | Done |
-| IU-4 | Rate and review | In progress |
-| IU-5 | Booking rating | Not started |
-| IU-6 | Representative order | Not started |
+| IU-4 | Rate and review | Done |
+| IU-5 | Booking rating | Done |
+| IU-6 | Representative order | Done |
 | IU-7 | Post visibility | Done |
 
 ## Step 2: [Promoter](02-promoter/tasks.md)
@@ -121,3 +121,6 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-04 | IU-2 done: individual sellers offer self pickup only; self pickup orders carry the pickup coordinates. No migration. |
 | 2026-12-04 | IU-2 changed: self-pickup-only rule removed; the Promoter can change delivery options when accepting. Tested and run through the flow tester. |
 | 2026-12-04 | IU-3 done: rating table and rules (Q13, Q14), tested; migration `a7e3c9d1f5b2` applied to the local database. No endpoints, so no flow tester change. |
+| 2026-12-07 | IU-4 done: `GET` and `POST /me/orders/{order_id}/ratings` for the buyer, tested and run through the flow tester. No migration. |
+| 2026-12-07 | IU-5 done: Q9 answered (one ratings table); `GET` and `POST /me/bookings/{booking_id}/ratings`, tested and run through the flow tester; migration `c4e8b2f6a9d3` applied to the local database. |
+| 2026-12-07 | IU-6 done: Q15 and Q16 answered; optional `representative_id` at checkout, OTP and tracking go to the representative, `GET /me/represented-orders` (list, detail, delivery); tested and run through the flow tester; migration `e9a3c7f1b5d2` applied to the local database. Step 1 complete. |

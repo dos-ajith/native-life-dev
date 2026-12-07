@@ -86,6 +86,18 @@ class OrderRepository:
     ) -> tuple[list[Order], int]:
         return self._list(Order.customer_id == customer_id, status, params)
 
+    def list_for_representative(
+        self, representative_id: UUID, status: OrderStatus | None, params: PaginationParams
+    ) -> tuple[list[Order], int]:
+        return self._list(Order.representative_id == representative_id, status, params)
+
+    def get_for_representative(self, order_id: UUID, representative_id: UUID) -> Order | None:
+        return self._db.scalar(
+            select(Order).where(
+                Order.id == order_id, Order.representative_id == representative_id, _released()
+            )
+        )
+
     def list_for_business(
         self, business_id: UUID, status: OrderStatus | None, params: PaginationParams
     ) -> tuple[list[Order], int]:

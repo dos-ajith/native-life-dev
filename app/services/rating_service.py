@@ -14,7 +14,7 @@ from app.repositories.business_repository import BusinessRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.rating_repository import RatingRepository, RatingSummary
 from app.repositories.user_repository import UserRepository
-from app.schemas.rating import OrderRatingOption, RatingCreate, RatingModeration, RatingRead
+from app.schemas.rating import RatingCreate, RatingModeration, RatingOption, RatingRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.rating_eligibility import RatingEligibility, RatingTarget
 
@@ -31,7 +31,7 @@ class RatingService:
         self._businesses = BusinessRepository(db)
         self._users = UserRepository(db)
 
-    def options_for_order(self, order_id: UUID, actor: User) -> list[OrderRatingOption]:
+    def options_for_order(self, order_id: UUID, actor: User) -> list[RatingOption]:
         order = self._my_order(order_id, actor)
         given = {rating.subject_type: rating for rating in self._ratings.list_for_order(order.id)}
         options = []
@@ -39,7 +39,7 @@ class RatingService:
             target_id, target_name = self._describe(order, rateable.target)
             rating = given.get(rateable.subject)
             options.append(
-                OrderRatingOption(
+                RatingOption(
                     subject_type=rateable.subject,
                     target_id=target_id,
                     target_name=target_name,

@@ -69,6 +69,8 @@ class CourierRequestRead(BaseReadSchema):
     route_name: str | None
     customer_name: str
     customer_phone: str | None
+    representative_name: str | None
+    representative_phone: str | None
     shipping_address: str | None
     destination: GeoPoint | None
     started_at: datetime | None

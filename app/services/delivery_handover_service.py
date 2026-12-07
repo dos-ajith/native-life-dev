@@ -89,9 +89,7 @@ class DeliveryHandoverService:
 
     def _resend(self, request: DeliveryRequest, order: Order, actor: User, now: datetime) -> None:
         since = now - timedelta(seconds=HANDOVER_OTP_RESEND_SECONDS)
-        if self._notifications.delivery_notified_since(
-            order.customer_id, NotificationType.DELIVERY_STARTED, request.id, since
-        ):
+        if self._otp_sent_since(request, order, since):
             raise BusinessRuleError(DeliveryRequestMessages.OTP_RESEND_TOO_SOON)
         request.handover_otp_version += 1
         self._db.commit()
@@ -104,14 +102,44 @@ class DeliveryHandoverService:
         )
         self._send_otp(request, order, actor)
 
+    def _otp_sent_since(self, request: DeliveryRequest, order: Order, since: datetime) -> bool:
+        if order.representative_id is not None:
+            return self._notifications.represented_order_notified_since(
+                order.representative_id,
+                NotificationType.REPRESENTED_DELIVERY_STARTED,
+                order.id,
+                since,
+            )
+        return self._notifications.delivery_notified_since(
+            order.customer_id, NotificationType.DELIVERY_STARTED, request.id, since
+        )
+
     def _send_otp(self, request: DeliveryRequest, order: Order, actor: User) -> None:
+        otp = handover_otp(request.id, request.handover_otp_version)
+        if order.representative_id is None:
+            self._notifications.notify_delivery(
+                order.customer_id,
+                actor.id,
+                NotificationType.DELIVERY_STARTED,
+                request.id,
+                order.order_number,
+                handover_otp=otp,
+            )
+            return
+        self._notifications.notify_represented_order(
+            order.representative_id,
+            actor.id,
+            NotificationType.REPRESENTED_DELIVERY_STARTED,
+            order.id,
+            order.order_number,
+            handover_otp=otp,
+        )
         self._notifications.notify_delivery(
             order.customer_id,
             actor.id,
-            NotificationType.DELIVERY_STARTED,
+            NotificationType.DELIVERY_STARTED_WITH_REPRESENTATIVE,
             request.id,
             order.order_number,
-            handover_otp=handover_otp(request.id, request.handover_otp_version),
         )
 
     def complete(
@@ -167,6 +195,14 @@ class DeliveryHandoverService:
             request.id,
             order.order_number,
         )
+        if order.representative_id is not None:
+            self._notifications.notify_represented_order(
+                order.representative_id,
+                actor.id,
+                NotificationType.REPRESENTED_DELIVERY_DELIVERED,
+                order.id,
+                order.order_number,
+            )
 
     def _assigned_request(self, request_id: UUID, actor: User) -> DeliveryRequest:
         if self._requests.get_for_courier(request_id, actor.id) is None:

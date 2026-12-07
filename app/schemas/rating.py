@@ -19,8 +19,7 @@ ModerationReason = Annotated[
 ]
 
 
-class RatingCreate(BaseModel):
-    subject_type: RatingSubject
+class RatingScore(BaseModel):
     score: int = Field(ge=MIN_SCORE, le=MAX_SCORE)
     comment: str | None = Field(default=None, max_length=COMMENT_LENGTH)
 
@@ -28,6 +27,10 @@ class RatingCreate(BaseModel):
     @classmethod
     def blank_comment_is_none(cls, value: str | None) -> str | None:
         return (value.strip() or None) if value is not None else None
+
+
+class RatingCreate(RatingScore):
+    subject_type: RatingSubject
 
 
 class RatingModeration(BaseModel):
@@ -56,7 +59,7 @@ class RatingRead(BaseModel):
         )
 
 
-class OrderRatingOption(BaseModel):
+class RatingOption(BaseModel):
     subject_type: RatingSubject
     target_id: UUID
     target_name: str
