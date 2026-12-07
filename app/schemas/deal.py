@@ -24,7 +24,7 @@ from app.models.user_native_place import NativePlaceSlot
 from app.schemas.base import BaseReadSchema
 from app.schemas.category import CategoryRef
 from app.schemas.deal_hold import DealHoldRead
-from app.schemas.post import PostAuthorRead
+from app.schemas.post import Latitude, Longitude, PostAuthorRead
 from app.schemas.validators import NonBlankStr
 
 if TYPE_CHECKING:
@@ -76,6 +76,11 @@ def ensure_delivery_options_valid(
         raise ValueError(DealMessages.DELIVERY_OPTIONS_DUPLICATE)
     if DeliveryOption.SELF_PICKUP in delivery_options and pickup_location is None:
         raise ValueError(DealMessages.SELF_PICKUP_NEEDS_LOCATION)
+
+
+def ensure_pickup_coordinates_paired(latitude: float | None, longitude: float | None) -> None:
+    if (latitude is None) != (longitude is None):
+        raise ValueError(DealMessages.PICKUP_COORDINATES_INCOMPLETE)
 
 
 def discount_percent(original_price: Decimal | None, deal_price: Decimal | None) -> int | None:
@@ -138,6 +143,8 @@ class DealCreate(BaseModel):
     starts_at: datetime
     valid_until: datetime
     pickup_location: DealPickupLocation | None = None
+    pickup_latitude: Latitude | None = None
+    pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
     delivery_options: list[DeliveryOption] = Field(min_length=1)
     items: list[DealItemCreate] = Field(min_length=1, max_length=MAX_DEAL_ITEMS)
@@ -148,6 +155,7 @@ class DealCreate(BaseModel):
     def _validate_form(self) -> "DealCreate":
         ensure_end_after_start(self.starts_at, self.valid_until)
         ensure_delivery_options_valid(self.delivery_options, self.pickup_location)
+        ensure_pickup_coordinates_paired(self.pickup_latitude, self.pickup_longitude)
         if self.pickup_location is None and self.delivery_details is None:
             raise ValueError(DealMessages.PICKUP_OR_DELIVERY_REQUIRED)
         return self
@@ -162,10 +170,24 @@ class DealUpdate(BaseModel):
     starts_at: datetime | None = None
     valid_until: datetime | None = None
     pickup_location: DealPickupLocation | None = None
+    pickup_latitude: Latitude | None = None
+    pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
     delivery_options: list[DeliveryOption] | None = Field(default=None, min_length=1)
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
+
+    @model_validator(mode="after")
+    def _validate_pickup_coordinates(self) -> "DealUpdate":
+        sent = {"pickup_latitude", "pickup_longitude"} & self.model_fields_set
+        if len(sent) == 1:
+            raise ValueError(DealMessages.PICKUP_COORDINATES_INCOMPLETE)
+        ensure_pickup_coordinates_paired(self.pickup_latitude, self.pickup_longitude)
+        return self
+
+
+class DealAccept(BaseModel):
+    delivery_options: list[DeliveryOption] | None = Field(default=None, min_length=1)
 
 
 _DEAL_ITEMS_ADAPTER = TypeAdapter(list[DealItemCreate])
@@ -307,6 +329,8 @@ class DealRead(BaseReadSchema):
     joined_count: int
     seller_type: SellerType
     pickup_location: str | None
+    pickup_latitude: float | None
+    pickup_longitude: float | None
     delivery_details: str | None
     delivery_options: list[DeliveryOption]
     starts_at: datetime | None
@@ -348,6 +372,8 @@ class DealRead(BaseReadSchema):
             joined_count=deal.joined_count,
             seller_type=SellerType.BUSINESS if deal.business_id else SellerType.INDIVIDUAL,
             pickup_location=deal.pickup_location,
+            pickup_latitude=deal.pickup_latitude,
+            pickup_longitude=deal.pickup_longitude,
             delivery_details=deal.delivery_details,
             delivery_options=[DeliveryOption(option) for option in deal.delivery_options],
             starts_at=deal.starts_at,

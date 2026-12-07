@@ -3971,7 +3971,7 @@
                           "key": "visibility",
                           "value": "private",
                           "type": "text",
-                          "description": "Optional. One of: public, private. `private` keeps the post inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise; `private` requires `community_id`."
+                          "description": "Optional. One of: public, private. Normal post: `public` is visible to every village; `private` only to users with the creator's primary village as a native place (the creator needs a primary native place, and the post stays in that village if they move). Community post: `private` keeps it inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise."
                         },
                         {
                           "key": "latitude",
@@ -4150,7 +4150,7 @@
                           "key": "visibility",
                           "value": "public",
                           "type": "text",
-                          "description": "Optional. One of: public, private. `private` keeps the post inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise; `private` requires `community_id`."
+                          "description": "Optional. One of: public, private. Normal post: `public` is visible to every village; `private` only to users with the creator's primary village as a native place (the creator needs a primary native place, and the post stays in that village if they move). Community post: `private` keeps it inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise."
                         },
                         {
                           "key": "latitude",
@@ -4639,7 +4639,7 @@
                           "key": "visibility",
                           "value": "private",
                           "type": "text",
-                          "description": "Optional. One of: public, private. `private` keeps the post inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise; `private` requires `community_id`."
+                          "description": "Optional. One of: public, private. Normal post: `public` is visible to every village; `private` only to users with the creator's primary village as a native place (the creator needs a primary native place, and the post stays in that village if they move). Community post: `private` keeps it inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise."
                         },
                         {
                           "key": "latitude",
@@ -4741,7 +4741,7 @@
                           "key": "visibility",
                           "value": "public",
                           "type": "text",
-                          "description": "Optional. One of: public, private. `private` keeps the post inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise; `private` requires `community_id`."
+                          "description": "Optional. One of: public, private. Normal post: `public` is visible to every village; `private` only to users with the creator's primary village as a native place (the creator needs a primary native place, and the post stays in that village if they move). Community post: `private` keeps it inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise."
                         },
                         {
                           "key": "latitude",
@@ -11009,6 +11009,18 @@
                           "type": "text"
                         },
                         {
+                          "key": "pickup_latitude",
+                          "value": "9.9816",
+                          "type": "text",
+                          "description": "Send both. Required before submit; a business deal copies the business location when omitted."
+                        },
+                        {
+                          "key": "pickup_longitude",
+                          "value": "76.2999",
+                          "type": "text",
+                          "description": "Send both. Required before submit; a business deal copies the business location when omitted."
+                        },
+                        {
                           "key": "delivery_details",
                           "value": "Delivery on weekends within Ernakulam",
                           "type": "text",
@@ -11191,10 +11203,10 @@
                         "{{deal_id}}"
                       ]
                     },
-                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location` and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list). Items and images are managed in their own folders.",
+                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list). Items and images are managed in their own folders.",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"name\": \"Weekend combo (updated)\"\n}"
+                      "raw": "{\n  \"name\": \"Weekend combo (updated)\",\n  \"pickup_latitude\": 9.9816,\n  \"pickup_longitude\": 76.2999\n}"
                     }
                   }
                 },
@@ -11668,6 +11680,10 @@
                       {
                         "key": "Authorization",
                         "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
                       }
                     ],
                     "url": {
@@ -11681,7 +11697,16 @@
                         "accept"
                       ]
                     },
-                    "description": "Accepts a pending deal you were invited to and publishes it in the same transaction; other open invitations are closed. Eligibility is re-checked (role, verification, active account, primary native place, not the creator). 404 no invitation, 403 no longer eligible, 409 already accepted/closed/expired."
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"delivery_options\": [\"self_pickup\", \"route\"]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Body is optional: `delivery_options` (`instant`, `route`, `self_pickup`) replaces the creator's choices; omit to keep them. Accepts a pending deal you were invited to and publishes it in the same transaction; other open invitations are closed. Eligibility is re-checked (role, verification, active account, primary native place, not the creator). 404 no invitation, 403 no longer eligible, 409 already accepted/closed/expired."
                   }
                 },
                 {
@@ -12159,6 +12184,91 @@
                       ]
                     },
                     "description": "Business owner only. Moves a `pending_owner_approval` deal back to `blocked`; the creator is notified. 409 otherwise."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Hold",
+              "item": [
+                {
+                  "name": "Put deal on hold",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Supplier stock delayed until next week\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/hold",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "hold"
+                      ]
+                    },
+                    "description": "Admin/super admin (deal.hold_any) on any deal, or a promoter who accepted this deal. Moves a `published` deal to `on_hold`: no new joins, cart adds or orders; acceptance and existing joins/orders are kept. Creator, accepted promoter(s) and business owner are notified with the reason. 403 if not allowed, 409 if the deal is not published.\n\n**Body**\n- `reason` (string, required, 3-500 chars)"
+                  }
+                },
+                {
+                  "name": "Release deal hold",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/release-hold",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "release-hold"
+                      ]
+                    },
+                    "description": "The person who placed the hold, or an admin/super admin (deal.hold_any). Moves an `on_hold` deal back to `published` and closes the hold record. Stakeholders and the original holder are notified. 403 if not allowed, 409 if the deal is not on hold."
+                  }
+                },
+                {
+                  "name": "List deal hold history",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/holds",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "holds"
+                      ]
+                    },
+                    "description": "Creator, business owner, accepted promoter, or admin (deal.hold_any / deal.view_any). Every hold on the deal, newest first: reason, who held it and with which role, who released it and when."
                   }
                 }
               ]
@@ -12688,6 +12798,64 @@
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Changed my mind\"\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "List order ratings",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/orders/{{order_id}}/ratings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "orders",
+                        "{{order_id}}",
+                        "ratings"
+                      ]
+                    },
+                    "description": "What the buyer can rate on this order (deal, promoter, delivery_partner, business) and any rating already given. Empty unless the order is delivered or cancelled after a failed delivery attempt; `low_only` is true after a failed delivery."
+                  }
+                },
+                {
+                  "name": "Rate my order",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/orders/{{order_id}}/ratings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "orders",
+                        "{{order_id}}",
+                        "ratings"
+                      ]
+                    },
+                    "description": "One rating per subject per order. `score` 1-5; a score of 1 or 2 needs a `comment`. After a failed delivery only scores of 1 or 2 for promoter, delivery_partner or business.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"subject_type\": \"deal\",\n  \"score\": 5,\n  \"comment\": \"Fresh and on time\"\n}"
                     }
                   }
                 },
@@ -18042,7 +18210,7 @@
                           "key": "visibility",
                           "value": "private",
                           "type": "text",
-                          "description": "Optional. One of: public, private. `private` keeps the post inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise; `private` requires `community_id`."
+                          "description": "Optional. One of: public, private. Normal post: `public` is visible to every village; `private` only to users with the creator's primary village as a native place (the creator needs a primary native place, and the post stays in that village if they move). Community post: `private` keeps it inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise."
                         },
                         {
                           "key": "latitude",
@@ -18132,7 +18300,7 @@
                           "key": "visibility",
                           "value": "public",
                           "type": "text",
-                          "description": "Optional. One of: public, private. `private` keeps the post inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise; `private` requires `community_id`."
+                          "description": "Optional. One of: public, private. Normal post: `public` is visible to every village; `private` only to users with the creator's primary village as a native place (the creator needs a primary native place, and the post stays in that village if they move). Community post: `private` keeps it inside the community; `public` also shows it in the normal feed with its `community` (id, name, image_url, my_membership) so the app can show a community tag and a Join button when `my_membership` is null. Defaults to `private` for community posts and `public` otherwise."
                         },
                         {
                           "key": "latitude",

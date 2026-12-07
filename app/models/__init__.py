@@ -70,6 +70,7 @@ from app.models.post_media import PostMedia
 from app.models.post_share import PostShare
 from app.models.post_tag import post_tags
 from app.models.product_cart_item import ProductCartItem
+from app.models.rating import Rating
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
 from app.models.role_has_permission import role_has_permissions
@@ -151,6 +152,7 @@ __all__ = [
     "PhoneOtpChallenge",
     "Plugin",
     "ProductCartItem",
+    "Rating",
     "PluginCategoryBinding",
     "PluginInstallation",
     "PopularPlace",

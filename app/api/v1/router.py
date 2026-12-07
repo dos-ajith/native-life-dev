@@ -61,6 +61,7 @@ from app.api.v1.notifications import devices as device_routes
 from app.api.v1.notifications import routes as notification_routes
 from app.api.v1.orders import business as order_business_routes
 from app.api.v1.orders import cart as cart_routes
+from app.api.v1.orders import ratings as order_rating_routes
 from app.api.v1.orders import routes as order_routes
 from app.api.v1.orders import seller as order_seller_routes
 from app.api.v1.pages import mobile as mobile_page_routes
@@ -179,6 +180,7 @@ api_router.include_router(deal_order_routes.router)
 api_router.include_router(cart_routes.router)
 api_router.include_router(order_routes.router)
 api_router.include_router(order_routes.business_router)
+api_router.include_router(order_rating_routes.router)
 api_router.include_router(order_business_routes.router)
 api_router.include_router(booking_routes.router)
 api_router.include_router(booking_routes.place_router)

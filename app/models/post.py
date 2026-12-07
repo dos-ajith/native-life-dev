@@ -81,6 +81,9 @@ class Post(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         default=PostVisibility.PUBLIC,
         server_default=PostVisibility.PUBLIC.value,
     )
+    village_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("gis_villages.id", ondelete="RESTRICT"), default=None
+    )
     location: Mapped[Any | None] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326, spatial_index=False)
     )

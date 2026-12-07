@@ -76,8 +76,6 @@ class PostCreate(BaseModel):
             raise ValueError("scheduled_at is required when status is scheduled")
         if (self.latitude is None) != (self.longitude is None):
             raise ValueError("latitude and longitude must be provided together")
-        if self.visibility == PostVisibility.PRIVATE and self.community_id is None:
-            raise ValueError(PostMessages.PRIVATE_REQUIRES_COMMUNITY)
         if self.status == PostStatus.BLOCKED:
             raise ValueError(PostMessages.STATUS_BLOCKED_NOT_ALLOWED)
         return self

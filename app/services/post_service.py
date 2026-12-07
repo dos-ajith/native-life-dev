@@ -16,6 +16,7 @@ from app.models.post import Post, PostAudience, PostStatus, PostVisibility
 from app.models.post_media import PostMedia
 from app.models.tag import Tag
 from app.models.user import User
+from app.models.user_native_place import NativePlaceSlot
 from app.realtime.events import RealtimeEvent, RealtimeEventType
 from app.realtime.publisher import RealtimePublisher, get_realtime_publisher
 from app.repositories.community_member_repository import CommunityMemberRepository
@@ -25,6 +26,7 @@ from app.repositories.post_media_repository import PostMediaRepository
 from app.repositories.post_repository import PostRepository, PostVisibilityScope
 from app.repositories.saved_post_repository import SavedPostRepository
 from app.repositories.tag_repository import TagRepository
+from app.repositories.user_native_place_repository import UserNativePlaceRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.pagination import PaginationParams
 from app.schemas.post import PostCommunityRead, PostCreate, PostDetailRead, PostUpdate
@@ -63,6 +65,7 @@ class PostService:
         self._profile_access = ProfileAccessService(db)
         self._user_settings = UserSettingsService(db)
         self._native_places = UserNativePlaceService(db)
+        self._user_places = UserNativePlaceRepository(db)
         self._activity_logs = ActivityLogService(db)
 
     def _resolve_location_name(
@@ -125,6 +128,10 @@ class PostService:
     ) -> Post:
         self._ensure_not_duplicate(acting_user.id, payload.title, payload.content)
         post_id = uuid.uuid4()
+        visibility = payload.visibility or self._default_visibility(payload.community_id)
+        village_id = None
+        if payload.community_id is None and visibility == PostVisibility.PRIVATE:
+            village_id = self._primary_village_id(acting_user.id)
         post = Post(
             id=post_id,
             user_id=acting_user.id,
@@ -134,7 +141,8 @@ class PostService:
             content=payload.content,
             status=payload.status,
             audience=payload.audience,
-            visibility=payload.visibility or self._default_visibility(payload.community_id),
+            visibility=visibility,
+            village_id=village_id,
             scheduled_at=payload.scheduled_at,
             published_at=app_now() if payload.status == PostStatus.PUBLISHED else None,
             published_by=acting_user.id if payload.status == PostStatus.PUBLISHED else None,
@@ -162,6 +170,20 @@ class PostService:
     @staticmethod
     def _default_visibility(community_id: UUID | None) -> PostVisibility:
         return PostVisibility.PUBLIC if community_id is None else PostVisibility.PRIVATE
+
+    def _primary_village_id(self, user_id: UUID) -> UUID:
+        place = self._user_places.get_by_slot(user_id, NativePlaceSlot.PRIMARY)
+        if place is None:
+            raise BusinessRuleError(PostMessages.PRIVATE_REQUIRES_NATIVE_PLACE)
+        return place.village_id
+
+    def _apply_village(self, post: Post, visibility: PostVisibility | None) -> None:
+        if post.community_id is not None or visibility is None:
+            return
+        if visibility == PostVisibility.PUBLIC:
+            post.village_id = None
+        elif post.village_id is None:
+            post.village_id = self._primary_village_id(post.user_id)
 
     def _ensure_community_published(self, community_id: UUID) -> None:
         community = self._communities.get_by_id(community_id)
@@ -478,8 +500,7 @@ class PostService:
         data: dict[str, Any] = payload.model_dump(
             exclude={"latitude", "longitude", "location_name", "tags"}, exclude_none=True
         )
-        if data.get("visibility") == PostVisibility.PRIVATE and post.community_id is None:
-            raise BusinessRuleError(PostMessages.PRIVATE_REQUIRES_COMMUNITY)
+        self._apply_village(post, data.get("visibility"))
         new_status = data.get("status")
         if new_status == PostStatus.PUBLISHED and post.status != PostStatus.PUBLISHED:
             post.published_at = app_now()

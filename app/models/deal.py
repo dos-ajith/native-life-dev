@@ -1,8 +1,10 @@
 import enum
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+from geoalchemy2 import Geometry
+from geoalchemy2.shape import to_shape
 from sqlalchemy import (
     CheckConstraint,
     Enum,
@@ -89,6 +91,9 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     min_joiners: Mapped[int | None] = mapped_column(Integer(), default=None)
     joined_count: Mapped[int] = mapped_column(Integer(), server_default=text("0"), default=0)
     pickup_location: Mapped[str | None] = mapped_column(String(500), default=None)
+    pickup_point: Mapped[Any | None] = mapped_column(
+        Geometry(geometry_type="POINT", srid=4326, spatial_index=False), default=None
+    )
     delivery_details: Mapped[str | None] = mapped_column(Text(), default=None)
     delivery_options: Mapped[list[str]] = mapped_column(
         ARRAY(String(20)),
@@ -119,3 +124,11 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         uselist=False,
         lazy="selectin",
     )
+
+    @property
+    def pickup_latitude(self) -> float | None:
+        return to_shape(self.pickup_point).y if self.pickup_point is not None else None
+
+    @property
+    def pickup_longitude(self) -> float | None:
+        return to_shape(self.pickup_point).x if self.pickup_point is not None else None

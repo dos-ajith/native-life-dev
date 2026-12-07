@@ -97,6 +97,9 @@ class OrderRead(BaseReadSchema):
     shipping_latitude: float | None
     shipping_longitude: float | None
     shipping_village_id: UUID | None
+    pickup_location: str | None
+    pickup_latitude: float | None
+    pickup_longitude: float | None
     notes: str | None
     currency: str
     tax_amount: Decimal
@@ -115,6 +118,7 @@ class OrderRead(BaseReadSchema):
 
     @classmethod
     def from_order(cls, order: "Order") -> "OrderRead":
+        pickup = order.deal if order.delivery_option == DeliveryOption.SELF_PICKUP else None
         return cls(
             id=order.id,
             order_number=order.order_number,
@@ -136,6 +140,9 @@ class OrderRead(BaseReadSchema):
             shipping_latitude=order.shipping_latitude,
             shipping_longitude=order.shipping_longitude,
             shipping_village_id=order.shipping_village_id,
+            pickup_location=pickup.pickup_location if pickup else None,
+            pickup_latitude=pickup.pickup_latitude if pickup else None,
+            pickup_longitude=pickup.pickup_longitude if pickup else None,
             notes=order.notes,
             currency=order.currency,
             tax_amount=order.tax_amount,

@@ -960,6 +960,18 @@ function orderPaymentBlock(order, { customer, reload, message }) {
     buttons);
 }
 
+function pickupDirections(order) {
+  if (order.delivery_option !== SELF_PICKUP || order.pickup_latitude == null) return '';
+  return h('div', { className: 'meta' },
+    `Collect at: ${order.pickup_location || `${order.pickup_latitude}, ${order.pickup_longitude}`} · `,
+    h('a', {
+      href: `https://www.google.com/maps/dir/?api=1&destination=${order.pickup_latitude},${order.pickup_longitude}`,
+      target: '_blank',
+      rel: 'noopener',
+      textContent: 'Directions',
+    }));
+}
+
 function orderCard(order, reload = null) {
   const delivered = order.delivery_option && order.delivery_option !== 'self_pickup';
   const message = h('div', { className: 'err' });
@@ -970,6 +982,7 @@ function orderCard(order, reload = null) {
     reload ? order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity} — ${item.line_total}` })) : h('div', { className: 'meta', textContent: `${order.items.length} items` }),
     reload && order.delivery_option ? h('div', { className: 'meta', textContent: `${DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option}${Number(order.delivery_fee) ? ` · fee ${order.delivery_fee}` : ''}` }) : '',
     reload && order.shipping_address ? h('div', { className: 'meta', textContent: `Deliver to: ${order.shipping_address}` }) : '',
+    reload ? pickupDirections(order) : '',
     reload ? h('div', { className: 'meta', textContent: `Expected: ${expectedDeliveryText(order)} · Payment: ${paymentLabel(order.payment_method)}` }) : '',
     reload && order.cancellation_reason ? h('div', { className: 'meta', textContent: `Cancelled: ${order.cancellation_reason}` }) : '',
     reload ? orderPaymentBlock(order, { customer: true, reload, message }) : '',
@@ -1013,6 +1026,72 @@ function myOrdersScreen() {
   select('');
 }
 
+const RATING_SUBJECT_LABELS = { deal: 'Deal', promoter: 'Promoter', delivery_partner: 'Delivery Partner', business: 'Business' };
+const RATEABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
+const LOW_RATING_MAX = 2;
+
+function stars(score) {
+  return '★'.repeat(score) + '☆'.repeat(5 - score);
+}
+
+function ratingOptionRow(order, option, reload) {
+  const title = h('div', { className: 'row' },
+    h('strong', { textContent: RATING_SUBJECT_LABELS[option.subject_type] || option.subject_type }),
+    h('span', { className: 'meta', textContent: option.target_name }));
+  if (option.rating) {
+    const rating = option.rating;
+    return h('div', { className: 'stack', style: 'padding:6px 0;border-top:1px solid var(--border, #ddd)' },
+      title,
+      h('div', { textContent: `${stars(rating.score)} · ${formatDate(rating.created_at)}` }),
+      rating.comment ? h('div', { className: 'meta', textContent: rating.comment }) : '',
+      rating.comment_hidden ? h('div', { className: 'hint', textContent: 'Text hidden by a moderator.' }) : '',
+      rating.invalid ? h('div', { className: 'hint', textContent: 'Marked invalid; not counted.' }) : '');
+  }
+  const scores = option.low_only ? [1, 2] : [5, 4, 3, 2, 1];
+  const score = h('select', {}, scores.map((value) => h('option', { value, textContent: `${value} · ${stars(value)}` })));
+  const comment = h('textarea', { rows: 2, placeholder: 'Review (required for 1 or 2 stars)' });
+  const message = h('div', { className: 'err' });
+  const submit = h('button', {
+    className: 'primary',
+    type: 'button',
+    textContent: 'Rate',
+    onclick: async () => {
+      message.textContent = '';
+      const body = { subject_type: option.subject_type, score: Number(score.value) };
+      if (comment.value.trim()) body.comment = comment.value;
+      const res = await api('POST', `/me/orders/${order.id}/ratings`, { json: body });
+      if (res.ok) reload();
+      else message.textContent = errorText(res);
+    },
+  });
+  return h('div', { className: 'stack', style: 'padding:6px 0;border-top:1px solid var(--border, #ddd)' },
+    title,
+    option.low_only ? h('div', { className: 'hint', textContent: 'Failed delivery: only 1 or 2 stars, with a reason.' }) : '',
+    h('div', { className: 'row wrap' }, score, submit),
+    comment,
+    message);
+}
+
+function orderRatingsBlock(order) {
+  if (!RATEABLE_ORDER_STATUSES.includes(order.status)) return '';
+  const card = h('div', { className: 'card stack' });
+  const load = async () => {
+    card.replaceChildren(h('strong', { textContent: 'Rate and review' }));
+    const res = await api('GET', `/me/orders/${order.id}/ratings`);
+    if (!res.ok) {
+      card.append(h('div', { className: 'err', textContent: errorText(res) }));
+      return;
+    }
+    if (!res.data.length) {
+      card.append(h('div', { className: 'hint', textContent: 'Nothing to rate on this order.' }));
+      return;
+    }
+    res.data.forEach((option) => card.append(ratingOptionRow(order, option, load)));
+  };
+  load();
+  return card;
+}
+
 async function orderDetailScreen(order, onBack = myOrdersScreen) {
   const content = h('div', {});
   screenOf(backBar(`Order · ${order.order_number}`, () => onBack()), content);
@@ -1050,6 +1129,8 @@ async function orderDetailScreen(order, onBack = myOrdersScreen) {
       detail.customer_phone ? row('Phone', detail.customer_phone) : '',
       detail.shipping_address ? h('div', { className: 'meta', textContent: detail.shipping_address }) : '',
       detail.notes ? row('Notes', detail.notes) : ''),
+    pickupDirections(detail),
+    orderRatingsBlock(detail),
     h('div', { className: 'row wrap' },
       delivered ? deliveryActionButton(detail, () => orderDeliveryScreen(detail, () => orderDetailScreen(detail, onBack))) : '',
       cancellable ? h('button', {
@@ -1353,7 +1434,7 @@ function postCard(post, reload) {
       reload();
     }));
   return h('div', { className: 'card' },
-    userLink(post.author.id, post.author.name, ` · ${post.published_at_relative || post.status}${post.location_name ? ` · ${post.location_name}` : ''}${post.distance_km != null ? ` · ${post.distance_km} km` : ''}`),
+    userLink(post.author.id, post.author.name, ` · ${post.published_at_relative || post.status}${post.visibility === 'private' ? ' · 🔒 Private' : ''}${post.location_name ? ` · ${post.location_name}` : ''}${post.distance_km != null ? ` · ${post.distance_km} km` : ''}`),
     post.title ? h('strong', { textContent: post.title }) : '',
     post.content ? h('div', { textContent: post.content }) : '',
     mediaSlider(post.media),
@@ -2796,6 +2877,14 @@ function locationFields(prefix = '') {
   return { el, name, latitude, longitude };
 }
 
+function pickupPin(deal = {}) {
+  const pin = locationFields('Pickup ');
+  pin.name.remove();
+  pin.latitude.value = deal.pickup_latitude ?? '';
+  pin.longitude.value = deal.pickup_longitude ?? '';
+  return pin;
+}
+
 function postComposer(onDone = () => homeScreen('home'), communityId = null) {
   const content = h('textarea', { placeholder: 'Write here…', maxLength: POST_TEXT_LIMIT });
   const counter = h('div', { className: 'meta', textContent: `0/${POST_TEXT_LIMIT}` });
@@ -2805,6 +2894,11 @@ function postComposer(onDone = () => homeScreen('home'), communityId = null) {
   const thumbnail = h('input', { type: 'file', accept: 'image/*' });
   const place = locationFields();
   const audience = h('select', {}, [['everyone', 'Everyone'], ['adults_only', 'Adults only (18+)']].map(([value, label]) => h('option', { value, textContent: label })));
+  const visibility = h('select', {}, (communityId
+    ? [['private', 'Community only'], ['public', 'Public (also in the normal feed)']]
+    : [['public', 'Public (every village)'], ['private', 'Private (my primary village)']]
+  ).map(([value, label]) => h('option', { value, textContent: label })));
+  const villageLink = h('div', {});
   const error = h('div', { className: 'err' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Post' });
   const el = h('form', { className: 'stack' },
@@ -2814,10 +2908,12 @@ function postComposer(onDone = () => homeScreen('home'), communityId = null) {
     h('label', { textContent: 'Video cover image (optional)' }), thumbnail,
     place.el,
     h('label', { textContent: 'Audience' }), audience,
-    button, error);
+    h('label', { textContent: 'Visibility' }), visibility,
+    button, error, villageLink);
   el.onsubmit = async (event) => {
     event.preventDefault();
     error.textContent = '';
+    villageLink.replaceChildren();
     if (images.files.length > POST_MAX_IMAGES) {
       error.textContent = `You can add up to ${POST_MAX_IMAGES} photos.`;
       return;
@@ -2831,7 +2927,7 @@ function postComposer(onDone = () => homeScreen('home'), communityId = null) {
       content: content.value,
       status: 'published',
       audience: audience.value,
-      visibility: communityId ? 'private' : 'public',
+      visibility: visibility.value,
       community_id: communityId,
       location_name: place.name.value,
       latitude: place.latitude.value,
@@ -2846,6 +2942,9 @@ function postComposer(onDone = () => homeScreen('home'), communityId = null) {
     button.disabled = false;
     if (!res.ok) {
       error.textContent = errorText(res);
+      if (!communityId && res.status === 422 && visibility.value === 'private') {
+        villageLink.replaceChildren(linkButton('Choose my primary village', () => nativeScreen(true)));
+      }
       return;
     }
     onDone();
@@ -2857,6 +2956,7 @@ function createPostScreen() {
   screenOf(backBar('Create Post', createMenuScreen), postComposer());
 }
 
+const SELF_PICKUP = 'self_pickup';
 const DEAL_DELIVERY_CHOICES = [
   { value: 'instant', label: 'Instant delivery' },
   { value: 'route', label: 'Route delivery' },
@@ -2965,6 +3065,9 @@ function dealCreateScreen() {
     const isBusiness = sellerType.value === 'business';
     businessBox.hidden = !isBusiness;
     if (!isBusiness) business.value = '';
+    pin.latitude.value = '';
+    pin.longitude.value = '';
+    if (!isBusiness) fillCurrentPosition();
     resetItems();
   };
   const minJoiners = h('input', { type: 'number', min: '1', placeholder: 'Minimum joiners (optional)' });
@@ -2972,6 +3075,12 @@ function dealCreateScreen() {
   const validUntil = h('input', { type: 'datetime-local' });
   const pickup = h('input', { type: 'text', placeholder: 'Pickup location — address or landmark' });
   const delivery = h('input', { type: 'text', placeholder: 'Delivery details — areas covered' });
+  const pin = pickupPin();
+  const fillCurrentPosition = () => navigator.geolocation.getCurrentPosition((position) => {
+    if (sellerType.value === 'business' || pin.latitude.value || pin.longitude.value) return;
+    pin.latitude.value = position.coords.latitude.toFixed(6);
+    pin.longitude.value = position.coords.longitude.toFixed(6);
+  }, () => {});
   const deliveryPicker = deliveryOptionPicker(['route', 'self_pickup']);
   const error = h('div', { className: 'err' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Publish Deal' });
@@ -2988,6 +3097,8 @@ function dealCreateScreen() {
     h('label', { textContent: 'End date & time *' }), validUntil,
     h('label', { textContent: 'Delivery options offered * (customers choose from these)' }), deliveryPicker.el,
     h('label', { textContent: 'Pickup / delivery details * (at least one)' }), pickup, delivery,
+    pin.el,
+    h('div', { className: 'hint', textContent: 'Needed before submit. Leave empty on a business deal to use the business location.' }),
     button, error);
   addRow();
   el.onsubmit = async (event) => {
@@ -3024,6 +3135,8 @@ function dealCreateScreen() {
       starts_at: new Date(startsAt.value).toISOString(),
       valid_until: new Date(validUntil.value).toISOString(),
       pickup_location: pickup.value,
+      pickup_latitude: pin.latitude.value,
+      pickup_longitude: pin.longitude.value,
       delivery_details: delivery.value,
       items: JSON.stringify(rows.map((r) => r.read())),
     });
@@ -3040,6 +3153,7 @@ function dealCreateScreen() {
     dealCreatedScreen(created.data, submitted);
   };
   screenOf(backBar('Create Deal', createMenuScreen), el);
+  fillCurrentPosition();
 }
 
 function dealCreatedScreen(deal, submitResult) {
@@ -3092,6 +3206,7 @@ async function dealPreviewScreen(dealId) {
     line(`${deal.joined_count}${deal.min_joiners ? ` / ${deal.min_joiners}` : ''} joined`),
     line(`Starts ${formatDate(deal.starts_at)} · valid until ${formatDate(deal.valid_until)}`),
     deal.pickup_location ? line(`Pickup: ${deal.pickup_location}`) : '',
+    line(deal.pickup_latitude != null ? `Pickup pin: ${deal.pickup_latitude}, ${deal.pickup_longitude}` : 'Pickup pin: not set'),
     deal.delivery_details ? line(`Delivery: ${deal.delivery_details}`) : '',
     line(`Delivery options: ${deal.delivery_options.map((option) => option.replace('_', ' ')).join(', ')}`),
     deal.natives.length ? line(`Villages: ${deal.natives.map((native) => native.village_name).join(', ')}`) : ''));
@@ -3148,6 +3263,7 @@ async function dealEditScreen(dealId) {
   const validUntil = h('input', { type: 'datetime-local', value: dateTimeLocalValue(deal.valid_until) });
   const pickup = h('input', { type: 'text', placeholder: 'Pickup location', value: deal.pickup_location ?? '' });
   const delivery = h('input', { type: 'text', placeholder: 'Delivery details', value: deal.delivery_details ?? '' });
+  const pin = pickupPin(deal);
   const deliveryPicker = deliveryOptionPicker(deal.delivery_options);
   const error = h('div', { className: 'err' });
   const ok = h('div', { className: 'ok' });
@@ -3161,6 +3277,7 @@ async function dealEditScreen(dealId) {
     h('label', { textContent: 'End date & time' }), validUntil,
     h('label', { textContent: 'Delivery options offered *' }), deliveryPicker.el,
     h('label', { textContent: 'Pickup / delivery details (at least one)' }), pickup, delivery,
+    pin.el,
     button, error, ok);
   form.onsubmit = async (event) => {
     event.preventDefault();
@@ -3176,6 +3293,8 @@ async function dealEditScreen(dealId) {
         starts_at: startsAt.value ? new Date(startsAt.value).toISOString() : null,
         valid_until: validUntil.value ? new Date(validUntil.value).toISOString() : null,
         pickup_location: pickup.value || null,
+        pickup_latitude: pin.latitude.value ? Number(pin.latitude.value) : null,
+        pickup_longitude: pin.longitude.value ? Number(pin.longitude.value) : null,
         delivery_details: delivery.value || null,
         delivery_options: deliveryPicker.values(),
       },
@@ -5213,6 +5332,15 @@ function dealInvitationCard(invitation, reload) {
     if (res.ok) reload();
     else message.textContent = errorText(res);
   };
+  const picker = deliveryOptionPicker(deal.delivery_options);
+  const accept = () => {
+    const options = picker.values();
+    if (!options.length) {
+      message.textContent = 'Offer at least one delivery option.';
+      return;
+    }
+    run(() => api('POST', `/deals/${deal.id}/accept`, { json: { delivery_options: options } }));
+  };
   return h('div', { className: 'card' },
     deal.thumbnail_url ? privateImage(deal.thumbnail_url) : '',
     h('strong', { textContent: deal.name }),
@@ -5221,8 +5349,9 @@ function dealInvitationCard(invitation, reload) {
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
     h('div', { className: 'meta', textContent: `Respond by ${formatDate(deal.acceptance_deadline)} · valid until ${formatDate(deal.valid_until)}` }),
     deal.pickup_location ? h('div', { className: 'meta', textContent: `Pickup: ${deal.pickup_location}` }) : '',
+    h('label', { textContent: 'Delivery options (change before accepting)' }), picker.el,
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
-      h('button', { className: 'primary', type: 'button', textContent: 'Accept', onclick: () => run(() => api('POST', `/deals/${deal.id}/accept`)) }),
+      h('button', { className: 'primary', type: 'button', textContent: 'Accept', onclick: accept }),
       h('button', {
         type: 'button',
         textContent: 'Decline',

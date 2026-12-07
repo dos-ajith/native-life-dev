@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.deal import Deal
     from app.models.order_payment import OrderPayment
 
 ORDER_NUMBER_LENGTH = 40
@@ -208,6 +209,7 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         cascade="all, delete-orphan",
     )
     payment: Mapped["OrderPayment | None"] = relationship(lazy="selectin", viewonly=True)
+    deal: Mapped["Deal | None"] = relationship(lazy="selectin", viewonly=True)
 
     @property
     def shipping_latitude(self) -> float | None:

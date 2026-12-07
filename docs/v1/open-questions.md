@@ -1,0 +1,20 @@
+# Open questions
+
+Each has a recommendation. Record the answer in the Decision column.
+
+| ID | Question | Why it matters | Recommendation | Blocks | Decision |
+|---|---|---|---|---|---|
+| Q1 | Rename the existing `delivery-team` role to Delivery Partner, or add a new role? | Affects migration, permissions and the mobile app | Rename; no team data needs migrating | DP-1 | Open |
+| Q2 | Must the Promoter record the cash receipt before the partner can finish a run? | v1 places handover before finish; enforcing it means a partner cannot finish while the Promoter is unavailable | Enforce, with an admin override | DP-14 | Open |
+| Q3 | How are timeouts advanced? Today expiry only runs when an endpoint is called. | Offers must move on and partners must auto-offline without traffic | A script run every minute by cron; no new infrastructure | PR-4 | Open |
+| Q4 | With only start and end set, what happens to coverage radius and the optional path? | They decide which buyers can choose a route | Keep both optional, with a default radius | DP-11 | Open |
+| Q5 | Is ordering stops from start to end enough, or is shortest-path ordering needed? | Affects partner travel distance and pay | Keep the current start-to-end ordering | DP-12 | Open |
+| Q6 | When is a route run offered to partners? | Needs a trigger and lead time | A configurable time before the route start time on a working day | DP-13 | Open |
+| Q7 | What is the "region" for public posts, and how is village-private stored next to community-private? | `private` already means community post | Region is the state; add a separate village visibility value | IU-7 | 2026-12-04: public is visible to all villages. Private normal post: creator's primary village, seen by anyone with it as primary or secondary; stays there if the creator moves. Community private is unchanged. |
+| Q8 | For individual seller deals, is "seller-arranged transport" a separate option, and is instant partner delivery also offered once a business participates? | The deal flow and the individual seller flow can be read differently | Offer self pickup and instant from the business; treat seller transport as a separate option | IU-2 | 2026-12-04 (replaces the earlier self-pickup-only answer): every creator can offer instant, route and self pickup; no seller transport. The Promoter can add or remove options when accepting. A representative stays the buyer's choice at checkout (IU-6). |
+| Q9 | Do bookings use the same rating model as orders? | v1 shows rating after a booking | Yes, one model | IU-5 | Open |
+| Q10 | Who sets the delivery fee the buyer pays? Today it comes from the Promoter's delivery settings. | Partner pay moves to platform per-km rates | Decide before DP-7; no recommendation without the client's pricing intent | DP-7, DP-16 | Open |
+| Q11 | Ranking details: how distance, rating and cancellations are normalised, and over what period | Needed to implement the weights | Score each 0–1; cancellations over the last 90 days | PR-2 | Open |
+| Q13 | What score scale do ratings use, and what counts as a low rating? | Decides the table constraints and when a reason is required | 1 to 5 stars, 2 or less is low | IU-3 | 2026-12-04: 1 to 5 stars. 1 and 2 are low and need a written reason; text is optional otherwise. |
+| Q14 | Which orders can be rated, given "completed order" and "poor experience"? | Decides who can rate whom | Delivered orders, plus failed deliveries | IU-3, IU-4 | 2026-12-04: delivered orders, plus cancelled orders that had a failed delivery attempt. On the latter only low ratings of the Delivery Partner, Promoter or Business, not the deal. |
+| Q12 | Is the deal hub separate from the pickup location, and when are map coordinates required? | Existing deals and AI drafts have no coordinates | Require before submit | IU-1 | 2026-12-04: no separate hub. The creator's pickup location is the first hub; when a Business participates, the Business location becomes the hub. Coordinates are required before submit; business deals take them from the Business. |

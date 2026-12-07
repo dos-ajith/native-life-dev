@@ -14,6 +14,7 @@ from app.core.exceptions import (
 )
 from app.core.messages import DealMessages
 from app.core.timezone import to_naive_app_time
+from app.models.business import Business
 from app.models.deal import DEALS_ROOT_CATEGORY_NAME, Deal, DealStatus
 from app.models.deal_native import DealNative
 from app.models.order import DeliveryOption
@@ -23,6 +24,7 @@ from app.plugins.registry import PluginRegistry
 from app.repositories.deal_invitation_repository import DealInvitationRepository
 from app.repositories.deal_participant_repository import DealParticipantRepository
 from app.repositories.deal_repository import DealExploreFilter, DealRepository
+from app.repositories.spatial import point_from_coordinates
 from app.repositories.user_native_place_repository import UserNativePlaceRepository
 from app.schemas.deal import (
     DealCreate,
@@ -53,6 +55,8 @@ CLEARABLE_FIELDS = frozenset(
         "valid_until",
         "min_joiners",
         "pickup_location",
+        "pickup_latitude",
+        "pickup_longitude",
         "delivery_details",
     }
 )
@@ -69,10 +73,10 @@ class DealContentValidator:
     def ensure_category(self, category_id: UUID) -> None:
         self._categories.ensure_assignable_under(category_id, DEALS_ROOT_CATEGORY_NAME)
 
-    def ensure_can_promote_business(self, business_id: UUID, actor: User) -> None:
+    def ensure_can_promote_business(self, business_id: UUID, actor: User) -> Business:
         business = self._businesses.get_active(business_id)
         if business.owner_id == actor.id:
-            return
+            return business
         if not self._eligibility.holds_accepting_role(actor):
             raise AuthorizationError(DealMessages.BUSINESS_NOT_OWNED)
         promoter_place = self._places.get_by_slot(actor.id, NativePlaceSlot.PRIMARY)
@@ -83,6 +87,7 @@ class DealContentValidator:
             or promoter_place.village_id != owner_place.village_id
         ):
             raise AuthorizationError(DealMessages.BUSINESS_NOT_OWNED)
+        return business
 
     def primary_village_id(self, actor: User) -> UUID:
         primary = self._places.get_by_slot(actor.id, NativePlaceSlot.PRIMARY)
@@ -116,8 +121,12 @@ class DealService:
             raise NotFoundError(DealMessages.IMAGE_NOT_FOUND)
         village_id = self._content.primary_village_id(actor)
         self._content.ensure_category(payload.category_id)
-        if payload.business_id is not None:
+        business = (
             self._content.ensure_can_promote_business(payload.business_id, actor)
+            if payload.business_id is not None
+            else None
+        )
+        pickup_point = _pickup_point(payload.pickup_latitude, payload.pickup_longitude, business)
         items = self._product_items.build_items(payload.business_id, payload.items)
         images = store_deal_images(files, private_upload_dir)
         try:
@@ -130,6 +139,7 @@ class DealService:
                     description=payload.description,
                     min_joiners=payload.min_joiners,
                     pickup_location=payload.pickup_location,
+                    pickup_point=pickup_point,
                     delivery_details=payload.delivery_details,
                     delivery_options=[option.value for option in payload.delivery_options],
                     starts_at=_naive(payload.starts_at),
@@ -193,9 +203,13 @@ class DealService:
             raise BusinessRuleError(DealMessages.BUSINESS_LOCKED_BY_ITEMS)
         if "category_id" in changes and changes["category_id"] != deal.category_id:
             self._content.ensure_category(changes["category_id"])
-        if changes.get("business_id") is not None and changes["business_id"] != deal.business_id:
+        new_business = (
             self._content.ensure_can_promote_business(changes["business_id"], actor)
+            if changes.get("business_id") is not None and changes["business_id"] != deal.business_id
+            else None
+        )
         self._ensure_consistent(deal, changes)
+        _apply_pickup_point(changes, new_business)
         for field in DATETIME_FIELDS:
             if field in changes:
                 changes[field] = _naive(changes[field])
@@ -294,6 +308,23 @@ class DealService:
             entity_id=deal_id,
             metadata=metadata,
         )
+
+
+def _pickup_point(
+    latitude: float | None, longitude: float | None, business: Business | None
+) -> Any | None:
+    if latitude is not None and longitude is not None:
+        return point_from_coordinates(latitude, longitude)
+    return business.location if business is not None else None
+
+
+def _apply_pickup_point(changes: dict[str, Any], new_business: Business | None) -> None:
+    if "pickup_latitude" in changes:
+        changes["pickup_point"] = _pickup_point(
+            changes.pop("pickup_latitude"), changes.pop("pickup_longitude"), None
+        )
+    elif new_business is not None and new_business.location is not None:
+        changes["pickup_point"] = new_business.location
 
 
 def _naive(value: datetime | None) -> datetime | None:

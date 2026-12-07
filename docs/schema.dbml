@@ -142,6 +142,13 @@ Enum delivery_failure_reason {
   other
 }
 
+Enum rating_subject {
+  deal
+  promoter
+  delivery_partner
+  business
+}
+
 Enum vehicle_type {
   "bicycle"
   "bike"
@@ -921,6 +928,7 @@ Table deals {
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+  pickup_point geometry(Point,4326)
 
   indexes {
     acceptance_deadline [name: "ix_deals_acceptance_deadline", note: "WHERE status = 'pending_acceptance'"]
@@ -1743,6 +1751,7 @@ Table posts {
   community_id uuid
   removed_by uuid
   removal_reason text
+  village_id uuid
 
   indexes {
     (community_id, created_at) [name: "ix_posts_community_id_created_at"]
@@ -1770,6 +1779,35 @@ Table product_cart_items {
   }
 
   Note: 'CHECK quantity > 0'
+}
+
+Table ratings {
+  order_id uuid [not null]
+  rater_id uuid [not null]
+  subject_type rating_subject [not null]
+  deal_id uuid
+  business_id uuid
+  user_id uuid
+  score smallint [not null, note: 'check 1 to 5; 2 or less requires comment']
+  comment varchar(1000)
+  comment_hidden_at timestamp
+  comment_hidden_by uuid
+  comment_hidden_reason varchar(500)
+  invalidated_at timestamp
+  invalidated_by uuid
+  invalidation_reason varchar(500)
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (order_id, subject_type) [unique, name: "uq_ratings_order_id_subject_type"]
+    deal_id [name: "ix_ratings_deal_id", note: 'where deal_id is not null']
+    business_id [name: "ix_ratings_business_id", note: 'where business_id is not null']
+    (user_id, subject_type) [name: "ix_ratings_user_id_subject_type", note: 'where user_id is not null']
+  }
+
+  Note: 'ck_ratings_target_matches_subject: deal_id for deal, business_id for business, user_id for promoter and delivery_partner'
 }
 
 Table refresh_tokens {
@@ -2223,6 +2261,7 @@ Ref: post_tags.post_id > posts.id [delete: cascade]
 Ref: post_tags.tag_id > tags.id [delete: cascade]
 Ref: posts.community_id >? communities.id [delete: cascade]
 Ref: posts.published_by >? users.id [delete: set null]
+Ref: posts.village_id >? gis_villages.id [delete: restrict]
 Ref: posts.removed_by >? users.id [delete: set null]
 Ref: posts.user_id > users.id [delete: cascade]
 Ref: delivery_settings.user_id > users.id [delete: cascade]
@@ -2247,6 +2286,13 @@ Ref: delivery_route_runs.courier_id >? users.id [delete: set null]
 Ref: delivery_route_runs.vehicle_id >? delivery_vehicles.id [delete: set null]
 Ref: product_cart_items.business_id > businesses.id [delete: cascade]
 Ref: product_cart_items.user_id > users.id [delete: cascade]
+Ref: ratings.order_id > orders.id [delete: cascade]
+Ref: ratings.rater_id > users.id [delete: cascade]
+Ref: ratings.deal_id >? deals.id [delete: cascade]
+Ref: ratings.business_id >? businesses.id [delete: cascade]
+Ref: ratings.user_id >? users.id [delete: cascade]
+Ref: ratings.comment_hidden_by >? users.id [delete: set null]
+Ref: ratings.invalidated_by >? users.id [delete: set null]
 Ref: refresh_tokens.user_id > users.id [delete: cascade]
 Ref: role_has_permissions.permission_id > permissions.id [delete: cascade]
 Ref: role_has_permissions.role_id > roles.id [delete: cascade]

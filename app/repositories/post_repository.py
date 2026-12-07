@@ -30,6 +30,7 @@ from app.models.post_tag import post_tags
 from app.models.saved_post import SavedPost
 from app.models.tag import Tag
 from app.models.user_follow import UserFollow
+from app.models.user_native_place import UserNativePlace
 from app.models.user_privacy_settings import UserPrivacySettings
 from app.models.user_settings_enums import ProfileVisibility
 from app.repositories.spatial import as_geography, point_from_coordinates
@@ -73,6 +74,16 @@ def _community_visible_in(scope: PostVisibilityScope) -> ColumnElement[bool]:
     )
 
 
+def _village_visible_in(scope: PostVisibilityScope) -> ColumnElement[bool]:
+    open_to_all = or_(Post.community_id.is_not(None), Post.visibility == PostVisibility.PUBLIC)
+    if scope.owner_id is None:
+        return open_to_all
+    viewer_is_native = exists().where(
+        UserNativePlace.user_id == scope.owner_id, UserNativePlace.village_id == Post.village_id
+    )
+    return or_(open_to_all, Post.user_id == scope.owner_id, viewer_is_native)
+
+
 def _author_profile_open_to(viewer_id: UUID | None) -> ColumnElement[bool]:
     author_is_private = exists().where(
         UserPrivacySettings.user_id == Post.user_id,
@@ -96,13 +107,22 @@ def _visible_in(scope: PostVisibilityScope) -> ColumnElement[bool]:
     if scope.include_adult_content:
         suitable_audience = true()
     in_visible_community = _community_visible_in(scope)
+    in_visible_village = _village_visible_in(scope)
     author_open = _author_profile_open_to(scope.owner_id)
     if scope.owner_id is None:
-        return not_deleted & published & suitable_audience & in_visible_community & author_open
+        return (
+            not_deleted
+            & published
+            & suitable_audience
+            & in_visible_community
+            & in_visible_village
+            & author_open
+        )
     is_owner = Post.user_id == scope.owner_id
     return (
         not_deleted
         & in_visible_community
+        & in_visible_village
         & author_open
         & or_(published & suitable_audience, is_owner)
     )

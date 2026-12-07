@@ -136,7 +136,15 @@ class DealSubmissionService:
         if deal.business_id is not None:
             self._content.ensure_can_promote_business(deal.business_id, actor)
             self._product_items.ensure_ready(deal)
+        self._ensure_pickup_point(deal)
         return self._content.primary_village_id(actor)
+
+    @staticmethod
+    def _ensure_pickup_point(deal: Deal) -> None:
+        if deal.pickup_point is None and deal.business is not None:
+            deal.pickup_point = deal.business.location
+        if deal.pickup_point is None:
+            raise BusinessRuleError(DealMessages.PICKUP_COORDINATES_REQUIRED)
 
     def _notify_open_invitations(self, deal_id: UUID, deal_name: str, creator: User) -> None:
         for invitation in self._invitations.list_unnotified(deal_id):

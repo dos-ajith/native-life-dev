@@ -153,7 +153,7 @@ class PostMessages:
     MEDIA_NOT_FOUND = "Post media not found"
     TOO_MANY_VIDEO_THUMBNAILS = "Each video can have at most one thumbnail image"
     DUPLICATE_CONTENT = "You already have a post with this exact content"
-    PRIVATE_REQUIRES_COMMUNITY = "Only a community post can be private"
+    PRIVATE_REQUIRES_NATIVE_PLACE = "Set your primary native place to create a private post"
     ADMIN_CREATED = "Post created by admin"
     ADMIN_LIST_RETRIEVED = "Posts retrieved"
     BLOCKED = "Post blocked"
@@ -354,6 +354,8 @@ class DealMessages:
     PICKUP_OR_DELIVERY_REQUIRED = "Provide pickup_location or delivery_details"
     DELIVERY_OPTIONS_DUPLICATE = "delivery_options must not repeat an option"
     SELF_PICKUP_NEEDS_LOCATION = "pickup_location is required when self pickup is offered"
+    PICKUP_COORDINATES_INCOMPLETE = "Provide both pickup_latitude and pickup_longitude"
+    PICKUP_COORDINATES_REQUIRED = "Pin the pickup location on the map before submitting the deal"
     BUSINESS_NOT_OWNED = (
         "You can only create deals for your own business, or as a promoter for a business "
         "in your primary native village"
@@ -1666,3 +1668,19 @@ class DashboardMessages:
 class ActivityLogMessages:
     LIST_RETRIEVED = "Activity logs retrieved"
     DATE_RANGE_INVALID = "date_from must be on or before date_to"
+
+
+class RatingMessages:
+    NOT_FOUND = "Rating not found"
+    LIST_RETRIEVED = "Ratings retrieved"
+    CREATED = "Thanks for your rating"
+    REASON_REQUIRED = "Give a reason for a low rating"
+    ORDER_NOT_RATEABLE = "Only delivered orders or failed deliveries can be rated"
+    DEAL_NOT_RATEABLE_AFTER_FAILURE = "The deal cannot be rated after a failed delivery"
+    ONLY_LOW_AFTER_FAILURE = "Only a low rating can be given after a failed delivery"
+    SUBJECT_NOT_ON_ORDER = "There is nothing of this type to rate on this order"
+    SELF_RATING = "You cannot rate yourself"
+    ALREADY_RATED = "You have already rated this for this order"
+    NO_COMMENT = "This rating has no text to hide"
+    COMMENT_ALREADY_HIDDEN = "The text of this rating is already hidden"
+    ALREADY_INVALID = "This rating is already marked invalid"

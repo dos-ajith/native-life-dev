@@ -48,6 +48,8 @@ def create_deal(
     business_id: Annotated[UUID | None, Form()] = None,
     min_joiners: Annotated[int | None, Form()] = None,
     pickup_location: Annotated[str | None, Form()] = None,
+    pickup_latitude: Annotated[float | None, Form()] = None,
+    pickup_longitude: Annotated[float | None, Form()] = None,
     delivery_details: Annotated[str | None, Form()] = None,
     images: Annotated[list[UploadFile] | None, File()] = None,
 ) -> SuccessResponse[DealRead]:
@@ -60,6 +62,8 @@ def create_deal(
         starts_at=starts_at,
         valid_until=valid_until,
         pickup_location=pickup_location,
+        pickup_latitude=pickup_latitude,
+        pickup_longitude=pickup_longitude,
         delivery_details=delivery_details,
         delivery_options=delivery_options,
         items=parse_deal_items(items),
