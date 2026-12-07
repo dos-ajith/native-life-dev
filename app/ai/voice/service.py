@@ -2,7 +2,14 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from app.ai.voice.avatars import AssistantAvatar, find_avatar
-from app.ai.voice.client import VoiceClient, get_voice_client
+from app.ai.voice.client import (
+    FISH_AUDIO_PROVIDER,
+    SpeechClient,
+    VoiceClient,
+    get_speech_client,
+    get_voice_client,
+)
+from app.ai.voice.fish_audio import fish_audio_voice
 from app.core.config import Settings
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.messages import AIMessages
@@ -45,9 +52,15 @@ def speakable_text(text: str, limit: int) -> str:
 
 
 class VoiceService:
-    def __init__(self, settings: Settings, client: VoiceClient | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        client: VoiceClient | None = None,
+        speech_client: SpeechClient | None = None,
+    ) -> None:
         self._settings = settings
         self._client = client
+        self._speech_client = speech_client
 
     def _voice_client(self) -> VoiceClient:
         if self._client is None:
@@ -67,10 +80,19 @@ class VoiceService:
             raise BusinessRuleError(AIMessages.TRANSCRIPT_EMPTY)
         return text
 
+    def _speech(self) -> SpeechClient:
+        if self._speech_client is None:
+            self._speech_client = get_speech_client()
+        return self._speech_client
+
     def stream_speech(self, text: str, avatar_id: str) -> SpeechStream:
         avatar = self.get_avatar(avatar_id)
-        voice = avatar.voice_for(self._settings.ai_provider)
-        chunks = self._voice_client().open_speech_stream(text, voice)
+        voice = (
+            fish_audio_voice(self._settings, avatar)
+            if self._settings.ai_tts_provider == FISH_AUDIO_PROVIDER
+            else avatar.voice_for(self._settings.ai_provider)
+        )
+        chunks = self._speech().open_speech_stream(text, voice)
         return SpeechStream(chunks, AUDIO_MEDIA_TYPES[self._settings.ai_tts_response_format])
 
     def speakable(self, text: str) -> str:

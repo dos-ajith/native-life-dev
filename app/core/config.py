@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_base_url: str = "https://api.groq.com/openai/v1"
 
+    ai_tts_provider: Literal["openai_compatible", "fish_audio"] = "openai_compatible"
+    fish_audio_api_key: str | None = None
+    fish_audio_base_url: str = "https://api.fish.audio"
+    fish_audio_model: str = "s3-pro"
+    fish_audio_male_voice_id: str | None = None
+    fish_audio_female_voice_id: str | None = None
+
     ws_auth_timeout_seconds: float = Field(default=10.0, gt=0)
     ws_send_timeout_seconds: float = Field(default=5.0, gt=0)
     ws_ping_interval_seconds: float = Field(default=25.0, gt=0)
@@ -173,6 +180,22 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ValueError(f"SMS_PROVIDER=twilio requires {', '.join(missing)}")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_tts_provider(self) -> "Settings":
+        if self.ai_tts_provider == "fish_audio":
+            missing = [
+                name
+                for name, value in (
+                    ("FISH_AUDIO_API_KEY", self.fish_audio_api_key),
+                    ("FISH_AUDIO_MALE_VOICE_ID", self.fish_audio_male_voice_id),
+                    ("FISH_AUDIO_FEMALE_VOICE_ID", self.fish_audio_female_voice_id),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError(f"AI_TTS_PROVIDER=fish_audio requires {', '.join(missing)}")
         return self
 
     @model_validator(mode="after")

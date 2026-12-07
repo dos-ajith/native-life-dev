@@ -114,6 +114,15 @@ Groq's wav to mp3 while streaming. It needs the optional encoder:
 503 `MP3 speech is not available on this server`. OpenAI produces mp3 natively,
 so production never uses the converter.
 
+Spoken replies can come from Fish Audio instead: set `AI_TTS_PROVIDER=fish_audio`,
+`FISH_AUDIO_API_KEY` (from https://fish.audio/app/api-keys/), and one voice id per
+avatar gender, `FISH_AUDIO_MALE_VOICE_ID` (Arjun) and `FISH_AUDIO_FEMALE_VOICE_ID`
+(Anjali); a voice id is in the URL of the voice's page on fish.audio. Only text to
+speech moves: transcription and the chat model stay on `AI_PROVIDER`, and
+`AI_TTS_MODEL` is ignored. `FISH_AUDIO_MODEL` defaults to `s3-pro`; `AI_TTS_RESPONSE_FORMAT`
+(`mp3` or `wav`) is sent to Fish Audio as is, so no converter is needed. The app's
+`/ai/speech` stream and the mobile app don't change.
+
 ### Authentication
 
 Three sign-in methods share one `users` table and one session model. Every
@@ -222,6 +231,11 @@ with `python -c "import secrets; print(secrets.token_urlsafe(64))"`).
 | `OPENAI_API_KEY` | Required when `AI_PROVIDER=openai`; leave unset to disable AI |
 | `GROQ_API_KEY` | Required when `AI_PROVIDER=groq`; leave unset to disable AI |
 | `GROQ_BASE_URL` | Groq's OpenAI-compatible base URL (default is correct as-is) |
+| `AI_TTS_PROVIDER` | `openai_compatible` (default, uses `AI_PROVIDER`) or `fish_audio` |
+| `FISH_AUDIO_API_KEY` | Required when `AI_TTS_PROVIDER=fish_audio` |
+| `FISH_AUDIO_MALE_VOICE_ID` / `FISH_AUDIO_FEMALE_VOICE_ID` | Fish Audio voice ids for the Arjun / Anjali avatars; required with `fish_audio` |
+| `FISH_AUDIO_MODEL` | Fish Audio model header (default `s3-pro`; `s3-pro-free` for the free tier) |
+| `FISH_AUDIO_BASE_URL` | Fish Audio API base URL (default is correct as-is) |
 
 ### 4. Run the app
 

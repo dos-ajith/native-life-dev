@@ -1,11 +1,12 @@
 from collections.abc import Iterator
 from contextlib import ExitStack
 from functools import lru_cache
-from typing import Final, Literal
+from typing import Final, Literal, Protocol
 
 from openai import OpenAI, omit
 
 from app.ai.client import build_sdk_client, call_with_provider_error_handling
+from app.ai.voice.fish_audio import FishAudioSpeechClient
 from app.ai.voice.transcode import ensure_mp3_encoder_available, wav_stream_to_mp3
 from app.core.config import Settings, get_settings
 
@@ -13,6 +14,11 @@ SPEECH_CHUNK_BYTES = 4096
 GROQ_PROVIDER = "groq"
 GROQ_SPEECH_FORMAT: Final[Literal["wav"]] = "wav"
 MP3_FORMAT: Final[Literal["mp3"]] = "mp3"
+FISH_AUDIO_PROVIDER = "fish_audio"
+
+
+class SpeechClient(Protocol):
+    def open_speech_stream(self, text: str, voice: str) -> Iterator[bytes]: ...
 
 
 class VoiceClient:
@@ -60,3 +66,11 @@ class VoiceClient:
 @lru_cache
 def get_voice_client() -> VoiceClient:
     return VoiceClient(get_settings())
+
+
+@lru_cache
+def get_speech_client() -> SpeechClient:
+    settings = get_settings()
+    if settings.ai_tts_provider == FISH_AUDIO_PROVIDER:
+        return FishAudioSpeechClient(settings)
+    return get_voice_client()
