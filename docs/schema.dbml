@@ -142,6 +142,18 @@ Enum delivery_failure_reason {
   other
 }
 
+Enum offer_kind {
+  deal_publication
+}
+
+Enum offer_status {
+  pending
+  accepted
+  rejected
+  expired
+  withdrawn
+}
+
 Enum rating_subject {
   deal
   promoter
@@ -321,6 +333,7 @@ Enum notification_type {
   "represented_delivery_started"
   "represented_delivery_attempt_failed"
   "represented_delivery_delivered"
+  deal_publication_escalated
 }
 
 Enum payee_type {
@@ -1788,6 +1801,36 @@ Table product_cart_items {
   Note: 'CHECK quantity > 0'
 }
 
+Table offers {
+  kind offer_kind [not null]
+  subject_id uuid [not null]
+  search_id uuid [not null]
+  candidate_id uuid [not null]
+  status offer_status [not null]
+  offered_at timestamp [not null]
+  expires_at timestamp [not null]
+  decided_at timestamp
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (kind, subject_id) [name: "uq_offers_one_pending_per_subject", unique, note: "partial: WHERE status = 'pending'"]
+    search_id [name: "ix_offers_search_id"]
+    (candidate_id, kind, offered_at) [name: "ix_offers_candidate_id_kind_offered_at"]
+    expires_at [name: "ix_offers_expires_at", note: "partial: WHERE status = 'pending'"]
+  }
+}
+
+Table escalations {
+  kind offer_kind [not null]
+  subject_id uuid [not null]
+  village_id uuid [not null]
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
 Table ratings {
   order_id uuid
   booking_id uuid
@@ -2298,6 +2341,8 @@ Ref: product_cart_items.business_id > businesses.id [delete: cascade]
 Ref: product_cart_items.user_id > users.id [delete: cascade]
 Ref: ratings.order_id >? orders.id [delete: cascade]
 Ref: ratings.booking_id >? bookings.id [delete: cascade]
+Ref: offers.candidate_id > users.id [delete: cascade]
+Ref: escalations.village_id > gis_villages.id [delete: restrict]
 Ref: ratings.rater_id > users.id [delete: cascade]
 Ref: ratings.deal_id >? deals.id [delete: cascade]
 Ref: ratings.business_id >? businesses.id [delete: cascade]

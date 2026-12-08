@@ -4,16 +4,16 @@ Last updated: 2026-12-07
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 2, Promoter. **Done:** 7 of 52 tasks. Step 1 is complete.
+**Current step:** 2, Promoter. **Done:** 12 of 52 tasks. Step 1 is complete.
 
-**Next:** PR-1, publication settings.
+**Next:** PR-6, saved location.
 
 ## By role
 
 | Step | Role | Tasks | Done | State |
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
-| 2 | Promoter | 10 | 0 | Not started |
+| 2 | Promoter | 10 | 5 | In progress |
 | 3 | Delivery Partner | 18 | 0 | Not started |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
@@ -36,11 +36,11 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 
 | Task | Title | Status |
 |---|---|---|
-| PR-1 | Publication settings | Not started |
-| PR-2 | Ranking service | Not started |
-| PR-3 | One-at-a-time offers | Not started |
-| PR-4 | Timeout processing | Not started |
-| PR-5 | Escalations | Not started |
+| PR-1 | Publication settings | Done |
+| PR-2 | Ranking service | Done |
+| PR-3 | One-at-a-time offers | Done |
+| PR-4 | Timeout processing | Done |
+| PR-5 | Escalations | Done |
 | PR-6 | Saved location | Not started |
 | PR-7 | Nearest-Promoter publication requests | Not started |
 | PR-8 | Review, edit and publish | Not started |
@@ -124,3 +124,9 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-07 | IU-4 done: `GET` and `POST /me/orders/{order_id}/ratings` for the buyer, tested and run through the flow tester. No migration. |
 | 2026-12-07 | IU-5 done: Q9 answered (one ratings table); `GET` and `POST /me/bookings/{booking_id}/ratings`, tested and run through the flow tester; migration `c4e8b2f6a9d3` applied to the local database. |
 | 2026-12-07 | IU-6 done: Q15 and Q16 answered; optional `representative_id` at checkout, OTP and tracking go to the representative, `GET /me/represented-orders` (list, detail, delivery); tested and run through the flow tester; migration `e9a3c7f1b5d2` applied to the local database. Step 1 complete. |
+| 2026-12-07 | PR-1 done: three publication settings, edited in the Settings editor; read-only `GET /admin/publication-settings` for Super Admin and Native Admin; tested and run through the flow tester. No migration; run `python -m scripts.seed` for the new permission and setting rows. |
+| 2026-12-07 | PR-2 done: Q11 answered for Promoters; ranking by distance, rating and answered share using the PR-1 weights, tested. No endpoints, so no flow tester change; no migration. PR-3 must supply each Promoter's requests received and missed over the last 90 days. |
+| 2026-12-07 | PR-3 coded and tested: `offers` table and offer service (one pending offer, move on when rejected or expired, 90-day miss history). No endpoints, so no flow tester change; migration `f2b6d4a8c1e3` not yet applied. |
+| 2026-12-07 | Migration `f2b6d4a8c1e3` applied to the local database; PR-3 done. |
+| 2026-12-07 | PR-4 done: Q3 answered (cron); `scripts/process_offer_timeouts.py` expires overdue offers and moves on, tested. No endpoints or migration; each server needs the cron line in the README. PR-7 must register the Promoter offer source. |
+| 2026-12-07 | PR-5 done: Q17 answered; `escalations` table and service that tells the village's Native Admin, else Super Admins; tested; migration `a3d7f9c2e6b4` applied to the local database. No endpoints, so no flow tester change. PR-7 must call `EscalationService.raise_for_deal_publication` when a search is exhausted. |

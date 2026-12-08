@@ -8599,6 +8599,11 @@ const ADMIN_SECTIONS = [
         ],
       },
       {
+        label: 'Publication settings',
+        view: ['publication_settings.view'],
+        toolbar: [{ label: 'Show current values (edit them under Settings)', perm: ['publication_settings.view'], show: '/admin/publication-settings' }],
+      },
+      {
         label: 'Popular places',
         view: ['popular_place.manage'],
         path: '/admin/popular-places',

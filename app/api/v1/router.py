@@ -84,6 +84,7 @@ from app.api.v1.realtime import routes as realtime_routes
 from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_request_admin_routes
 from app.api.v1.role_upgrade_requests import routes as role_upgrade_request_routes
 from app.api.v1.roles import routes as role_routes
+from app.api.v1.settings import publication as publication_setting_routes
 from app.api.v1.settings import routes as setting_routes
 from app.api.v1.updates import routes as update_routes
 from app.api.v1.user_settings import routes as user_settings_routes
@@ -108,6 +109,7 @@ api_router.include_router(account_role_routes.router)
 api_router.include_router(account_role_routes.me_router)
 api_router.include_router(permission_routes.router)
 api_router.include_router(setting_routes.router)
+api_router.include_router(publication_setting_routes.router)
 api_router.include_router(user_settings_routes.router)
 api_router.include_router(user_routes.router)
 api_router.include_router(user_address_routes.router)

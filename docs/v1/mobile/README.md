@@ -5,6 +5,7 @@ Backend changes the mobile app needs for v1, one file per role. Each file has a 
 | File | Role |
 |---|---|
 | [01-individual-user.md](01-individual-user.md) | Individual User |
+| [02-promoter.md](02-promoter.md) | Promoter |
 
 How to use it: give a task section to the mobile developer or their coding assistant with "Update the app for this section. Use only the endpoints, fields and errors listed; ask the backend team if something is missing."
 

@@ -124,6 +124,11 @@ class SettingMessages:
     DELETED = "Setting deleted"
     NOT_FOUND = "Setting not found"
     KEY_TAKEN = "Setting key is already in use"
+    PUBLICATION_RETRIEVED = "Publication settings retrieved"
+    WHOLE_NUMBER_INVALID = "{key} must be a whole number between {minimum} and {maximum}"
+    RANKING_WEIGHTS_INVALID = (
+        "{key} must be a JSON object of whole numbers for {names} that add up to {total}"
+    )
 
 
 class PageMessages:
@@ -792,6 +797,7 @@ class NotificationMessages:
     DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN = (
         "{actor} submitted the deal '{deal_name}' but no eligible users can accept it"
     )
+    DEAL_PUBLICATION_ESCALATED = "No Promoter accepted the deal '{deal_name}'"
     DEAL_PUBLISHED = "{actor} accepted your deal '{deal_name}'. It is now published."
     DEAL_EXPIRED = "Your deal '{deal_name}' expired because it was not accepted in time"
     DEAL_PROMOTED_FOR_BUSINESS = "{actor} published the deal '{deal_name}' for your business"
@@ -1684,6 +1690,11 @@ class DashboardMessages:
 class ActivityLogMessages:
     LIST_RETRIEVED = "Activity logs retrieved"
     DATE_RANGE_INVALID = "date_from must be on or before date_to"
+
+
+class OfferMessages:
+    NOT_OPEN = "This request is no longer open"
+    ALREADY_PENDING = "A request is already waiting for an answer"
 
 
 class RatingMessages:

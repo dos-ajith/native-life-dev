@@ -33,6 +33,10 @@ from app.services.delivery_timeout_service import (
     DeliveryTimeoutService,
 )
 from app.services.finance_settings_service import FINANCE_SETTING_KEYS, FinanceSettingsService
+from app.services.publication_settings_service import (
+    PUBLICATION_SETTING_KEYS,
+    PublicationSettingsService,
+)
 
 ENTITY_TYPE = "setting"
 
@@ -104,6 +108,8 @@ class SettingService:
             DeliveryAttemptPolicy(self._db).ensure_valid(value)
         elif key in FINANCE_SETTING_KEYS:
             FinanceSettingsService(self._db).ensure_valid(key, value)
+        elif key in PUBLICATION_SETTING_KEYS:
+            PublicationSettingsService(self._db).ensure_valid(key, value)
 
     def _refresh_caches_if_affected(self, *keys: str) -> None:
         if APP_TIMEZONE_SETTING_KEY in keys:

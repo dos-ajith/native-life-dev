@@ -39,6 +39,7 @@ from app.models.dues_payment import DuesPayment
 from app.models.earning import Earning
 from app.models.email import Email
 from app.models.email_verification_otp import EmailVerificationOtp
+from app.models.escalation import Escalation
 from app.models.event import Event
 from app.models.event_image import EventImage
 from app.models.gis_district import GisDistrict
@@ -50,6 +51,7 @@ from app.models.lost_found_image import LostFoundImage
 from app.models.lost_found_item import LostFoundItem
 from app.models.native_place_suggestion import NativePlaceSuggestion
 from app.models.notification import Notification
+from app.models.offer import Offer
 from app.models.order import Order, OrderItem
 from app.models.order_payment import OrderPayment
 from app.models.page import Page
@@ -135,6 +137,7 @@ __all__ = [
     "CollectionPost",
     "Email",
     "EmailVerificationOtp",
+    "Escalation",
     "PasswordResetOtp",
     "GisDistrict",
     "GisState",
@@ -142,6 +145,7 @@ __all__ = [
     "GisVillage",
     "NativePlaceSuggestion",
     "Notification",
+    "Offer",
     "Order",
     "OrderPayment",
     "OrderItem",

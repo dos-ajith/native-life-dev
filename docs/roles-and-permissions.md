@@ -66,6 +66,7 @@ keeps full access even if a new permission is added before the seeder runs.
 | `setting.create` | ✓ |  |  |  |  |  |
 | `setting.update` | ✓ |  |  |  |  |  |
 | `setting.delete` | ✓ |  |  |  |  |  |
+| `publication_settings.view` | ✓ | ✓ |  |  |  |  |
 | `geography.import` | ✓ |  |  |  |  |  |
 | `post.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `post.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ |

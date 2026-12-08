@@ -17915,6 +17915,29 @@
                     },
                     "description": "Deletes a setting (admin only)."
                   }
+                },
+                {
+                  "name": "Get publication settings",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/publication-settings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "publication-settings"
+                      ]
+                    },
+                    "description": "Super Admin and Native Admin, read only. Edit with Update setting: publication_max_distance_km, publication_timeout_minutes, promoter_ranking_weights."
+                  }
                 }
               ]
             },

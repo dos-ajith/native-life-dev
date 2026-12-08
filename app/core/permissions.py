@@ -63,6 +63,7 @@ class PermissionName:
     SETTING_CREATE = "setting.create"
     SETTING_UPDATE = "setting.update"
     SETTING_DELETE = "setting.delete"
+    PUBLICATION_SETTINGS_VIEW = "publication_settings.view"
 
     GEOGRAPHY_IMPORT = "geography.import"
     GEOGRAPHY_MANAGE = "geography.manage"

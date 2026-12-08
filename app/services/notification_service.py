@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError
 from app.core.messages import NotificationMessages
-from app.core.permissions import PROMOTER_REVIEW_ROLE_SLUGS, PermissionName, RoleSlug
+from app.core.permissions import (
+    ADMIN_ROLE_SLUGS,
+    PROMOTER_REVIEW_ROLE_SLUGS,
+    PermissionName,
+    RoleSlug,
+)
 from app.models.notification import Notification, NotificationType
 from app.models.post import Post
 from app.models.post_comment import PostComment
@@ -95,6 +100,9 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_NO_ELIGIBLE_ACCEPTORS: NotificationMessages.DEAL_NO_ELIGIBLE_ACCEPTORS,
     NotificationType.DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN: (
         NotificationMessages.DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN
+    ),
+    NotificationType.DEAL_PUBLICATION_ESCALATED: (
+        NotificationMessages.DEAL_PUBLICATION_ESCALATED
     ),
     NotificationType.DEAL_PUBLISHED: NotificationMessages.DEAL_PUBLISHED,
     NotificationType.DEAL_EXPIRED: NotificationMessages.DEAL_EXPIRED,
@@ -495,6 +503,19 @@ class NotificationService:
                 deal_name,
             )
         return admins
+
+    def notify_deal_publication_escalated(
+        self, native_admin_id: UUID | None, deal_id: UUID, deal_name: str
+    ) -> None:
+        for admin in self._escalation_recipients(native_admin_id):
+            self._notify_deal(
+                admin.id, None, NotificationType.DEAL_PUBLICATION_ESCALATED, deal_id, deal_name
+            )
+
+    def _escalation_recipients(self, native_admin_id: UUID | None) -> list[User]:
+        admins = self._users.list_active_with_permission([], ADMIN_ROLE_SLUGS)
+        village_admins = [admin for admin in admins if admin.id == native_admin_id]
+        return village_admins or [admin for admin in admins if is_super_admin(admin)]
 
     def notify_deal_published(
         self, creator_id: UUID, actor: User, deal_id: UUID, deal_name: str

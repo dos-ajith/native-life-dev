@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
@@ -45,6 +46,25 @@ class RatingRepository:
 
     def get_for_booking(self, booking_id: UUID) -> Rating | None:
         return self._db.scalar(select(Rating).where(Rating.booking_id == booking_id))
+
+    def average_scores(
+        self, subject: RatingSubject, target_ids: Collection[UUID]
+    ) -> dict[UUID, float]:
+        column = _target_column(subject)
+        stmt = (
+            select(column, func.avg(Rating.score))
+            .where(
+                Rating.subject_type == subject,
+                column.in_(target_ids),
+                Rating.invalidated_at.is_(None),
+            )
+            .group_by(column)
+        )
+        return {
+            target_id: float(average)
+            for target_id, average in self._db.execute(stmt)
+            if target_id is not None
+        }
 
     def summary(self, subject: RatingSubject, target_id: UUID) -> RatingSummary:
         stmt = select(func.count(Rating.id), func.avg(Rating.score)).where(

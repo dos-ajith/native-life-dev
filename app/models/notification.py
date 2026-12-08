@@ -33,6 +33,7 @@ class NotificationType(enum.StrEnum):
     DEAL_ACCEPTANCE_REQUESTED = "deal_acceptance_requested"
     DEAL_NO_ELIGIBLE_ACCEPTORS = "deal_no_eligible_acceptors"
     DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN = "deal_no_eligible_acceptors_admin"
+    DEAL_PUBLICATION_ESCALATED = "deal_publication_escalated"
     DEAL_PUBLISHED = "deal_published"
     DEAL_EXPIRED = "deal_expired"
     DEAL_PROMOTED_FOR_BUSINESS = "deal_promoted_for_business"
