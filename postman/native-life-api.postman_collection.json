@@ -2310,7 +2310,7 @@
                         "roles"
                       ]
                     },
-                    "description": "Legacy entry point; new clients should use 'List selectable account roles'. Lists the verifiable account roles (Promoter, Club / Community, Business / Service Provider) the user does not already hold. Use the returned id as requested_role_id when submitting."
+                    "description": "Legacy entry point; new clients should use 'List selectable account roles'. Lists the verifiable account roles (Promoter, Club / Community, Business / Service Provider, Delivery Partner) the user does not already hold. Use the returned id as requested_role_id when submitting."
                   }
                 },
                 {
@@ -11674,7 +11674,7 @@
                         }
                       ]
                     },
-                    "description": "Deals waiting for your answer: the request offered to you (one Promoter at a time) and any older invitations. `expires_at` is when your turn ends. Requires a verified accepting role (403 otherwise)."
+                    "description": "Deals waiting for your answer: the request offered to you (one Promoter at a time) and any older invitations. `expires_at` is when your turn ends. Requires a verified Promoter (403 otherwise)."
                   }
                 },
                 {
@@ -14211,7 +14211,7 @@
             },
             {
               "name": "Vehicles",
-              "description": "Vehicles a delivery team member owns. Only the delivery person creates, edits, deactivates or deletes their vehicles; the Promoter only picks from them when building a route (see `List team vehicles`). Set `is_active` to false to deactivate; a deactivated vehicle cannot be chosen for a route.",
+              "description": "Vehicles a delivery team member owns. Only the delivery person creates, edits, deactivates or deletes their vehicles; the Promoter only picks from them when building a route (see `List team vehicles`). Set `is_active` to false to deactivate; a deactivated vehicle cannot be chosen for a route. Each vehicle is verified on its own: bike, auto, van and truck need a registration number, driving licence, registration certificate and insurance; a bicycle needs none.",
               "item": [
                 {
                   "name": "List my vehicles",
@@ -14263,7 +14263,7 @@
                     "description": "Delivery team member only; Promoters, admins and every other role get 403. Scoped to the caller's own vehicles. `vehicle_type`: bicycle, bike, auto, van or truck.",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"vehicle_type\": \"bike\",\n  \"name\": \"KL 01 AB 1234\",\n  \"is_active\": true\n}"
+                      "raw": "{\n  \"vehicle_type\": \"bike\",\n  \"name\": \"My bike\",\n  \"registration_number\": \"KL 01 AB 1234\",\n  \"is_active\": true\n}"
                     }
                   }
                 },
@@ -14345,6 +14345,93 @@
                       ]
                     },
                     "description": "Delivery team member only. An unused vehicle is deleted; a vehicle referenced by any route is refused with 409, so deactivate it with `PATCH` (`is_active: false`) instead."
+                  }
+                },
+                {
+                  "name": "Upload vehicle document",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-vehicles/{{delivery_vehicle_id}}/documents/driving_licence",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-vehicles",
+                        "{{delivery_vehicle_id}}",
+                        "documents",
+                        "driving_licence"
+                      ]
+                    },
+                    "description": "Delivery Partner only. Last path part: driving_licence, registration_certificate or insurance. JPEG, PNG, WEBP or PDF up to 10 MB; uploading again replaces the file.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Download vehicle document",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-vehicles/{{delivery_vehicle_id}}/documents/driving_licence",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-vehicles",
+                        "{{delivery_vehicle_id}}",
+                        "documents",
+                        "driving_licence"
+                      ]
+                    },
+                    "description": "Delivery Partner only, own vehicle."
+                  }
+                },
+                {
+                  "name": "Send vehicle for verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-vehicles/{{delivery_vehicle_id}}/submit",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-vehicles",
+                        "{{delivery_vehicle_id}}",
+                        "submit"
+                      ]
+                    },
+                    "description": "Delivery Partner only. Sets `verification_status` to pending. 422 when the registration number or a document is missing; 409 when already pending or verified."
                   }
                 }
               ]
@@ -15084,7 +15171,7 @@
               ]
             },
             {
-              "name": "Courier (Delivery Team)",
+              "name": "Courier (Delivery Partner)",
               "description": "Read-only endpoints for a delivery team member: their profile, the routes assigned to them and the delivery requests on those routes. Writes stay with the Promoter.",
               "item": [
                 {
@@ -15538,7 +15625,7 @@
                         "in-hand"
                       ]
                     },
-                    "description": "Delivery Team member. COD cash you collected and have not handed to your Promoter yet."
+                    "description": "Delivery Partner. COD cash you collected and have not handed to your Promoter yet."
                   }
                 },
                 {
@@ -15583,7 +15670,7 @@
                         }
                       ]
                     },
-                    "description": "Delivery Team member. Cash your Promoter confirmed receiving from you, newest first. Optional `date_from`/`date_to` (inclusive, either end optional) filter by the day the cash was received; no filter lists all; date_from after date_to returns 422."
+                    "description": "Delivery Partner. Cash your Promoter confirmed receiving from you, newest first. Optional `date_from`/`date_to` (inclusive, either end optional) filter by the day the cash was received; no filter lists all; date_from after date_to returns 422."
                   }
                 },
                 {

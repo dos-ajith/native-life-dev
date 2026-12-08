@@ -3,7 +3,7 @@ class RoleName:
     NATIVE_ADMIN = "Native Admin"
     INDIVIDUAL_USER = "Individual User"
     PROMOTER = "Promoter"
-    DELIVERY_TEAM = "Delivery Team"
+    DELIVERY_PARTNER = "Delivery Partner"
     CLUB_COMMUNITY = "Club / Community"
     BUSINESS_SERVICE_PROVIDER = "Business / Service Provider"
 
@@ -13,7 +13,7 @@ class RoleSlug:
     NATIVE_ADMIN = "native-admin"
     INDIVIDUAL_USER = "individual-user"
     PROMOTER = "promoter"
-    DELIVERY_TEAM = "delivery-team"
+    DELIVERY_PARTNER = "delivery-partner"
     CLUB_COMMUNITY = "club-community"
     BUSINESS_SERVICE_PROVIDER = "business-service-provider"
 
@@ -25,13 +25,14 @@ CANONICAL_ROLE_SLUGS = (
     RoleSlug.PROMOTER,
     RoleSlug.CLUB_COMMUNITY,
     RoleSlug.BUSINESS_SERVICE_PROVIDER,
-    RoleSlug.DELIVERY_TEAM,
+    RoleSlug.DELIVERY_PARTNER,
 )
 ADMIN_ROLE_SLUGS = frozenset({RoleSlug.SUPER_ADMIN, RoleSlug.NATIVE_ADMIN})
 VERIFIED_ACCOUNT_ROLE_SLUGS = (
     RoleSlug.PROMOTER,
     RoleSlug.CLUB_COMMUNITY,
     RoleSlug.BUSINESS_SERVICE_PROVIDER,
+    RoleSlug.DELIVERY_PARTNER,
 )
 SELECTABLE_ACCOUNT_ROLE_SLUGS = (RoleSlug.INDIVIDUAL_USER, *VERIFIED_ACCOUNT_ROLE_SLUGS)
 PROMOTER_REVIEW_ROLE_SLUGS = frozenset({RoleSlug.PROMOTER})

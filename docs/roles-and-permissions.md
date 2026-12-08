@@ -1,6 +1,6 @@
 # Roles and Permissions
 
-Native Life has exactly six roles. `scripts/seed.py` (`ROLE_DEFINITIONS`) is the
+Native Life has exactly seven roles. `scripts/seed.py` (`ROLE_DEFINITIONS`) is the
 source of truth for their names and permissions; the slugs and canonical order
 live in `app/core/permissions.py` (`RoleSlug`, `CANONICAL_ROLE_SLUGS`).
 
@@ -14,6 +14,7 @@ live in `app/core/permissions.py` (`RoleSlug`, `CANONICAL_ROLE_SLUGS`).
 | 4 | `promoter` | Promoter | Figma card "Promoter" | Yes | Required |
 | 5 | `club-community` | Club / Community | Figma card "Club / Community" | Yes | Required |
 | 6 | `business-service-provider` | Business / Service Provider | Figma card "Business / Service Provider" | Yes | Required |
+| 7 | `delivery-partner` | Delivery Partner | Delivers orders with their own vehicle; renamed from `delivery-team` | Yes | Required |
 
 The two combined Figma cards are one role each. Nothing in the backend treats
 clubs differently from communities, or businesses differently from service
@@ -22,11 +23,11 @@ providers, so splitting them would only create duplicate roles.
 ## How roles combine
 
 - Every regular account starts with `individual-user`. After selecting a
-  Promoter, Club / Community or Business / Service Provider role the account
+  Promoter, Club / Community, Business / Service Provider or Delivery Partner role the account
   holds both while verification is pending; when an admin approves the request,
   `individual-user` is removed and the verified role is the only one left.
   Switching roles or going back to Individual User re-adds the base role.
-- `GET /api/v1/account-roles` lists only the four selectable roles. Super Admin
+- `GET /api/v1/account-roles` lists only the five selectable roles. Super Admin
   and Native Admin can never be selected or requested through user-facing APIs.
 - Selecting a role records the assignment immediately, but its permissions
   apply only once an admin approves it. Verification is tracked on that
@@ -39,77 +40,77 @@ providers, so splitting them would only create duplicate roles.
 ## Permission matrix
 
 SA = Super Admin, NA = Native Admin, IU = Individual User, PR = Promoter,
-CC = Club / Community, BS = Business / Service Provider. Super Admin is also
+CC = Club / Community, BS = Business / Service Provider, DP = Delivery Partner. Super Admin is also
 granted every permission in code (`authorization_service._role_grants`), so it
 keeps full access even if a new permission is added before the seeder runs.
 
-| Permission | SA | NA | IU | PR | CC | BS |
-|---|---|---|---|---|---|---|
-| `user.view` | ✓ | ✓ |  |  |  |  |
-| `user.create` | ✓ |  |  |  |  |  |
-| `user.update` | ✓ |  |  |  |  |  |
-| `user.delete` | ✓ |  |  |  |  |  |
-| `role.view` | ✓ |  |  |  |  |  |
-| `role.create` | ✓ |  |  |  |  |  |
-| `role.update` | ✓ |  |  |  |  |  |
-| `role.delete` | ✓ |  |  |  |  |  |
-| `permission.view` | ✓ |  |  |  |  |  |
-| `permission.create` | ✓ |  |  |  |  |  |
-| `permission.update` | ✓ |  |  |  |  |  |
-| `permission.delete` | ✓ |  |  |  |  |  |
-| `page.view` | ✓ |  |  |  |  |  |
-| `page.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `page.create` | ✓ |  |  |  |  |  |
-| `page.update` | ✓ |  |  |  |  |  |
-| `page.delete` | ✓ |  |  |  |  |  |
-| `setting.view` | ✓ |  |  |  |  |  |
-| `setting.create` | ✓ |  |  |  |  |  |
-| `setting.update` | ✓ |  |  |  |  |  |
-| `setting.delete` | ✓ |  |  |  |  |  |
-| `publication_settings.view` | ✓ | ✓ |  |  |  |  |
-| `geography.import` | ✓ |  |  |  |  |  |
-| `post.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `post.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `post.create_any` | ✓ | ✓ |  |  |  |  |
-| `post.view_any` | ✓ | ✓ |  |  |  |  |
-| `post.update_any` | ✓ |  |  |  |  |  |
-| `post.delete_any` | ✓ |  |  |  |  |  |
-| `post.block` | ✓ | ✓ |  |  |  |  |
-| `post.like` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `post.comment` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `post.share` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `post.save` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `comment.delete_any` | ✓ |  |  |  |  |  |
-| `category.suggest` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `category.view_pending` | ✓ |  |  |  |  |  |
-| `category.approve` | ✓ |  |  |  |  |  |
-| `category.reject` | ✓ |  |  |  |  |  |
-| `category.create` | ✓ |  |  |  |  |  |
-| `category.update` | ✓ |  |  |  |  |  |
-| `category.delete` | ✓ |  |  |  |  |  |
-| `community.create` |  |  |  |  | ✓ |  |
-| `community.view_pending` | ✓ | ✓ |  |  |  |  |
-| `community.approve` | ✓ | ✓ |  |  |  |  |
-| `community.reject` | ✓ | ✓ |  |  |  |  |
-| `business.create` | ✓ |  |  |  |  | ✓ |
-| `business.search` | ✓ |  |  | ✓ |  |  |
-| `business.view_any` | ✓ |  |  |  |  |  |
-| `business.update_any` | ✓ |  |  |  |  |  |
-| `business.delete_any` | ✓ |  |  |  |  |  |
-| `business.escalate` | ✓ | ✓ |  |  |  |  |
-| `business.create_any` | ✓ | ✓ |  |  |  |  |
-| `earning.view_any` | ✓ |  |  |  |  |  |
-| `payout.manage` | ✓ |  |  |  |  |  |
-| `booking.refund.view` | ✓ |  |  |  |  |  |
-| `booking.refund.manage` | ✓ |  |  |  |  |  |
-| `deal.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `deal.view_any` | ✓ |  |  |  |  |  |
-| `role_upgrade_request.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `role_upgrade_request.view_own` | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `role_upgrade_request.view_any` | ✓ |  |  |  |  |  |
-| `role_upgrade_request.review_promoter` | ✓ | ✓ |  |  |  |  |
-| `role_upgrade_request.approve` | ✓ |  |  |  |  |  |
-| `role_upgrade_request.reject` | ✓ |  |  |  |  |  |
+| Permission | SA | NA | IU | PR | CC | BS | DP |
+|---|---|---|---|---|---|---|---|
+| `user.view` | ✓ | ✓ |  |  |  |  |  |
+| `user.create` | ✓ |  |  |  |  |  |  |
+| `user.update` | ✓ |  |  |  |  |  |  |
+| `user.delete` | ✓ |  |  |  |  |  |  |
+| `role.view` | ✓ |  |  |  |  |  |  |
+| `role.create` | ✓ |  |  |  |  |  |  |
+| `role.update` | ✓ |  |  |  |  |  |  |
+| `role.delete` | ✓ |  |  |  |  |  |  |
+| `permission.view` | ✓ |  |  |  |  |  |  |
+| `permission.create` | ✓ |  |  |  |  |  |  |
+| `permission.update` | ✓ |  |  |  |  |  |  |
+| `permission.delete` | ✓ |  |  |  |  |  |  |
+| `page.view` | ✓ |  |  |  |  |  |  |
+| `page.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `page.create` | ✓ |  |  |  |  |  |  |
+| `page.update` | ✓ |  |  |  |  |  |  |
+| `page.delete` | ✓ |  |  |  |  |  |  |
+| `setting.view` | ✓ |  |  |  |  |  |  |
+| `setting.create` | ✓ |  |  |  |  |  |  |
+| `setting.update` | ✓ |  |  |  |  |  |  |
+| `setting.delete` | ✓ |  |  |  |  |  |  |
+| `publication_settings.view` | ✓ | ✓ |  |  |  |  |  |
+| `geography.import` | ✓ |  |  |  |  |  |  |
+| `post.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `post.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `post.create_any` | ✓ | ✓ |  |  |  |  |  |
+| `post.view_any` | ✓ | ✓ |  |  |  |  |  |
+| `post.update_any` | ✓ |  |  |  |  |  |  |
+| `post.delete_any` | ✓ |  |  |  |  |  |  |
+| `post.block` | ✓ | ✓ |  |  |  |  |  |
+| `post.like` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `post.comment` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `post.share` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `post.save` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `comment.delete_any` | ✓ |  |  |  |  |  |  |
+| `category.suggest` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `category.view_pending` | ✓ |  |  |  |  |  |  |
+| `category.approve` | ✓ |  |  |  |  |  |  |
+| `category.reject` | ✓ |  |  |  |  |  |  |
+| `category.create` | ✓ |  |  |  |  |  |  |
+| `category.update` | ✓ |  |  |  |  |  |  |
+| `category.delete` | ✓ |  |  |  |  |  |  |
+| `community.create` |  |  |  |  | ✓ |  |  |
+| `community.view_pending` | ✓ | ✓ |  |  |  |  |  |
+| `community.approve` | ✓ | ✓ |  |  |  |  |  |
+| `community.reject` | ✓ | ✓ |  |  |  |  |  |
+| `business.create` | ✓ |  |  |  |  | ✓ |  |
+| `business.search` | ✓ |  |  | ✓ |  |  |  |
+| `business.view_any` | ✓ |  |  |  |  |  |  |
+| `business.update_any` | ✓ |  |  |  |  |  |  |
+| `business.delete_any` | ✓ |  |  |  |  |  |  |
+| `business.escalate` | ✓ | ✓ |  |  |  |  |  |
+| `business.create_any` | ✓ | ✓ |  |  |  |  |  |
+| `earning.view_any` | ✓ |  |  |  |  |  |  |
+| `payout.manage` | ✓ |  |  |  |  |  |  |
+| `booking.refund.view` | ✓ |  |  |  |  |  |  |
+| `booking.refund.manage` | ✓ |  |  |  |  |  |  |
+| `deal.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `deal.view_any` | ✓ |  |  |  |  |  |  |
+| `role_upgrade_request.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `role_upgrade_request.view_own` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `role_upgrade_request.view_any` | ✓ |  |  |  |  |  |  |
+| `role_upgrade_request.review_promoter` | ✓ | ✓ |  |  |  |  |  |
+| `role_upgrade_request.approve` | ✓ |  |  |  |  |  |  |
+| `role_upgrade_request.reject` | ✓ |  |  |  |  |  |  |
 
 ## Ownership
 
@@ -137,6 +138,9 @@ is independent of this rule.
   and rejects **Promoter** requests only; other requests return 404 for it.
   It is notified only about Promoter requests.
 - Nobody can review their own request.
+- Delivery Partner requests are reviewed by a Super Admin only. Courier endpoints
+  need the approved role. Accounts a Promoter adds to their team are approved when
+  created.
 
 ## Privilege-escalation guards
 
@@ -149,7 +153,7 @@ misconfigured role still cannot escalate:
   Super Admin account (`UserService._ensure_can_modify`).
 - Only a Super Admin can change an admin role's details or permissions
   (`RoleService._ensure_can_change`).
-- The six built-in roles cannot be deleted.
+- The seven built-in roles cannot be deleted.
 
 ## Migrating from the legacy roles
 

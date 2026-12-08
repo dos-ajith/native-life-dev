@@ -14,7 +14,7 @@ class DocsAudience(enum.StrEnum):
     ADMIN = "admin"
     INDIVIDUAL = "individual"
     PROMOTER = "promoter"
-    DELIVERY_TEAM = "delivery-team"
+    DELIVERY_PARTNER = "delivery-partner"
     BUSINESS = "business"
     CLUB = "club"
 
@@ -108,10 +108,10 @@ AUDIENCES: dict[DocsAudience, AudienceDefinition] = {
         ),
         note=ALSO_INDIVIDUAL_NOTE,
     ),
-    DocsAudience.DELIVERY_TEAM: AudienceDefinition(
-        "Delivery Team",
+    DocsAudience.DELIVERY_PARTNER: AudienceDefinition(
+        "Delivery Partner",
         tags=frozenset({ApiTag.DELIVERY_COURIER, ApiTag.DELIVERY_VEHICLES}),
-        note="Endpoints for delivery team members (couriers).",
+        note="Endpoints for Delivery Partners (couriers).",
     ),
     DocsAudience.BUSINESS: AudienceDefinition(
         "Business / Service Provider",
@@ -149,7 +149,7 @@ def docs_index_description() -> str:
         [
             DocsAudience.INDIVIDUAL,
             DocsAudience.PROMOTER,
-            DocsAudience.DELIVERY_TEAM,
+            DocsAudience.DELIVERY_PARTNER,
             DocsAudience.BUSINESS,
             DocsAudience.CLUB,
         ]

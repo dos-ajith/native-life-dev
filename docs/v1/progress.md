@@ -4,17 +4,17 @@ Last updated: 2026-12-08
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 2, Promoter. **Done:** 16 of 52 tasks. Step 1 is complete.
+**Current step:** 3, Delivery Partner. **Done:** 19 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** PR-10, retire old deal settings.
+**Next:** DP-3, admin review.
 
 ## By role
 
 | Step | Role | Tasks | Done | State |
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
-| 2 | Promoter | 10 | 9 | In progress |
-| 3 | Delivery Partner | 18 | 0 | Not started |
+| 2 | Promoter | 10 | 10 | Done |
+| 3 | Delivery Partner | 18 | 2 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -45,14 +45,14 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | PR-7 | Nearest-Promoter publication requests | Done |
 | PR-8 | Review, edit and publish | Done |
 | PR-9 | Own business deals | Done |
-| PR-10 | Retire old deal settings | In progress |
+| PR-10 | Retire old deal settings | Done |
 
 ## Step 3: [Delivery Partner](03-delivery-partner/tasks.md)
 
 | Task | Title | Status |
 |---|---|---|
-| DP-1 | Role | Not started |
-| DP-2 | Own vehicle and documents | Not started |
+| DP-1 | Role | Done |
+| DP-2 | Own vehicle and documents | Done |
 | DP-3 | Admin review | Not started |
 | DP-4 | Delivery settings | Not started |
 | DP-5 | Go online / offline | Not started |
@@ -104,6 +104,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 
 ## Release notes
 
+- The role slug `delivery-team` is now `delivery-partner` and the Swagger page moved to `/docs/delivery-partner`; each server needs the migration and `python -m scripts.seed`.
 - Delivery Partner and route changes break the current mobile app and web admin endpoints; agree a cut-over with those teams.
 - In step 3, delivery matching changes (DP-7 onward) before per-km pay (DP-16) exists; release step 3 as a whole.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
@@ -140,3 +141,6 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-08 | PR-8 done: full test run has the same 49 failed and 77 errors as PR-7, and 5 more passes (the new tests). |
 | 2026-12-08 | PR-9 done: Q23 and Q24 answered; a Promoter's deal for someone else's business is always pinned to the business location (create, edit, submit); direct publish and owner review unchanged. Tested and run through the flow tester; full test run has the same 49 failed and 77 errors as PR-8, and 4 more passes. No migration or new endpoints. |
 | 2026-12-08 | PR-10 coded: the two old deal settings and `POST /deals/{id}/invitations/refresh` are removed; only a verified Promoter accepts; older invitations finish on their stored deadline. Deal tests and the flow tester pass. No migration; `python -m scripts.seed` deletes the two setting rows. Left before Done: compare the full test run with PR-9. |
+| 2026-12-08 | PR-10 done: full test run (four parallel shards) has the same 49 failed and 77 errors as PR-9, with the same names, and no test data reached the database. Step 2 complete. |
+| 2026-12-08 | DP-1 done: Q1 answered (rename); `delivery-team` is now `delivery-partner`, requestable and approved by a Super Admin; courier endpoints need the approved role. Tested and run through the flow tester; migration `e1c5b7a9d3f6` applied and `python -m scripts.seed` run. No new test failures with unit and integration run separately; `tests/integration/deals` and `test_deal_settings_parsing.py` on this machine are stale and could not run. |
+| 2026-12-08 | DP-2 done: Q25 and Q26 answered; each vehicle has a registration number, documents and a verification status, with upload, download and submit endpoints. Tested and run through the flow tester; migration `f4b8d2a6c9e1` applied to the local database. No new test failures. DP-3 adds approve and reject; DP-5 must pick which verified vehicle is in use. |

@@ -32,7 +32,7 @@ from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route import DeliveryRoute
 from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.delivery_settings import DeliverySettings
-from app.models.delivery_vehicle import DeliveryVehicle
+from app.models.delivery_vehicle import DeliveryVehicle, DeliveryVehicleDocument
 from app.models.device_token import DeviceToken
 from app.models.direct_message import DirectMessage
 from app.models.dues_payment import DuesPayment
@@ -168,6 +168,7 @@ __all__ = [
     "DeliveryRouteRun",
     "DeliverySettings",
     "DeliveryVehicle",
+    "DeliveryVehicleDocument",
     "DirectMessage",
     "HiddenDirectMessage",
     "Post",

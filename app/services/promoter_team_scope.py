@@ -13,8 +13,8 @@ def is_verified_promoter(user: User) -> bool:
     return any(role.slug == RoleSlug.PROMOTER for role in user.approved_roles)
 
 
-def is_delivery_team_member(user: User) -> bool:
-    return any(role.slug == RoleSlug.DELIVERY_TEAM for role in user.roles)
+def is_delivery_partner(user: User) -> bool:
+    return any(role.slug == RoleSlug.DELIVERY_PARTNER for role in user.approved_roles)
 
 
 class PromoterTeamScope:
@@ -29,11 +29,7 @@ class PromoterTeamScope:
 
     def team_member(self, promoter_id: UUID, member_id: UUID) -> User:
         member = self._users.get_by_id(member_id)
-        if (
-            member is None
-            or member.promoter_id != promoter_id
-            or not is_delivery_team_member(member)
-        ):
+        if member is None or member.promoter_id != promoter_id or not is_delivery_partner(member):
             raise NotFoundError(DeliveryTeamMessages.MEMBER_NOT_FOUND)
         return member
 
@@ -41,5 +37,5 @@ class PromoterTeamScope:
         return [
             member
             for member in self._users.list_by_promoter(promoter_id)
-            if is_delivery_team_member(member)
+            if is_delivery_partner(member)
         ]

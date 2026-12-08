@@ -98,8 +98,6 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.PUBLICATION_SETTINGS_VIEW,
 )
 
-DELIVERY_TEAM_PERMISSIONS = (PermissionName.POST_VIEW, PermissionName.PAGE_READ)
-
 ROLE_DEFINITIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     RoleSlug.SUPER_ADMIN: (RoleName.SUPER_ADMIN, ALL_PERMISSION_NAMES),
     RoleSlug.NATIVE_ADMIN: (RoleName.NATIVE_ADMIN, NATIVE_ADMIN_PERMISSIONS),
@@ -121,7 +119,7 @@ ROLE_DEFINITIONS: dict[str, tuple[str, tuple[str, ...]]] = {
         RoleName.BUSINESS_SERVICE_PROVIDER,
         (*MOBILE_ACCOUNT_PERMISSIONS, PermissionName.BUSINESS_CREATE),
     ),
-    RoleSlug.DELIVERY_TEAM: (RoleName.DELIVERY_TEAM, DELIVERY_TEAM_PERMISSIONS),
+    RoleSlug.DELIVERY_PARTNER: (RoleName.DELIVERY_PARTNER, MOBILE_ACCOUNT_PERMISSIONS),
 }
 
 ROLE_USERS: dict[str, tuple[str, UserType, tuple[str, ...]]] = {

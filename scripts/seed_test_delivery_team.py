@@ -271,8 +271,9 @@ def seed_test_delivery_team() -> None:
                     _email(f"{seed.key}.courier{number}"),
                     f"{seed.first_name} courier",
                     str(number),
-                    RoleSlug.DELIVERY_TEAM,
+                    RoleSlug.DELIVERY_PARTNER,
                     promoter_id=promoter.id,
+                    verified=True,
                 )
                 for number in range(1, TEAM_MEMBERS_PER_PROMOTER + 1)
             ]

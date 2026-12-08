@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.messages import DeliveryVehicleMessages
+from app.core.storage import delete_private_document
 from app.models.delivery_vehicle import DeliveryVehicle
 from app.models.user import User
 from app.repositories.delivery_vehicle_repository import DeliveryVehicleRepository
@@ -17,6 +18,7 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.promoter_team_scope import PromoterTeamScope
 
 ENTITY_TYPE = "delivery_vehicle"
+REVIEWED_FIELDS = frozenset({"vehicle_type", "registration_number"})
 
 
 def _full_name(user: User) -> str:
@@ -84,8 +86,14 @@ class DeliveryVehicleService:
     ) -> DeliveryVehicle:
         vehicle = self.get_owned(vehicle_id, actor)
         changes = payload.model_dump(exclude_none=True)
+        needs_review = any(
+            field in REVIEWED_FIELDS and getattr(vehicle, field) != value
+            for field, value in changes.items()
+        )
         for field, value in changes.items():
             setattr(vehicle, field, value)
+        if needs_review:
+            vehicle.require_new_review()
         self._vehicles.commit()
         self._activity_logs.log(
             actor=actor,
@@ -100,8 +108,11 @@ class DeliveryVehicleService:
         vehicle = self.get_owned(vehicle_id, actor)
         if self._vehicles.is_used_by_route(vehicle_id):
             raise ConflictError(DeliveryVehicleMessages.IN_USE)
+        storage_paths = [document.storage_path for document in vehicle.documents]
         self._vehicles.delete(vehicle)
         self._vehicles.commit()
+        for storage_path in storage_paths:
+            delete_private_document(storage_path)
         self._activity_logs.log(
             actor=actor,
             action=ActivityAction.DELIVERY_VEHICLE_DELETED,

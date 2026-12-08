@@ -5259,7 +5259,7 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
   const placeRider = (point, updatedAt) => {
     const latLng = toLatLng(point);
     if (riderMarker) riderMarker.setLatLng(latLng);
-    else riderMarker = L.marker(latLng, { icon: RIDER_ICON, zIndexOffset: RIDER_Z_INDEX }).addTo(map).bindTooltip('Delivery team', { permanent: true, direction: 'bottom' });
+    else riderMarker = L.marker(latLng, { icon: RIDER_ICON, zIndexOffset: RIDER_Z_INDEX }).addTo(map).bindTooltip('Delivery Partner', { permanent: true, direction: 'bottom' });
     riderStatus.textContent = `Delivery team location updated ${formatDate(updatedAt)}`;
   };
   if (delivery.rider_location) {
@@ -5776,6 +5776,42 @@ function routeMap(start, end, radiusInput) {
 }
 
 const VEHICLE_TYPES = ['bicycle', 'bike', 'auto', 'van', 'truck'];
+const VEHICLE_DOCUMENTS = ['driving_licence', 'registration_certificate', 'insurance'];
+
+function vehicleDocumentRow(vehicle, kind, run) {
+  const uploaded = vehicle.documents.find((item) => item.document_type === kind);
+  const path = `/me/delivery-vehicles/${vehicle.id}/documents/${kind}`;
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf' });
+  file.onchange = () => run(() => api('PUT', path, { form: formOf({ file: file.files[0] }) }));
+  return h('div', { style: 'margin-top:8px' },
+    h('label', { textContent: `${kind.replaceAll('_', ' ')}: ${uploaded ? uploaded.file_name : 'not uploaded'}` }),
+    file,
+    uploaded ? h('button', { type: 'button', textContent: 'Open file', onclick: () => downloadFile(path) }) : '');
+}
+
+function vehicleVerification(vehicle, run) {
+  const number = h('input', { type: 'text', placeholder: 'Registration number', value: vehicle.registration_number || '' });
+  const motor = vehicle.vehicle_type !== 'bicycle';
+  const canSubmit = ['unsubmitted', 'rejected'].includes(vehicle.verification_status);
+  return h('div', {},
+    h('div', { className: 'meta', textContent: `Verification: ${vehicle.verification_status}` }),
+    vehicle.rejection_reason ? h('div', { className: 'err', textContent: `Rejected: ${vehicle.rejection_reason}` }) : '',
+    vehicle.missing_documents.length ? h('div', { className: 'hint', textContent: `Missing: ${vehicle.missing_documents.join(', ')}` }) : '',
+    motor ? h('div', { className: 'row', style: 'margin-top:8px' },
+      number,
+      h('span', { className: 'fit' }, h('button', {
+        type: 'button',
+        textContent: 'Save number',
+        onclick: () => run(() => api('PATCH', `/me/delivery-vehicles/${vehicle.id}`, { json: { registration_number: number.value } })),
+      }))) : h('div', { className: 'hint', textContent: 'A bicycle needs no documents.' }),
+    ...(motor ? VEHICLE_DOCUMENTS.map((kind) => vehicleDocumentRow(vehicle, kind, run)) : []),
+    canSubmit ? h('button', {
+      className: 'primary',
+      type: 'button',
+      textContent: 'Send for verification',
+      onclick: () => run(() => api('POST', `/me/delivery-vehicles/${vehicle.id}/submit`)),
+    }) : '');
+}
 
 function vehicleCard(vehicle, reload) {
   const message = h('div', { className: 'err' });
@@ -5788,6 +5824,7 @@ function vehicleCard(vehicle, reload) {
   return h('div', { className: 'card' },
     h('strong', { textContent: vehicle.name }),
     h('div', { className: 'meta', textContent: `${vehicle.vehicle_type} · ${vehicle.is_active ? 'active' : 'inactive'}` }),
+    vehicleVerification(vehicle, run),
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
       h('button', {
         type: 'button',
@@ -5806,19 +5843,21 @@ function vehicleCard(vehicle, reload) {
 
 function vehicleCreateScreen(onBack = () => homeScreen('profile')) {
   const type = h('select', {}, VEHICLE_TYPES.map((value) => h('option', { value, textContent: value })));
-  const name = h('input', { type: 'text', placeholder: 'e.g. KL-01 Honda Activa', required: true });
+  const name = h('input', { type: 'text', placeholder: 'e.g. Honda Activa', required: true });
+  const number = h('input', { type: 'text', placeholder: 'e.g. KL 01 AB 1234' });
   const error = h('div', { className: 'err' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Add vehicle' });
   const el = h('form', {},
     h('div', {}, h('label', { textContent: 'Vehicle type *' }), type),
-    h('div', {}, h('label', { textContent: 'Name / registration *' }), name),
+    h('div', {}, h('label', { textContent: 'Name *' }), name),
+    h('div', {}, h('label', { textContent: 'Registration number (not for bicycles)' }), number),
     button,
     error);
   el.onsubmit = async (event) => {
     event.preventDefault();
     error.textContent = '';
     button.disabled = true;
-    const res = await api('POST', '/me/delivery-vehicles', { json: { vehicle_type: type.value, name: name.value } });
+    const res = await api('POST', '/me/delivery-vehicles', { json: { vehicle_type: type.value, name: name.value, registration_number: number.value.trim() || null } });
     button.disabled = false;
     if (!res.ok) {
       error.textContent = errorText(res);
@@ -6163,12 +6202,12 @@ async function routeCreateScreen() {
   if (team.ok) team.data.forEach((member) => courier.append(h('option', { value: member.id, textContent: `${member.first_name} ${member.last_name}` })));
 }
 
-const DELIVERY_TEAM_ROLE_SLUG = 'delivery-team';
+const DELIVERY_PARTNER_ROLE_SLUG = 'delivery-partner';
 const DELIVERY_TEAM_CREATE_PERMISSION = 'delivery_team.create';
 const REQUEST_STATUS_FILTERS = ['', 'requested', 'accepted', 'delivered', 'failed', 'awaiting_payment', 'rejected', 'expired', 'cancelled'];
 
-function isDeliveryTeamMember(user) {
-  return user.roles.some((role) => role.slug === DELIVERY_TEAM_ROLE_SLUG);
+function isDeliveryPartner(user) {
+  return user.roles.some((role) => role.slug === DELIVERY_PARTNER_ROLE_SLUG);
 }
 
 const FEE_STEP = '0.01';
@@ -6411,7 +6450,7 @@ async function courierScreen() {
   const summaryRange = dateRangeFilter(() => courierSummary(summaryBox, summaryRange.params()));
   const action = (text, onclick) => h('button', { className: 'option', type: 'button', textContent: text, onclick });
   screenOf(
-    h('div', { className: 'row' }, h('h2', { textContent: 'Delivery team', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Log out', onclick: logout }))),
+    h('div', { className: 'row' }, h('h2', { textContent: 'Delivery Partner', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Log out', onclick: logout }))),
     h('div', { className: 'meta', textContent: `${me.first_name} ${me.last_name} · ${me.roles.map((role) => role.name).join(', ')}` }),
     profileBox,
     h('h3', { textContent: 'Summary', style: 'margin:12px 0 4px' }),
@@ -6436,7 +6475,7 @@ async function courierScreen() {
     h('div', { className: 'meta', textContent: [profile.email, profile.phone].filter(Boolean).join(' · ') }),
     h('div', { className: 'meta', textContent: profile.promoter ? `Promoter: ${profile.promoter.name}${profile.promoter.phone ? ` · ${profile.promoter.phone}` : ''}` : 'No Promoter linked' }),
     h('div', { className: 'meta', textContent: profile.vehicle ? `Assigned vehicle: ${profile.vehicle.name} (${profile.vehicle.vehicle_type}) · ${profile.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle assigned yet' }),
-    h('div', { className: 'meta', textContent: profile.courier_pay_per_delivery != null ? `Pay per delivery: ${profile.courier_pay_per_delivery}` : 'Pay per delivery: not set by your promoter' })));
+    h('div', { className: 'meta', textContent: profile.courier_pay_per_delivery != null ? `Pay per delivery: ${profile.courier_pay_per_delivery}` : 'Pay per delivery: not set' })));
 }
 
 async function courierRoutesScreen(onBack = courierScreen) {
@@ -9136,7 +9175,7 @@ async function route() {
   realtimeConnect();
   resumePush();
   if (isAdmin(user)) return adminScreen();
-  if (isDeliveryTeamMember(user)) return courierScreen();
+  if (isDeliveryPartner(user)) return courierScreen();
   if (!user.date_of_birth && !session.skipProfile) return profileScreen();
   if (user.account_role && !user.account_role.selection_completed) return roleScreen();
   if (!(user.native_places || []).length && !session.skipNative) return nativeScreen();

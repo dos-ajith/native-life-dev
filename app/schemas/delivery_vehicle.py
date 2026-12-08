@@ -4,23 +4,32 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models.delivery_vehicle import VEHICLE_NAME_LENGTH, VehicleType
+from app.models.delivery_vehicle import (
+    REGISTRATION_NUMBER_LENGTH,
+    VEHICLE_NAME_LENGTH,
+    VehicleDocumentType,
+    VehicleType,
+    VehicleVerificationStatus,
+)
 from app.schemas.base import BaseReadSchema
 from app.schemas.validators import NonBlankStr
 
 VehicleName = Annotated[NonBlankStr, Field(max_length=VEHICLE_NAME_LENGTH)]
+RegistrationNumber = Annotated[NonBlankStr, Field(max_length=REGISTRATION_NUMBER_LENGTH)]
 
 
 class DeliveryVehicleCreate(BaseModel):
     vehicle_type: VehicleType
     name: VehicleName
     is_active: bool = True
+    registration_number: RegistrationNumber | None = None
 
 
 class DeliveryVehicleUpdate(BaseModel):
     vehicle_type: VehicleType | None = None
     name: VehicleName | None = None
     is_active: bool | None = None
+    registration_number: RegistrationNumber | None = None
 
 
 class DeliveryVehicleRead(BaseReadSchema):
@@ -30,6 +39,23 @@ class DeliveryVehicleRead(BaseReadSchema):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class VehicleDocumentRead(BaseReadSchema):
+    id: UUID
+    document_type: VehicleDocumentType
+    file_name: str
+    content_type: str
+    file_size_bytes: int
+    updated_at: datetime
+
+
+class OwnDeliveryVehicleRead(DeliveryVehicleRead):
+    registration_number: str | None
+    verification_status: VehicleVerificationStatus
+    rejection_reason: str | None
+    documents: list[VehicleDocumentRead]
+    missing_documents: list[VehicleDocumentType]
 
 
 class TeamVehicleRead(DeliveryVehicleRead):

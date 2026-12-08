@@ -33,6 +33,7 @@ BUSINESS_DOCUMENTS_SUBDIR = "business_documents"
 AADHAAR_DOCUMENTS_SUBDIR = "aadhaar_documents"
 DEAL_IMAGES_SUBDIR = "deal_images"
 DELIVERY_PROOFS_SUBDIR = "delivery_proofs"
+VEHICLE_DOCUMENTS_SUBDIR = "vehicle_documents"
 MAX_DELIVERY_PROOF_BYTES = 10 * 1024 * 1024
 ALLOWED_DELIVERY_PROOF_TYPES = ALLOWED_PROFILE_IMAGE_TYPES
 CONTENT_TYPE_ALIASES = {"image/jpg": "image/jpeg", "image/pjpeg": "image/jpeg"}
@@ -260,6 +261,10 @@ def save_business_document(file: UploadFile, private_upload_dir: str) -> tuple[s
 
 def save_aadhaar_document(file: UploadFile, private_upload_dir: str) -> tuple[str, str, int]:
     return _save_private_document(file, private_upload_dir, AADHAAR_DOCUMENTS_SUBDIR)
+
+
+def save_vehicle_document(file: UploadFile, private_upload_dir: str) -> tuple[str, str, int]:
+    return _save_private_document(file, private_upload_dir, VEHICLE_DOCUMENTS_SUBDIR)
 
 
 def save_delivery_proof(file: UploadFile, private_upload_dir: str) -> str:

@@ -57,7 +57,7 @@ class ApiTag:
     DELIVERY_REQUESTS = "1.8 Delivery · Requests & Stops"
     DELIVERY_TRACKING = "1.8 Delivery · Live Tracking"
     DELIVERY_CUSTOMER = "1.8 Delivery · Customer Delivery"
-    DELIVERY_COURIER = "1.8 Delivery · Courier (Delivery Team)"
+    DELIVERY_COURIER = "1.8 Delivery · Courier (Delivery Partner)"
     CATEGORIES = "1.9 Categories"
     CHAT_MESSAGES = "1.10 Chat · Messages"
     CHAT_BLOCKED_USERS = "1.10 Chat · Blocked Users"

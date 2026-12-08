@@ -170,6 +170,19 @@ Enum vehicle_type {
   "truck"
 }
 
+Enum vehicle_verification_status {
+  "unsubmitted"
+  "pending"
+  "verified"
+  "rejected"
+}
+
+Enum vehicle_document_type {
+  "driving_licence"
+  "registration_certificate"
+  "insurance"
+}
+
 Enum deal_invitation_status {
   "invited"
   "accepted"
@@ -1266,12 +1279,31 @@ Table delivery_vehicles {
   vehicle_type vehicle_type [not null]
   name varchar(100) [not null]
   is_active boolean [not null]
+  registration_number varchar(20)
+  verification_status vehicle_verification_status [not null, default: 'unsubmitted']
+  rejection_reason text
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
 
   indexes {
     user_id [name: "ix_delivery_vehicles_user_id"]
+  }
+}
+
+Table delivery_vehicle_documents {
+  vehicle_id uuid [not null]
+  document_type vehicle_document_type [not null]
+  file_name varchar(255) [not null]
+  content_type varchar(100) [not null]
+  file_size_bytes integer [not null]
+  storage_path varchar(1024) [not null]
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (vehicle_id, document_type) [unique, name: "uq_delivery_vehicle_documents_vehicle_id_type"]
   }
 }
 
@@ -2334,6 +2366,7 @@ Ref: posts.removed_by >? users.id [delete: set null]
 Ref: posts.user_id > users.id [delete: cascade]
 Ref: delivery_settings.user_id > users.id [delete: cascade]
 Ref: delivery_vehicles.user_id > users.id [delete: cascade]
+Ref: delivery_vehicle_documents.vehicle_id > delivery_vehicles.id [delete: cascade]
 Ref: delivery_routes.user_id > users.id [delete: cascade]
 Ref: delivery_routes.village_id > gis_villages.id [delete: restrict]
 Ref: delivery_routes.vehicle_id >? delivery_vehicles.id [delete: set null]

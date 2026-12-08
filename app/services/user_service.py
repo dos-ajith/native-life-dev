@@ -25,6 +25,7 @@ from app.models.role import Role
 from app.models.user import User, UserGender, UserStatus, UserType
 from app.repositories.role_repository import RoleRepository
 from app.repositories.user_repository import UserDiscoveryRow, UserProfileRow, UserRepository
+from app.repositories.user_role_assignment_repository import UserRoleAssignmentRepository
 from app.schemas.pagination import PaginationParams
 from app.schemas.user import (
     UserCreate,
@@ -58,6 +59,7 @@ class UserService:
         self._db = db
         self._users = UserRepository(db)
         self._roles = RoleRepository(db)
+        self._assignments = UserRoleAssignmentRepository(db)
         self._activity_logs = ActivityLogService(db)
 
     def create(
@@ -103,7 +105,7 @@ class UserService:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> User:
-        role = self._roles.get_by_slug(RoleSlug.DELIVERY_TEAM)
+        role = self._roles.get_by_slug(RoleSlug.DELIVERY_PARTNER)
         if role is None:
             raise ServiceUnavailableError(DeliveryTeamMessages.ROLE_MISSING)
         user = self._create(
@@ -113,6 +115,7 @@ class UserService:
             created_by=acting_user.id,
             promoter_id=promoter_id,
             email_verified_at=app_now(),
+            approved_role=role,
         )
         self._activity_logs.log(
             actor=acting_user,
@@ -206,6 +209,7 @@ class UserService:
         upload_dir: str | None = None,
         promoter_id: UUID | None = None,
         email_verified_at: datetime | None = None,
+        approved_role: Role | None = None,
     ) -> User:
         if self._users.get_by_email(payload.email) is not None:
             raise BusinessRuleError(UserMessages.EMAIL_TAKEN)
@@ -231,7 +235,18 @@ class UserService:
             email_verified_at=email_verified_at,
             profile_image_url=profile_image_url,
         )
-        return self._users.add(user)
+        if approved_role is None:
+            return self._users.add(user)
+        return self._add_approved(user, approved_role)
+
+    def _add_approved(self, user: User, role: Role) -> User:
+        approved_at = app_now()
+        user.account_role_selected_at = approved_at
+        self._users.stage(user)
+        assignment = self._assignments.get_for_update(user.id, role.id)
+        assert assignment is not None
+        assignment.verified_at = approved_at
+        return self._users.save(user)
 
     def get(self, user_id: UUID) -> User:
         user = self._users.get_by_id(user_id)
