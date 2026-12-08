@@ -120,3 +120,21 @@ Owners creating a deal for their own business can still choose another pin. A bu
 | When | Call | Send |
 |---|---|---|
 | Promoter picks a business with `is_mine: false` (from `GET /deals/promotable-businesses`) | `POST /deals` | no pickup coordinates needed; hide or lock the map pin and show the pin from the response. If submit says to pin the location, the business has none, so let the Promoter pin it |
+
+## PR-10: Retire old deal settings
+
+Base `/api/v1`, Bearer token. One endpoint is removed. No new endpoints, fields or errors.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals/{deal_id}/invitations/refresh` | **removed**; it now returns 404. This replaces the PR-7 note on it |
+
+Deals submitted before PR-7 are unchanged otherwise: their invitations stay in `GET /me/deal-invitations` and can be accepted or declined until `expires_at`.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Creator views a `pending_acceptance` deal | — | remove the "Refresh invitations" button, including for older deals |

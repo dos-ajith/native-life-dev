@@ -2,12 +2,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import (
-    AuthorizationError,
-    ConflictError,
-    NotFoundError,
-    ServiceUnavailableError,
-)
+from app.core.exceptions import AuthorizationError, ConflictError, NotFoundError
 from app.core.messages import DealMessages
 from app.core.permissions import PermissionName
 from app.models.deal import Deal, DealStatus
@@ -20,7 +15,6 @@ from app.repositories.deal_repository import DealRepository
 from app.repositories.offer_repository import OfferRepository
 from app.repositories.user_native_place_repository import UserNativePlaceRepository
 from app.services.authorization_service import has_permission
-from app.services.deal_eligibility_service import DealEligibilityService
 from app.services.deal_expiry_service import deal_clock_now
 
 
@@ -43,7 +37,6 @@ class DealAccessPolicy:
         self._offers = OfferRepository(db)
         self._participants = DealParticipantRepository(db)
         self._places = UserNativePlaceRepository(db)
-        self._eligibility = DealEligibilityService(db)
 
     def ensure_can_view(self, deal: Deal, viewer: User) -> None:
         if not self.can_view(deal, viewer):
@@ -104,8 +97,4 @@ class DealAccessPolicy:
             return False
         if deal.status != DealStatus.PENDING_ACCEPTANCE:
             return False
-        try:
-            role_ids = self._eligibility.accepting_role_ids()
-        except ServiceUnavailableError:
-            return False
-        return self._eligibility.is_eligible(deal, viewer, role_ids)
+        return self._invitations.is_eligible(deal.id, deal.created_by, viewer.id)

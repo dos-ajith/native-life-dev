@@ -322,7 +322,6 @@ class DealMessages:
     CLOSED = "Deal closed"
     UNPUBLISHED = "Deal unpublished and moved back to draft"
     SUBMITTED = "Deal submitted for acceptance"
-    INVITATIONS_REFRESHED = "Deal invitations refreshed"
     INVITATIONS_RETRIEVED = "Deal invitations retrieved"
     ACCEPTED_LIST_RETRIEVED = "Accepted deals retrieved"
     ACCEPTED = "Deal accepted and published"
@@ -391,24 +390,11 @@ class DealMessages:
     PROMOTABLE_BUSINESSES_RETRIEVED = "Businesses you can create deals for retrieved"
     PRIMARY_NATIVE_REQUIRED = "Set your primary native place before creating or submitting a deal"
     SECONDARY_NATIVE_NOT_SET = "You have not set a secondary native place"
-    ACCEPTANCE_NOT_CONFIGURED = "Deal acceptance is not configured. Please contact support."
     NOT_ACCEPTOR = "Your account role cannot accept deals"
     NOT_ELIGIBLE = "You are not eligible to accept this deal"
     INVITATION_NOT_FOUND = "You have not been invited to accept this deal"
     INVITATION_CLOSED = "This invitation is no longer open"
-    INVITATIONS_REPLACED_BY_OFFERS = (
-        "This deal is offered to one nearby Promoter at a time, so invitations cannot be refreshed"
-    )
     NO_PROMOTER_NEARBY = "No Promoter nearby could take this deal, so it is back in your drafts"
-    ACCEPTING_ROLES_INVALID = "deal_accepting_roles must be a JSON array of role slugs"
-    ACCEPTING_ROLES_COUNT = "deal_accepting_roles must contain exactly {limit} role"
-    ACCEPTING_ROLE_UNKNOWN = "Role '{slug}' does not exist"
-    ACCEPTING_ROLE_NOT_VERIFIABLE = (
-        "Role '{slug}' has no verification workflow and cannot be used to accept deals"
-    )
-    ACCEPTANCE_TIMEOUT_INVALID = (
-        "deal_acceptance_timeout_hours must be a whole number between {minimum} and {maximum}"
-    )
     ORDER_PLACED = "Order placed"
     ITEM_NAME_REQUIRED = "Each item needs a name unless it references a product"
     PRODUCT_DEAL_PRICE_REQUIRED = "Product items need a deal_price"

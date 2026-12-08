@@ -19,7 +19,6 @@ from app.schemas.setting import SettingCreate, SettingUpdate
 from app.services.activity_log_service import ActivityLogService
 from app.services.app_formatting_service import refresh_datetime_formats
 from app.services.app_timezone_service import refresh_app_timezone
-from app.services.deal_settings_service import DEAL_SETTING_KEYS, DealSettingsService
 from app.services.delivery_access_service import (
     DELIVERY_SETTINGS_ROLES_SETTING_KEY,
     DeliveryAccessService,
@@ -98,9 +97,7 @@ class SettingService:
         self._log(actor, ActivityAction.SETTING_DELETED, setting_id, {"key": key})
 
     def _ensure_valid_value(self, key: str, value: str | None) -> None:
-        if key in DEAL_SETTING_KEYS:
-            DealSettingsService(self._db).ensure_valid(key, value)
-        elif key == DELIVERY_SETTINGS_ROLES_SETTING_KEY:
+        if key == DELIVERY_SETTINGS_ROLES_SETTING_KEY:
             DeliveryAccessService(self._db).ensure_valid(value)
         elif key in DELIVERY_TIMEOUT_SETTING_KEYS:
             DeliveryTimeoutService(self._db).ensure_valid(key, value)

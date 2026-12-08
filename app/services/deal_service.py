@@ -77,7 +77,7 @@ class DealContentValidator:
         business = self._businesses.get_active(business_id)
         if business.owner_id == actor.id:
             return business
-        if not self._eligibility.holds_accepting_role(actor):
+        if not self._eligibility.is_verified_promoter(actor):
             raise AuthorizationError(DealMessages.BUSINESS_NOT_OWNED)
         promoter_place = self._places.get_by_slot(actor.id, NativePlaceSlot.PRIMARY)
         owner_place = self._places.get_by_slot(business.owner_id, NativePlaceSlot.PRIMARY)

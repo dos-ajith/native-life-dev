@@ -126,17 +126,6 @@ def submit_deal(
     )
 
 
-@router.post("/{deal_id}/invitations/refresh", response_model=SuccessResponse[DealSubmissionRead])
-def refresh_deal_invitations(
-    deal_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
-) -> SuccessResponse[DealSubmissionRead]:
-    result = DealSubmissionService(db).refresh_invitations(deal_id, current_user)
-    return SuccessResponse(
-        message=DealMessages.INVITATIONS_REFRESHED,
-        data=DealSubmissionRead(deal=result.deal, invited_count=result.invited_count),
-    )
-
-
 @router.post("/{deal_id}/cancel", response_model=SuccessResponse[DealRead])
 def cancel_deal(
     deal_id: UUID, db: DbSessionDep, registry: PluginRegistryDep, current_user: CurrentActiveUserDep

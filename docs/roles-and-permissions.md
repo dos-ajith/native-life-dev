@@ -120,14 +120,14 @@ permission, which only Super Admin has.
 
 ## Deal acceptance
 
-Who may accept or decline a submitted deal is not a permission. It is the
-`deal_accepting_roles` setting (a JSON array of one role slug, seeded as
-`["promoter"]`), and only roles with a verification workflow (promoter,
-club-community, business-service-provider) can be configured. An accepting user
-must hold that role with completed verification (`user_has_roles.verified_at`),
-be active, have the deal's village as their primary native place, not be the
-deal's creator, and hold an open invitation for it — rechecked on every accept
-or decline. Creating deals (`deal.create`) is independent of this setting.
+Who may accept or decline a submitted deal is not a permission. Only a verified
+Promoter (`user_has_roles.verified_at`) may. A submitted deal is offered to one
+nearby Promoter at a time, and only that Promoter can answer. Deals submitted
+before one-at-a-time requests keep their invitations until their
+`acceptance_deadline`; an invitee must still be active, have the deal's village as
+their primary native place, not be the deal's creator and hold an open
+invitation, rechecked on every accept or decline. Creating deals (`deal.create`)
+is independent of this rule.
 
 ## Verification review
 

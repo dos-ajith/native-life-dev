@@ -1,30 +1,28 @@
 from collections.abc import Sequence
 from datetime import datetime
-from typing import cast
 from uuid import UUID
 
-from sqlalchemy import Select, Table, Uuid, and_, delete, exists, func, literal, select, update
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy import Select, and_, delete, exists, select, update
 from sqlalchemy.orm import QueryableAttribute, Session
 
+from app.core.permissions import RoleSlug
 from app.models.deal import Deal, DealStatus
 from app.models.deal_invitation import DealInvitation, DealInvitationStatus
 from app.models.deal_native import DealNative
+from app.models.role import Role
 from app.models.user import User, UserStatus
 from app.models.user_has_role import UserRoleAssignment
 from app.models.user_native_place import NativePlaceSlot, UserNativePlace
 
-_invitations = cast(Table, DealInvitation.__table__)
 
-
-def _eligible_users(
+def _eligible_promoters(
     deal_id: UUID | QueryableAttribute[UUID],
     creator_id: UUID | QueryableAttribute[UUID],
-    role_ids: Sequence[UUID],
-) -> Select[UUID, UUID]:
+) -> Select[UUID]:
     return (
-        select(User.id.label("user_id"), UserRoleAssignment.role_id.label("role_id"))
+        select(User.id)
         .join(UserRoleAssignment, UserRoleAssignment.user_id == User.id)
+        .join(Role, Role.id == UserRoleAssignment.role_id)
         .join(
             UserNativePlace,
             and_(
@@ -35,7 +33,7 @@ def _eligible_users(
         .join(DealNative, DealNative.village_id == UserNativePlace.village_id)
         .where(
             DealNative.deal_id == deal_id,
-            UserRoleAssignment.role_id.in_(role_ids),
+            Role.slug == RoleSlug.PROMOTER,
             UserRoleAssignment.verified_at.is_not(None),
             User.deleted_at.is_(None),
             User.status == UserStatus.ACTIVE,
@@ -47,32 +45,6 @@ def _eligible_users(
 class DealInvitationRepository:
     def __init__(self, db: Session) -> None:
         self._db = db
-
-    def invite_eligible(
-        self, deal_id: UUID, creator_id: UUID, role_ids: Sequence[UUID]
-    ) -> list[UUID]:
-        eligible = (
-            _eligible_users(deal_id, creator_id, role_ids)
-            .ext(distinct_on(User.id))
-            .order_by(User.id, UserRoleAssignment.role_id)
-            .subquery()
-        )
-        statement = (
-            insert(_invitations)
-            .from_select(
-                ["id", "deal_id", "user_id", "role_id", "status"],
-                select(
-                    func.gen_random_uuid(),
-                    literal(deal_id, Uuid()),
-                    eligible.c.user_id,
-                    eligible.c.role_id,
-                    literal(DealInvitationStatus.INVITED, _invitations.c.status.type),
-                ),
-            )
-            .on_conflict_do_nothing(index_elements=["deal_id", "user_id"])
-            .returning(_invitations.c.user_id)
-        )
-        return list(self._db.execute(statement).scalars())
 
     def add_accepted(self, deal_id: UUID, user_id: UUID, role_id: UUID, now: datetime) -> None:
         self._db.add(
@@ -86,10 +58,8 @@ class DealInvitationRepository:
         )
         self._db.flush()
 
-    def is_eligible(
-        self, deal_id: UUID, creator_id: UUID, user_id: UUID, role_ids: Sequence[UUID]
-    ) -> bool:
-        candidates = _eligible_users(deal_id, creator_id, role_ids).where(User.id == user_id)
+    def is_eligible(self, deal_id: UUID, creator_id: UUID, user_id: UUID) -> bool:
+        candidates = _eligible_promoters(deal_id, creator_id).where(User.id == user_id)
         return bool(self._db.scalar(select(exists(candidates))))
 
     def get_for_user(self, deal_id: UUID, user_id: UUID) -> DealInvitation | None:
@@ -117,40 +87,14 @@ class DealInvitationRepository:
             )
         )
 
-    def list_unnotified(self, deal_id: UUID) -> list[DealInvitation]:
-        return list(
-            self._db.scalars(
-                select(DealInvitation)
-                .where(
-                    DealInvitation.deal_id == deal_id,
-                    DealInvitation.status == DealInvitationStatus.INVITED,
-                    DealInvitation.notified_at.is_(None),
-                )
-                .order_by(DealInvitation.created_at, DealInvitation.id)
-            )
-        )
-
-    def claim_for_notification(self, invitation_id: UUID, now: datetime) -> bool:
-        result = self._db.execute(
-            update(DealInvitation)
-            .where(DealInvitation.id == invitation_id, DealInvitation.notified_at.is_(None))
-            .values(notified_at=now)
-            .returning(DealInvitation.id)
-            .execution_options(synchronize_session=False)
-        )
-        self._db.commit()
-        return result.first() is not None
-
-    def list_open_for_user(
-        self, user_id: UUID, role_ids: Sequence[UUID], now: datetime
-    ) -> list[DealInvitation]:
+    def list_open_for_user(self, user_id: UUID, now: datetime) -> list[DealInvitation]:
         conditions = [
             DealInvitation.user_id == user_id,
             DealInvitation.status == DealInvitationStatus.INVITED,
             Deal.status == DealStatus.PENDING_ACCEPTANCE,
             Deal.deleted_at.is_(None),
             Deal.acceptance_deadline > now,
-            exists(_eligible_users(Deal.id, Deal.created_by, role_ids).where(User.id == user_id)),
+            exists(_eligible_promoters(Deal.id, Deal.created_by).where(User.id == user_id)),
         ]
         invitations = self._db.scalars(
             select(DealInvitation)

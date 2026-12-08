@@ -45,7 +45,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | PR-7 | Nearest-Promoter publication requests | Done |
 | PR-8 | Review, edit and publish | Done |
 | PR-9 | Own business deals | Done |
-| PR-10 | Retire old deal settings | Not started |
+| PR-10 | Retire old deal settings | In progress |
 
 ## Step 3: [Delivery Partner](03-delivery-partner/tasks.md)
 
@@ -139,3 +139,4 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-08 | PR-8 coded: Q20 to Q22 answered; accepting an offer holds the deal `in_review`, the Promoter switches route delivery and publishes (`PUT /deals/{id}/route-delivery`, `POST /deals/{id}/publish`). New tests pass and the flow was run through the flow tester; migration `d4a9f6b2e8c1` applied to the local database. Left before Done: compare the full test run with PR-7. Not covered: no admin way to release a deal stuck in review. |
 | 2026-12-08 | PR-8 done: full test run has the same 49 failed and 77 errors as PR-7, and 5 more passes (the new tests). |
 | 2026-12-08 | PR-9 done: Q23 and Q24 answered; a Promoter's deal for someone else's business is always pinned to the business location (create, edit, submit); direct publish and owner review unchanged. Tested and run through the flow tester; full test run has the same 49 failed and 77 errors as PR-8, and 4 more passes. No migration or new endpoints. |
+| 2026-12-08 | PR-10 coded: the two old deal settings and `POST /deals/{id}/invitations/refresh` are removed; only a verified Promoter accepts; older invitations finish on their stored deadline. Deal tests and the flow tester pass. No migration; `python -m scripts.seed` deletes the two setting rows. Left before Done: compare the full test run with PR-9. |

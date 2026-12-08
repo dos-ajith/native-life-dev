@@ -22,7 +22,6 @@ from app.schemas.deal import DealInvitationRead, DealRead
 from app.schemas.pagination import PaginationParams
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import get_deal
-from app.services.deal_eligibility_service import DealEligibilityService
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
 from app.services.deal_publication_search import DealPublicationSearch
 from app.services.notification_service import NotificationService
@@ -40,7 +39,6 @@ class DealAcceptanceService:
         self._offer_records = OfferRepository(db)
         self._offers = OfferService(db)
         self._search = DealPublicationSearch(db, publisher)
-        self._eligibility = DealEligibilityService(db)
         self._expiry = DealExpiryService(db, publisher)
         self._notifications = NotificationService(db, publisher)
         self._activity_logs = ActivityLogService(db)
@@ -51,9 +49,7 @@ class DealAcceptanceService:
         self._expiry.expire_overdue()
         now = deal_clock_now()
         offers = self._offer_records.list_pending_for_candidate(KIND, viewer.id, now)
-        invitations = self._invitations.list_open_for_user(
-            viewer.id, self._eligibility.accepting_role_ids(), now
-        )
+        invitations = self._invitations.list_open_for_user(viewer.id, now)
         deals = self._deals.get_by_ids(
             [offer.subject_id for offer in offers]
             + [invitation.deal_id for invitation in invitations]
@@ -140,8 +136,7 @@ class DealAcceptanceService:
         if invitation is None:
             raise NotFoundError(DealMessages.INVITATION_NOT_FOUND)
         self._ensure_open(deal, invitation)
-        role_ids = self._eligibility.accepting_role_ids()
-        if not self._eligibility.is_eligible(deal, viewer, role_ids):
+        if not self._invitations.is_eligible(deal.id, deal.created_by, viewer.id):
             raise AuthorizationError(DealMessages.NOT_ELIGIBLE)
 
     @staticmethod

@@ -3429,9 +3429,6 @@ function myDealCard(deal, reload) {
       },
     }));
   }
-  if (deal.status === 'pending_acceptance' && deal.acceptance_deadline) {
-    buttons.push(h('button', { type: 'button', textContent: 'Refresh invitations', onclick: () => run(() => api('POST', `/deals/${deal.id}/invitations/refresh`)) }));
-  }
   if (deal.status === 'published') {
     buttons.push(h('button', {
       type: 'button',

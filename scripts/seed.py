@@ -18,13 +18,6 @@ from app.repositories.setting_repository import SettingRepository
 from app.repositories.user_repository import UserRepository
 from app.services.business_category_service import BusinessCategoryService
 from app.services.category_service import build_category_slug
-from app.services.deal_settings_service import (
-    DEAL_ACCEPTANCE_TIMEOUT_HOURS_SETTING_KEY,
-    DEAL_ACCEPTING_ROLES_SETTING_KEY,
-    InvalidDealSettingError,
-    parse_accepting_role_slugs,
-    resolve_accepting_roles,
-)
 from app.services.delivery_access_service import (
     DELIVERY_SETTINGS_ROLES_SETTING_KEY,
     InvalidDeliveryRolesError,
@@ -171,7 +164,6 @@ DEFAULT_SETTINGS = {
     "app_date_format": "DD-MM-YYYY",
     "app_time_format": "hh:mm A",
     "ai_allowed_languages": "all",
-    DEAL_ACCEPTANCE_TIMEOUT_HOURS_SETTING_KEY: "72",
     DELIVERY_RESPONSE_MINUTES_SETTING_KEY: str(DEFAULT_DELIVERY_RESPONSE_MINUTES),
     DELIVERY_CLAIM_MINUTES_SETTING_KEY: str(DEFAULT_DELIVERY_CLAIM_MINUTES),
     **{key: DEFAULT_PERCENT for key in sorted(PERCENT_SETTING_KEYS)},
@@ -184,7 +176,7 @@ DEFAULT_SETTINGS = {
     ),
 }
 
-DEFAULT_DEAL_ACCEPTING_ROLE_SLUG = RoleSlug.PROMOTER
+OBSOLETE_SETTING_KEYS = ("deal_accepting_roles", "deal_acceptance_timeout_hours")
 DEFAULT_DELIVERY_SETTINGS_ROLE_SLUGS = (RoleSlug.PROMOTER,)
 
 
@@ -366,38 +358,6 @@ def seed_business_categories() -> None:
         db.close()
 
 
-def seed_deal_accepting_roles() -> None:
-    db = SessionLocal()
-    try:
-        settings = SettingRepository(db)
-        roles = RoleRepository(db)
-        existing = settings.get_by_key(DEAL_ACCEPTING_ROLES_SETTING_KEY)
-        if existing is not None:
-            _warn_if_invalid_accepting_roles(roles, existing.value)
-            return
-        role = roles.get_by_slug(DEFAULT_DEAL_ACCEPTING_ROLE_SLUG)
-        if role is None:
-            raise RuntimeError(
-                f"Role '{DEFAULT_DEAL_ACCEPTING_ROLE_SLUG}' does not exist, so "
-                f"'{DEAL_ACCEPTING_ROLES_SETTING_KEY}' was not created. Run "
-                "seed_roles_and_permissions first; deal submission stays unavailable until "
-                "the setting is configured."
-            )
-        value = json.dumps([role.slug])
-        resolve_accepting_roles(roles, parse_accepting_role_slugs(value))
-        settings.add(Setting(key=DEAL_ACCEPTING_ROLES_SETTING_KEY, value=value))
-        print(f"Seeded setting: {DEAL_ACCEPTING_ROLES_SETTING_KEY} = {value}")
-    finally:
-        db.close()
-
-
-def _warn_if_invalid_accepting_roles(roles: RoleRepository, value: str | None) -> None:
-    try:
-        resolve_accepting_roles(roles, parse_accepting_role_slugs(value))
-    except InvalidDealSettingError as exc:
-        print(f"Warning: existing '{DEAL_ACCEPTING_ROLES_SETTING_KEY}' is invalid: {exc}")
-
-
 def _get_or_create_setting(settings: SettingRepository, key: str, value: str | None) -> Setting:
     setting = settings.get_by_key(key)
     if setting is not None:
@@ -406,10 +366,20 @@ def _get_or_create_setting(settings: SettingRepository, key: str, value: str | N
     return settings.add(Setting(key=key, value=value))
 
 
+def _remove_obsolete_settings(settings: SettingRepository) -> None:
+    for key in OBSOLETE_SETTING_KEYS:
+        setting = settings.get_by_key(key)
+        if setting is None:
+            continue
+        settings.delete(setting)
+        print(f"Removed obsolete setting: {key}")
+
+
 def seed_settings() -> None:
     db = SessionLocal()
     try:
         settings = SettingRepository(db)
+        _remove_obsolete_settings(settings)
         for key, value in DEFAULT_SETTINGS.items():
             _get_or_create_setting(settings, key, value)
         _get_or_create_setting(settings, "app_timezone", get_settings().default_timezone)
@@ -452,5 +422,4 @@ if __name__ == "__main__":
     seed_event_categories()
     seed_deal_categories()
     seed_business_categories()
-    seed_deal_accepting_roles()
     seed_delivery_settings_roles()

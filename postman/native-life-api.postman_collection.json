@@ -10983,7 +10983,7 @@
         },
         {
           "name": "1.6 Deals",
-          "description": "Deals: create drafts with manual items and private images, submit them for acceptance by users of the configured accepting role in the deal's native place, and explore published deals in your own native places. Admins choose the accepting role with the `deal_accepting_roles` setting (JSON array with one role slug, e.g. [\"promoter\"]) and the waiting period with `deal_acceptance_timeout_hours`, both under 7. Admin > Settings.",
+          "description": "Deals: create drafts with manual items and private images, submit them to one nearby verified Promoter at a time, and explore published deals in your own native places. The search distance, answer time and ranking weights are the publication settings under 7. Admin > Settings.",
           "item": [
             {
               "name": "Deals",
@@ -11300,31 +11300,6 @@
                       ]
                     },
                     "description": "Owner only, draft only. Needs items, a thumbnail and a pickup pin. A creator who is a verified Promoter publishes at once. Otherwise the deal goes to one Promoter at a time: verified Promoters with a saved location within `publication_max_distance_km` of the pickup pin, ranked by distance, rating and answered share. Each has `publication_timeout_minutes` to answer. `invited_count` is 1 when a Promoter was asked. When nobody is in range the deal comes back as `draft` with the message \"No Promoter nearby could take this deal, so it is back in your drafts\"."
-                  }
-                },
-                {
-                  "name": "Refresh deal invitations",
-                  "request": {
-                    "method": "POST",
-                    "header": [
-                      {
-                        "key": "Authorization",
-                        "value": "Bearer {{access_token}}"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{base_url}}/deals/{{deal_id}}/invitations/refresh",
-                      "host": [
-                        "{{base_url}}"
-                      ],
-                      "path": [
-                        "deals",
-                        "{{deal_id}}",
-                        "invitations",
-                        "refresh"
-                      ]
-                    },
-                    "description": "Only for deals submitted before one-at-a-time requests (they have an `acceptance_deadline`). For newer deals it returns 409."
                   }
                 },
                 {

@@ -22,7 +22,7 @@ class PromotableBusinessService:
         rows, total = self._businesses.list_for_promoter(
             actor.id,
             primary.village_id if primary is not None else None,
-            self._eligibility.holds_accepting_role(actor),
+            self._eligibility.is_verified_promoter(actor),
             params,
         )
         return [

@@ -314,16 +314,9 @@ to run `alembic upgrade head` first. It's idempotent — safe to re-run, and
 always run it after migrating. Seeded users all use the password
 `Password123!`, e.g. `dev@nativelife.com` for the Super Admin role.
 
-Deals settings seeded here (both editable later under `/api/v1/admin/settings`):
-
-- `deal_accepting_roles` — JSON array with exactly one role slug that may accept
-  deals, seeded as `["promoter"]` (resolved from the roles table). An existing
-  value is never overwritten. If the `promoter` role is missing the seeder stops
-  with an error; until the setting is valid, deal submission and acceptance
-  return 503 instead of falling back to another role.
-- `deal_acceptance_timeout_hours` — how long a submitted deal waits for
-  acceptance before it expires (default `72`, allowed 1–720). The deadline is
-  fixed when the deal is first submitted.
+The seeder also deletes the retired `deal_accepting_roles` and
+`deal_acceptance_timeout_hours` setting rows if they exist. Only a verified
+Promoter can accept a deal.
 
 Delivery timing settings (also editable under `/api/v1/admin/settings`; if a row
 is missing the default is used):

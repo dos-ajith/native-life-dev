@@ -29,7 +29,7 @@ DealUnpublishDep = Annotated[
 
 
 def require_deal_acceptor(user: CurrentActiveUserDep, db: DbSessionDep) -> User:
-    if not DealEligibilityService(db).holds_accepting_role(user):
+    if not DealEligibilityService(db).is_verified_promoter(user):
         raise AuthorizationError(DealMessages.NOT_ACCEPTOR)
     return user
 
