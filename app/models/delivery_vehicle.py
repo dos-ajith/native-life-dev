@@ -1,10 +1,14 @@
 import enum
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 VEHICLE_NAME_LENGTH = 100
 REGISTRATION_NUMBER_LENGTH = 20
@@ -63,6 +67,7 @@ class DeliveryVehicle(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     rejection_reason: Mapped[str | None] = mapped_column(Text(), default=None)
 
+    partner: Mapped["User"] = relationship(viewonly=True)
     documents: Mapped[list["DeliveryVehicleDocument"]] = relationship(
         cascade="all, delete-orphan", order_by="DeliveryVehicleDocument.document_type"
     )

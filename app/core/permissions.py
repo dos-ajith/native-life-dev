@@ -65,6 +65,7 @@ class PermissionName:
     SETTING_UPDATE = "setting.update"
     SETTING_DELETE = "setting.delete"
     PUBLICATION_SETTINGS_VIEW = "publication_settings.view"
+    DELIVERY_PARTNER_SETTINGS_VIEW = "delivery_partner_settings.view"
 
     GEOGRAPHY_IMPORT = "geography.import"
     GEOGRAPHY_MANAGE = "geography.manage"
@@ -135,6 +136,8 @@ class PermissionName:
     ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER = "role_upgrade_request.review_promoter"
     ROLE_UPGRADE_REQUEST_APPROVE = "role_upgrade_request.approve"
     ROLE_UPGRADE_REQUEST_REJECT = "role_upgrade_request.reject"
+
+    DELIVERY_PARTNER_REVIEW = "delivery_partner.review"
 
     DELIVERY_TEAM_CREATE = "delivery_team.create"
     DELIVERY_TEAM_VIEW_OWN = "delivery_team.view_own"

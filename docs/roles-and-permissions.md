@@ -68,6 +68,7 @@ keeps full access even if a new permission is added before the seeder runs.
 | `setting.update` | ✓ |  |  |  |  |  |  |
 | `setting.delete` | ✓ |  |  |  |  |  |  |
 | `publication_settings.view` | ✓ | ✓ |  |  |  |  |  |
+| `delivery_partner_settings.view` | ✓ | ✓ |  |  |  |  |  |
 | `geography.import` | ✓ |  |  |  |  |  |  |
 | `post.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `post.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -111,6 +112,7 @@ keeps full access even if a new permission is added before the seeder runs.
 | `role_upgrade_request.review_promoter` | ✓ | ✓ |  |  |  |  |  |
 | `role_upgrade_request.approve` | ✓ |  |  |  |  |  |  |
 | `role_upgrade_request.reject` | ✓ |  |  |  |  |  |  |
+| `delivery_partner.review` | ✓ | ✓ |  |  |  |  |  |
 
 ## Ownership
 
@@ -135,12 +137,15 @@ is independent of this rule.
 - Super Admin (`role_upgrade_request.view_any` / `approve` / `reject`) reviews
   every verification request.
 - Native Admin (`role_upgrade_request.review_promoter`) lists, opens, approves
-  and rejects **Promoter** requests only; other requests return 404 for it.
-  It is notified only about Promoter requests.
+  and rejects **Promoter** requests; other requests, apart from the Delivery
+  Partner ones below, return 404 for it.
 - Nobody can review their own request.
-- Delivery Partner requests are reviewed by a Super Admin only. Courier endpoints
-  need the approved role. Accounts a Promoter adds to their team are approved when
-  created.
+- Native Admin (`delivery_partner.review`) reviews Delivery Partner requests and
+  vehicles, only for users whose primary native place is the village they
+  administer. Super Admin reviews all of them, including users with no primary
+  native place. Both are notified of new requests and submitted vehicles.
+- Courier endpoints need the approved role. Accounts a Promoter adds to their
+  team are approved when created.
 
 ## Privilege-escalation guards
 

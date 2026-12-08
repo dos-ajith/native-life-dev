@@ -9,9 +9,7 @@ from app.models.promoter_location import PromoterLocation
 from app.models.role import Role
 from app.models.user import User, UserStatus
 from app.models.user_has_role import UserRoleAssignment
-from app.repositories.spatial import as_geography
-
-METERS_PER_KM = 1000
+from app.repositories.spatial import METERS_PER_KM, as_geography
 
 
 class PromoterLocationRepository:

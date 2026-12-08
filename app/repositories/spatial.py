@@ -4,6 +4,7 @@ from geoalchemy2 import Geography, WKTElement
 from sqlalchemy import cast, func
 
 WGS84_SRID = 4326
+METERS_PER_KM = 1000
 
 
 def point_from_coordinates(latitude: float, longitude: float) -> Any:

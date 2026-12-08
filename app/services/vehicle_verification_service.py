@@ -17,16 +17,22 @@ from app.models.delivery_vehicle import (
 from app.models.user import User
 from app.repositories.delivery_vehicle_repository import DeliveryVehicleRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.delivery_partner_scope import DeliveryPartnerScope
 from app.services.delivery_vehicle_service import ENTITY_TYPE, DeliveryVehicleService
+from app.services.notification_service import NotificationService
+from app.services.vehicle_in_use import ensure_vehicle_not_in_use
 
 DEFAULT_FILE_NAME = "document"
 
 
 class VehicleVerificationService:
     def __init__(self, db: Session) -> None:
+        self._db = db
         self._vehicles = DeliveryVehicleRepository(db)
         self._owned = DeliveryVehicleService(db)
         self._activity_logs = ActivityLogService(db)
+        self._partner_scope = DeliveryPartnerScope(db)
+        self._notifications = NotificationService(db)
 
     def save_document(
         self,
@@ -37,6 +43,7 @@ class VehicleVerificationService:
         private_upload_dir: str,
     ) -> DeliveryVehicle:
         vehicle = self._owned.get_owned(vehicle_id, actor)
+        ensure_vehicle_not_in_use(self._db, vehicle_id, actor.id)
         storage_path, content_type, size_bytes = save_vehicle_document(file, private_upload_dir)
         document = vehicle.document_of(kind)
         replaced_path = document.storage_path if document else None
@@ -86,6 +93,9 @@ class VehicleVerificationService:
             action=ActivityAction.DELIVERY_VEHICLE_SUBMITTED,
             entity_type=ENTITY_TYPE,
             entity_id=vehicle_id,
+        )
+        self._notifications.notify_delivery_vehicle_submitted(
+            actor, vehicle.id, vehicle.name, self._partner_scope.native_admin_of(actor.id)
         )
         return vehicle
 

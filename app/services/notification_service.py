@@ -43,6 +43,9 @@ COMMUNITY_ENTITY_TYPE = "community"
 COMMUNITY_NAME_METADATA_KEY = "community_name"
 BUSINESS_ENTITY_TYPE = "business"
 BUSINESS_NAME_METADATA_KEY = "business_name"
+DELIVERY_VEHICLE_ENTITY_TYPE = "delivery_vehicle"
+PARTNER_AVAILABILITY_ENTITY_TYPE = "partner_availability"
+VEHICLE_NAME_METADATA_KEY = "vehicle_name"
 DEAL_ENTITY_TYPE = "deal"
 ORDER_ENTITY_TYPE = "order"
 BOOKING_ENTITY_TYPE = "booking"
@@ -89,6 +92,12 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.BUSINESS_SUBMITTED: NotificationMessages.BUSINESS_SUBMITTED,
     NotificationType.BUSINESS_APPROVED: NotificationMessages.BUSINESS_APPROVED,
     NotificationType.BUSINESS_REJECTED: NotificationMessages.BUSINESS_REJECTED,
+    NotificationType.DELIVERY_VEHICLE_SUBMITTED: NotificationMessages.DELIVERY_VEHICLE_SUBMITTED,
+    NotificationType.DELIVERY_VEHICLE_VERIFIED: NotificationMessages.DELIVERY_VEHICLE_VERIFIED,
+    NotificationType.DELIVERY_VEHICLE_REJECTED: NotificationMessages.DELIVERY_VEHICLE_REJECTED,
+    NotificationType.DELIVERY_PARTNER_AUTO_OFFLINE: (
+        NotificationMessages.DELIVERY_PARTNER_AUTO_OFFLINE
+    ),
     NotificationType.COMMUNITY_SUBMITTED: NotificationMessages.COMMUNITY_SUBMITTED,
     NotificationType.COMMUNITY_APPROVED: NotificationMessages.COMMUNITY_APPROVED,
     NotificationType.COMMUNITY_REJECTED: NotificationMessages.COMMUNITY_REJECTED,
@@ -225,7 +234,12 @@ class NotificationService:
         )
 
     def notify_role_upgrade_requested(
-        self, actor: User, request_id: UUID, role_name: str, role_slug: str
+        self,
+        actor: User,
+        request_id: UUID,
+        role_name: str,
+        role_slug: str,
+        native_admin_id: UUID | None = None,
     ) -> list[User]:
         reviewer_permissions = [PermissionName.ROLE_UPGRADE_REQUEST_APPROVE]
         if role_slug in PROMOTER_REVIEW_ROLE_SLUGS:
@@ -233,6 +247,13 @@ class NotificationService:
         reviewers = self._users.list_active_with_permission(
             reviewer_permissions, frozenset({RoleSlug.SUPER_ADMIN})
         )
+        if role_slug == RoleSlug.DELIVERY_PARTNER:
+            known = {reviewer.id for reviewer in reviewers}
+            reviewers += [
+                user
+                for user in self._delivery_partner_reviewers(native_admin_id)
+                if user.id not in known
+            ]
         for reviewer in reviewers:
             self._create_if_enabled(
                 recipient_id=reviewer.id,
@@ -269,6 +290,84 @@ class NotificationService:
             entity_id=request_id,
             is_enabled=lambda settings: settings.system_updates,
             metadata={ROLE_NAME_METADATA_KEY: role_name},
+        )
+
+    def notify_delivery_vehicle_submitted(
+        self, actor: User, vehicle_id: UUID, vehicle_name: str, native_admin_id: UUID | None
+    ) -> None:
+        for reviewer in self._delivery_partner_reviewers(native_admin_id):
+            self._notify_delivery_vehicle(
+                reviewer.id,
+                actor,
+                NotificationType.DELIVERY_VEHICLE_SUBMITTED,
+                vehicle_id,
+                {VEHICLE_NAME_METADATA_KEY: vehicle_name},
+            )
+
+    def notify_delivery_vehicle_verified(
+        self, recipient_id: UUID, actor: User, vehicle_id: UUID, vehicle_name: str
+    ) -> None:
+        self._notify_delivery_vehicle(
+            recipient_id,
+            actor,
+            NotificationType.DELIVERY_VEHICLE_VERIFIED,
+            vehicle_id,
+            {VEHICLE_NAME_METADATA_KEY: vehicle_name},
+        )
+
+    def notify_delivery_vehicle_rejected(
+        self,
+        recipient_id: UUID,
+        actor: User,
+        vehicle_id: UUID,
+        vehicle_name: str,
+        rejection_reason: str,
+    ) -> None:
+        self._notify_delivery_vehicle(
+            recipient_id,
+            actor,
+            NotificationType.DELIVERY_VEHICLE_REJECTED,
+            vehicle_id,
+            {
+                VEHICLE_NAME_METADATA_KEY: vehicle_name,
+                REVIEW_NOTE_METADATA_KEY: rejection_reason,
+            },
+        )
+
+    def notify_partner_auto_offline(self, partner_id: UUID, availability_id: UUID) -> None:
+        self._create_if_enabled(
+            recipient_id=partner_id,
+            actor_id=None,
+            type_=NotificationType.DELIVERY_PARTNER_AUTO_OFFLINE,
+            entity_type=PARTNER_AVAILABILITY_ENTITY_TYPE,
+            entity_id=availability_id,
+            is_enabled=lambda settings: settings.delivery_alerts,
+        )
+
+    def _delivery_partner_reviewers(self, native_admin_id: UUID | None) -> list[User]:
+        candidates = self._users.list_active_with_permission(
+            [PermissionName.DELIVERY_PARTNER_REVIEW], frozenset({RoleSlug.SUPER_ADMIN})
+        )
+        return [
+            user for user in candidates if is_super_admin(user) or user.id == native_admin_id
+        ]
+
+    def _notify_delivery_vehicle(
+        self,
+        recipient_id: UUID,
+        actor: User,
+        type_: NotificationType,
+        vehicle_id: UUID,
+        metadata: dict[str, Any],
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor.id,
+            type_=type_,
+            entity_type=DELIVERY_VEHICLE_ENTITY_TYPE,
+            entity_id=vehicle_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata=metadata,
         )
 
     def notify_category_suggested(
@@ -1092,6 +1191,7 @@ class NotificationService:
             community_name=metadata.get(COMMUNITY_NAME_METADATA_KEY, ""),
             review_note=metadata.get(REVIEW_NOTE_METADATA_KEY, ""),
             business_name=metadata.get(BUSINESS_NAME_METADATA_KEY, ""),
+            vehicle_name=metadata.get(VEHICLE_NAME_METADATA_KEY, ""),
             deal_name=metadata.get(DEAL_NAME_METADATA_KEY, ""),
             plugin_item_name=metadata.get(PLUGIN_ITEM_NAME_METADATA_KEY, ""),
             order_number=metadata.get(ORDER_NUMBER_METADATA_KEY, ""),

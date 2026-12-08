@@ -15199,6 +15199,129 @@
                   }
                 },
                 {
+                  "name": "Get my availability",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/availability",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "availability"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Go online",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/availability",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "availability"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"vehicle_id\": \"{{vehicle_id}}\",\n  \"latitude\": 8.5241,\n  \"longitude\": 76.9366\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Report my location",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/availability/location",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "availability",
+                        "location"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"latitude\": 8.5242,\n  \"longitude\": 76.9367,\n  \"accuracy_m\": 12\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Go offline",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/availability",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "availability"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
                   "name": "My delivery summary",
                   "request": {
                     "method": "GET",
@@ -18175,6 +18298,28 @@
                     },
                     "description": "Super Admin and Native Admin, read only. Edit with Update setting: publication_max_distance_km, publication_timeout_minutes, promoter_ranking_weights."
                   }
+                },
+                {
+                  "name": "Get delivery partner settings",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-partner-settings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-partner-settings"
+                      ]
+                    }
+                  }
                 }
               ]
             },
@@ -19058,6 +19203,189 @@
                     },
                     "description": "Rejects a pending verification request with a required reason. The selected role stays assigned and its status becomes `rejected`; the user can resubmit. Records the reviewer/timestamp, sends an email and creates an in-app notification. Fails if the request is not pending, or if the reviewer is the requester (403). Native Admin can only review Promoter requests (404 otherwise)."
                   }
+                }
+              ]
+            },
+            {
+              "name": "Delivery Partner Vehicles",
+              "item": [
+                {
+                  "name": "List delivery vehicles for review",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-vehicles?verification_status=pending&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-vehicles"
+                      ],
+                      "query": [
+                        {
+                          "key": "verification_status",
+                          "value": "pending"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get delivery vehicle for review",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-vehicles/:vehicle_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-vehicles",
+                        ":vehicle_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "vehicle_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Download delivery vehicle document",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-vehicles/:vehicle_id/documents/:document_type",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-vehicles",
+                        ":vehicle_id",
+                        "documents",
+                        ":document_type"
+                      ],
+                      "variable": [
+                        {
+                          "key": "vehicle_id",
+                          "value": ""
+                        },
+                        {
+                          "key": "document_type",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Approve delivery vehicle",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-vehicles/:vehicle_id/approve",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-vehicles",
+                        ":vehicle_id",
+                        "approve"
+                      ],
+                      "variable": [
+                        {
+                          "key": "vehicle_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Reject delivery vehicle",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-vehicles/:vehicle_id/reject",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-vehicles",
+                        ":vehicle_id",
+                        "reject"
+                      ],
+                      "variable": [
+                        {
+                          "key": "vehicle_id",
+                          "value": ""
+                        }
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"rejection_reason\": \"The driving licence is not readable\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "response": []
                 }
               ]
             },

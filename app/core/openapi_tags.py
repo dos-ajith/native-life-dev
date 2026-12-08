@@ -75,6 +75,7 @@ class ApiTag:
     ADMIN_POSTS = "2.2 Content & Settings · Post Management"
     ADMIN_DEALS = "2.2 Content & Settings · Deal Management"
     ADMIN_ROLE_UPGRADE_REVIEW = "2.3 Reviews & Approvals · Role Upgrade Requests"
+    ADMIN_DELIVERY_VEHICLE_REVIEW = "2.3 Reviews & Approvals · Delivery Partner Vehicles"
     ADMIN_NATIVE_PLACE_REVIEW = "2.3 Reviews & Approvals · Native Place Review"
     ADMIN_COMMUNITY_REVIEW = "2.3 Reviews & Approvals · Community Review"
     ADMIN_CATEGORY_REVIEW = "2.3 Reviews & Approvals · Category Review"

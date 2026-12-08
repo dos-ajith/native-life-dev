@@ -21,6 +21,7 @@ RoleUpgradeRequestViewAnyDep = Annotated[
         require_any_permission(
             PermissionName.ROLE_UPGRADE_REQUEST_VIEW_ANY,
             PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER,
+            PermissionName.DELIVERY_PARTNER_REVIEW,
         )
     ),
 ]
@@ -30,6 +31,7 @@ RoleUpgradeRequestApproveDep = Annotated[
         require_any_permission(
             PermissionName.ROLE_UPGRADE_REQUEST_APPROVE,
             PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER,
+            PermissionName.DELIVERY_PARTNER_REVIEW,
         )
     ),
 ]
@@ -39,6 +41,7 @@ RoleUpgradeRequestRejectDep = Annotated[
         require_any_permission(
             PermissionName.ROLE_UPGRADE_REQUEST_REJECT,
             PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER,
+            PermissionName.DELIVERY_PARTNER_REVIEW,
         )
     ),
 ]

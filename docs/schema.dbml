@@ -349,6 +349,10 @@ Enum notification_type {
   "represented_delivery_delivered"
   deal_publication_escalated
   deal_returned_to_draft
+  delivery_vehicle_submitted
+  delivery_vehicle_verified
+  delivery_vehicle_rejected
+  delivery_partner_auto_offline
 }
 
 Enum payee_type {
@@ -1865,6 +1869,22 @@ Table escalations {
   updated_at timestamp [not null, default: `now()`]
 }
 
+Table partner_availabilities {
+  user_id uuid [not null]
+  vehicle_id uuid
+  is_online boolean [not null]
+  location geometry(Point,4326) [not null]
+  location_updated_at timestamp [not null]
+  online_since timestamp [not null]
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    user_id [name: "uq_partner_availabilities_user_id", unique]
+  }
+}
+
 Table promoter_locations {
   user_id uuid [not null]
   label varchar(100)
@@ -2392,6 +2412,8 @@ Ref: ratings.booking_id >? bookings.id [delete: cascade]
 Ref: offers.candidate_id > users.id [delete: cascade]
 Ref: escalations.village_id > gis_villages.id [delete: restrict]
 Ref: promoter_locations.user_id > users.id [delete: cascade]
+Ref: partner_availabilities.user_id > users.id [delete: cascade]
+Ref: partner_availabilities.vehicle_id > delivery_vehicles.id [delete: set null]
 Ref: ratings.rater_id > users.id [delete: cascade]
 Ref: ratings.deal_id >? deals.id [delete: cascade]
 Ref: ratings.business_id >? businesses.id [delete: cascade]

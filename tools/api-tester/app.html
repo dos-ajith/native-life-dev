@@ -6443,9 +6443,45 @@ async function courierSummary(box, range = {}) {
     ...(summary.routes.length ? summary.routes.map(courierRouteSummaryCard) : [h('div', { className: 'hint', textContent: 'No routes with stops on this day.' })]));
 }
 
+async function courierAvailability(box) {
+  const reload = () => courierAvailability(box);
+  const [status, vehicles] = await Promise.all([api('GET', '/me/courier/availability'), api('GET', '/me/delivery-vehicles')]);
+  if (!status.ok) {
+    box.replaceChildren(h('div', { className: 'err', textContent: errorText(status) }));
+    return;
+  }
+  const data = status.data;
+  const message = h('div', { className: 'err' });
+  const run = async (request) => {
+    message.textContent = '';
+    const res = await request();
+    if (res.ok) reload();
+    else message.textContent = errorText(res);
+  };
+  const latitude = h('input', { type: 'number', step: 'any', placeholder: 'Latitude', value: data.latitude ?? 8.5241 });
+  const longitude = h('input', { type: 'number', step: 'any', placeholder: 'Longitude', value: data.longitude ?? 76.9366 });
+  const point = () => ({ latitude: Number(latitude.value), longitude: Number(longitude.value) });
+  const select = h('select', {}, (vehicles.ok ? vehicles.data : []).map((v) => h('option', { value: v.id, textContent: `${v.name} (${v.vehicle_type}) · ${v.verification_status}${v.is_active ? '' : ' · inactive'}` })));
+  if (data.vehicle) select.value = data.vehicle.id;
+  const button = (text, onclick) => h('button', { type: 'button', textContent: text, onclick });
+  box.replaceChildren(h('div', { className: 'card stack' },
+    h('strong', { textContent: data.is_online ? 'Online' : 'Offline' }),
+    h('div', { className: 'meta', textContent: data.is_online ? `${data.vehicle ? data.vehicle.name : 'no vehicle'} · last location ${data.location_updated_at}` : '' }),
+    h('div', { className: 'hint', textContent: `Goes offline after ${data.auto_offline_minutes} minutes without a location.` }),
+    select,
+    h('div', { className: 'row' }, latitude, longitude),
+    h('div', { className: 'row wrap' },
+      button(data.is_online ? 'Switch vehicle' : 'Go online', () => run(() => api('PUT', '/me/courier/availability', { json: { vehicle_id: select.value, ...point() } }))),
+      button('Send location', () => run(() => api('PUT', '/me/courier/availability/location', { json: point() }))),
+      button('Go offline', () => run(() => api('DELETE', '/me/courier/availability'))),
+      button('Refresh', reload)),
+    message));
+}
+
 async function courierScreen() {
   const me = session.me;
   const profileBox = h('div', {});
+  const availabilityBox = h('div', {});
   const summaryBox = h('div', {});
   const summaryRange = dateRangeFilter(() => courierSummary(summaryBox, summaryRange.params()));
   const action = (text, onclick) => h('button', { className: 'option', type: 'button', textContent: text, onclick });
@@ -6453,6 +6489,7 @@ async function courierScreen() {
     h('div', { className: 'row' }, h('h2', { textContent: 'Delivery Partner', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Log out', onclick: logout }))),
     h('div', { className: 'meta', textContent: `${me.first_name} ${me.last_name} · ${me.roles.map((role) => role.name).join(', ')}` }),
     profileBox,
+    availabilityBox,
     h('h3', { textContent: 'Summary', style: 'margin:12px 0 4px' }),
     h('div', { className: 'hint', textContent: 'Empty = today. Counts and cash cover the range; routes show the "To" day (or today).' }),
     summaryRange.el,
@@ -6464,6 +6501,7 @@ async function courierScreen() {
     action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', courierScreen)),
     action('My vehicles', () => myVehiclesScreen(courierScreen)),
     action('Settings', () => mySettingsScreen(courierScreen)));
+  courierAvailability(availabilityBox);
   const [res] = await Promise.all([api('GET', '/me/courier/profile'), courierSummary(summaryBox)]);
   if (!res.ok) {
     profileBox.append(h('div', { className: 'err', textContent: errorText(res) }));
@@ -8435,13 +8473,25 @@ const ADMIN_SECTIONS = [
     entries: [
       {
         label: 'Role upgrade requests',
-        view: ['role_upgrade_request.view_any', 'role_upgrade_request.review_promoter'],
+        view: ['role_upgrade_request.view_any', 'role_upgrade_request.review_promoter', 'delivery_partner.review'],
         path: '/admin/upgrade-requests',
         title: (i) => `${i.user.first_name} ${i.user.last_name} → ${i.requested_role ? i.requested_role.name : '—'}`,
         subtitle: (i) => `${i.status} · ${i.documents.length} documents`,
         actions: [
-          { ...approve(['role_upgrade_request.approve', 'role_upgrade_request.review_promoter'], (i) => `/admin/upgrade-requests/${i.id}/approve`), body: 'form' },
-          reject(['role_upgrade_request.reject', 'role_upgrade_request.review_promoter'], (i) => `/admin/upgrade-requests/${i.id}/reject`, 'review_note', 'form'),
+          { ...approve(['role_upgrade_request.approve', 'role_upgrade_request.review_promoter', 'delivery_partner.review'], (i) => `/admin/upgrade-requests/${i.id}/approve`), body: 'form' },
+          reject(['role_upgrade_request.reject', 'role_upgrade_request.review_promoter', 'delivery_partner.review'], (i) => `/admin/upgrade-requests/${i.id}/reject`, 'review_note', 'form'),
+        ],
+      },
+      {
+        label: 'Delivery Partner vehicles',
+        view: ['delivery_partner.review'],
+        path: '/admin/delivery-vehicles',
+        title: (i) => `${i.partner.first_name} ${i.partner.last_name} → ${i.name} (${i.vehicle_type})`,
+        subtitle: (i) => `${i.verification_status} · ${i.registration_number || 'no number'} · ${i.documents.length} documents`,
+        files: (i) => i.documents.map((doc) => ({ label: `Open ${doc.document_type.replaceAll('_', ' ')}`, path: `/admin/delivery-vehicles/${i.id}/documents/${doc.document_type}` })),
+        actions: [
+          approve(['delivery_partner.review'], (i) => `/admin/delivery-vehicles/${i.id}/approve`),
+          reject(['delivery_partner.review'], (i) => `/admin/delivery-vehicles/${i.id}/reject`, 'rejection_reason'),
         ],
       },
       {
@@ -8724,6 +8774,11 @@ const ADMIN_SECTIONS = [
         toolbar: [{ label: 'Show current values (edit them under Settings)', perm: ['publication_settings.view'], show: '/admin/publication-settings' }],
       },
       {
+        label: 'Delivery Partner settings',
+        view: ['delivery_partner_settings.view'],
+        toolbar: [{ label: 'Show current values (edit them under Settings)', perm: ['delivery_partner_settings.view'], show: '/admin/delivery-partner-settings' }],
+      },
+      {
         label: 'Popular places',
         view: ['popular_place.manage'],
         path: '/admin/popular-places',
@@ -8859,10 +8914,19 @@ function adminCard(entry, item, can, reload) {
       },
     }));
   });
+  const files = (entry.files ? entry.files(item) : []).map((file) => h('button', {
+    type: 'button',
+    textContent: file.label,
+    onclick: async () => {
+      message.textContent = '';
+      if (!(await downloadFile(file.path))) message.textContent = 'Could not load the file';
+    },
+  }));
   return h('div', { className: 'card' },
     h('strong', { textContent: title }),
     subtitle ? h('div', { className: 'meta', textContent: subtitle }) : '',
     h('details', {}, h('summary', { textContent: 'Raw' }), h('pre', { textContent: JSON.stringify(item, null, 2) })),
+    h('div', { className: 'row wrap', style: 'margin-top:8px' }, files),
     actions, noteBox, message);
 }
 

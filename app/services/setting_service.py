@@ -27,6 +27,10 @@ from app.services.delivery_attempt_policy import (
     DELIVERY_MAX_ATTEMPTS_SETTING_KEY,
     DeliveryAttemptPolicy,
 )
+from app.services.delivery_partner_settings_service import (
+    DEFAULT_PARTNER_SETTINGS,
+    DeliveryPartnerSettingsService,
+)
 from app.services.delivery_timeout_service import (
     DELIVERY_TIMEOUT_SETTING_KEYS,
     DeliveryTimeoutService,
@@ -107,6 +111,8 @@ class SettingService:
             FinanceSettingsService(self._db).ensure_valid(key, value)
         elif key in PUBLICATION_SETTING_KEYS:
             PublicationSettingsService(self._db).ensure_valid(key, value)
+        elif key in DEFAULT_PARTNER_SETTINGS:
+            DeliveryPartnerSettingsService(self._db).ensure_valid(key, value)
 
     def _refresh_caches_if_affected(self, *keys: str) -> None:
         if APP_TIMEZONE_SETTING_KEY in keys:

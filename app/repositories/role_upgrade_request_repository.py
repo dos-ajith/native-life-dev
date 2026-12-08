@@ -1,12 +1,15 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.permissions import RoleSlug
 from app.models.role import Role
 from app.models.role_upgrade_request import RoleUpgradeRequest, RoleUpgradeRequestStatus
+from app.models.user_native_place import NativePlaceSlot, UserNativePlace
 from app.schemas.pagination import PaginationParams
 
 
@@ -93,15 +96,21 @@ class RoleUpgradeRequestRepository:
         return list(items), total
 
     def list_pending(
-        self, params: PaginationParams, role_slugs: frozenset[str] | None = None
+        self,
+        params: PaginationParams,
+        role_slugs: frozenset[str] | None = None,
+        partner_village_id: UUID | None = None,
     ) -> tuple[list[RoleUpgradeRequest], int]:
-        conditions = [RoleUpgradeRequest.status == RoleUpgradeRequestStatus.PENDING]
+        conditions: list[ColumnElement[bool]] = [
+            RoleUpgradeRequest.status == RoleUpgradeRequestStatus.PENDING
+        ]
         if role_slugs is not None:
-            conditions.append(
-                RoleUpgradeRequest.requested_role_id.in_(
-                    select(Role.id).where(Role.slug.in_(role_slugs))
-                )
+            visible: ColumnElement[bool] = RoleUpgradeRequest.requested_role_id.in_(
+                select(Role.id).where(Role.slug.in_(role_slugs))
             )
+            if partner_village_id is not None:
+                visible = or_(visible, self._partner_request_in(partner_village_id))
+            conditions.append(visible)
         total = (
             self._db.scalar(select(func.count()).select_from(RoleUpgradeRequest).where(*conditions))
             or 0
@@ -115,6 +124,20 @@ class RoleUpgradeRequestRepository:
             .limit(params.page_size)
         ).all()
         return list(items), total
+
+    @staticmethod
+    def _partner_request_in(village_id: UUID) -> ColumnElement[bool]:
+        return and_(
+            RoleUpgradeRequest.requested_role_id.in_(
+                select(Role.id).where(Role.slug == RoleSlug.DELIVERY_PARTNER)
+            ),
+            RoleUpgradeRequest.user_id.in_(
+                select(UserNativePlace.user_id).where(
+                    UserNativePlace.village_id == village_id,
+                    UserNativePlace.slot == NativePlaceSlot.PRIMARY,
+                )
+            ),
+        )
 
     def save(self, request: RoleUpgradeRequest) -> RoleUpgradeRequest:
         self._db.commit()

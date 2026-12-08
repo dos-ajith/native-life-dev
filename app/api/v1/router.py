@@ -40,6 +40,8 @@ from app.api.v1.deals import orders as deal_order_routes
 from app.api.v1.deals import owner_review as deal_owner_review_routes
 from app.api.v1.deals import participation as deal_participation_routes
 from app.api.v1.deals import routes as deal_routes
+from app.api.v1.deliveries import admin_vehicles as delivery_vehicle_admin_routes
+from app.api.v1.deliveries import availability as delivery_availability_routes
 from app.api.v1.deliveries import courier as delivery_courier_routes
 from app.api.v1.deliveries import customer as delivery_customer_routes
 from app.api.v1.deliveries import requests as delivery_request_routes
@@ -85,6 +87,7 @@ from app.api.v1.realtime import routes as realtime_routes
 from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_request_admin_routes
 from app.api.v1.role_upgrade_requests import routes as role_upgrade_request_routes
 from app.api.v1.roles import routes as role_routes
+from app.api.v1.settings import delivery_partner as delivery_partner_setting_routes
 from app.api.v1.settings import publication as publication_setting_routes
 from app.api.v1.settings import routes as setting_routes
 from app.api.v1.updates import routes as update_routes
@@ -111,6 +114,7 @@ api_router.include_router(account_role_routes.me_router)
 api_router.include_router(permission_routes.router)
 api_router.include_router(setting_routes.router)
 api_router.include_router(publication_setting_routes.router)
+api_router.include_router(delivery_partner_setting_routes.router)
 api_router.include_router(user_settings_routes.router)
 api_router.include_router(user_routes.router)
 api_router.include_router(user_address_routes.router)
@@ -174,11 +178,13 @@ api_router.include_router(promoter_location_routes.router)
 api_router.include_router(deal_delivery_routes.router)
 api_router.include_router(delivery_team_routes.router)
 api_router.include_router(delivery_vehicle_routes.router)
+api_router.include_router(delivery_vehicle_admin_routes.router)
 api_router.include_router(delivery_route_routes.router)
 api_router.include_router(delivery_request_routes.router)
 api_router.include_router(delivery_tracking_routes.router)
 api_router.include_router(delivery_customer_routes.router)
 api_router.include_router(delivery_courier_routes.router)
+api_router.include_router(delivery_availability_routes.router)
 api_router.include_router(deal_delivery_routes.settings_router)
 api_router.include_router(deal_participation_routes.router)
 api_router.include_router(deal_participation_routes.me_router)

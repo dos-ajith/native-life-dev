@@ -12,10 +12,14 @@ from app.models.delivery_vehicle import (
     VehicleVerificationStatus,
 )
 from app.schemas.base import BaseReadSchema
+from app.schemas.user import UserSummaryRead
 from app.schemas.validators import NonBlankStr
+
+REJECTION_REASON_LENGTH = 1000
 
 VehicleName = Annotated[NonBlankStr, Field(max_length=VEHICLE_NAME_LENGTH)]
 RegistrationNumber = Annotated[NonBlankStr, Field(max_length=REGISTRATION_NUMBER_LENGTH)]
+RejectionReason = Annotated[NonBlankStr, Field(max_length=REJECTION_REASON_LENGTH)]
 
 
 class DeliveryVehicleCreate(BaseModel):
@@ -56,6 +60,14 @@ class OwnDeliveryVehicleRead(DeliveryVehicleRead):
     rejection_reason: str | None
     documents: list[VehicleDocumentRead]
     missing_documents: list[VehicleDocumentType]
+
+
+class DeliveryVehicleReviewRead(OwnDeliveryVehicleRead):
+    partner: UserSummaryRead
+
+
+class DeliveryVehicleReject(BaseModel):
+    rejection_reason: RejectionReason
 
 
 class TeamVehicleRead(DeliveryVehicleRead):

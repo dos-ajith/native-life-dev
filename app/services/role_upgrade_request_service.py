@@ -35,6 +35,7 @@ from app.schemas.user import UserSummaryRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.authorization_service import has_permission
 from app.services.community_service import CommunityService
+from app.services.delivery_partner_scope import DeliveryPartnerScope
 from app.services.email_service import EmailService
 from app.services.notification_service import NotificationService
 from app.services.user_service import UserService
@@ -54,6 +55,7 @@ class RoleUpgradeRequestService:
         self._assignments = UserRoleAssignmentRepository(db)
         self._users = UserService(db)
         self._communities = CommunityService(db)
+        self._partner_scope = DeliveryPartnerScope(db)
         self._activity_logs = ActivityLogService(db)
         self._notifications = NotificationService(db, self._publisher)
         self._emails = EmailService(db, settings)
@@ -78,7 +80,15 @@ class RoleUpgradeRequestService:
             metadata={"requested_role_id": str(role.id), "role_name": role.name},
         )
         reviewers = self._notifications.notify_role_upgrade_requested(
-            actor=actor, request_id=request.id, role_name=role.name, role_slug=role.slug
+            actor=actor,
+            request_id=request.id,
+            role_name=role.name,
+            role_slug=role.slug,
+            native_admin_id=(
+                self._partner_scope.native_admin_of(actor.id)
+                if role.slug == RoleSlug.DELIVERY_PARTNER
+                else None
+            ),
         )
         self._publish_request_created(request, role, actor, reviewers)
 
@@ -149,7 +159,17 @@ class RoleUpgradeRequestService:
     ) -> tuple[list[RoleUpgradeRequest], int]:
         if has_permission(reviewer, PermissionName.ROLE_UPGRADE_REQUEST_VIEW_ANY):
             return self._requests.list_pending(params)
-        return self._requests.list_pending(params, PROMOTER_REVIEW_ROLE_SLUGS)
+        role_slugs = (
+            PROMOTER_REVIEW_ROLE_SLUGS
+            if has_permission(reviewer, PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER)
+            else frozenset()
+        )
+        partner_village_id = (
+            self._partner_scope.village_of(reviewer)
+            if has_permission(reviewer, PermissionName.DELIVERY_PARTNER_REVIEW)
+            else None
+        )
+        return self._requests.list_pending(params, role_slugs, partner_village_id)
 
     def get_document_for_download(
         self, actor: User, request_id: UUID, document_id: UUID
@@ -316,15 +336,18 @@ class RoleUpgradeRequestService:
             raise BusinessRuleError(RoleUpgradeRequestMessages.STALE_REQUEST)
         return request, request.requested_role
 
-    @staticmethod
-    def _can_review(reviewer: User, request: RoleUpgradeRequest, permission: str) -> bool:
+    def _can_review(self, reviewer: User, request: RoleUpgradeRequest, permission: str) -> bool:
         if has_permission(reviewer, permission):
             return True
         role = request.requested_role
-        return (
-            role is not None
-            and role.slug in PROMOTER_REVIEW_ROLE_SLUGS
-            and has_permission(reviewer, PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER)
+        if role is None:
+            return False
+        if role.slug == RoleSlug.DELIVERY_PARTNER:
+            return has_permission(
+                reviewer, PermissionName.DELIVERY_PARTNER_REVIEW
+            ) and self._partner_scope.covers(reviewer, request.user_id)
+        return role.slug in PROMOTER_REVIEW_ROLE_SLUGS and has_permission(
+            reviewer, PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER
         )
 
     def _publish_request_created(

@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -310,6 +311,26 @@ class DeliveryRequestRepository:
             DeliveryRequest.promoter_id == promoter_id,
             DeliveryRequest.delivered_by_id != promoter_id,
         )
+
+    def instant_cash_in_hand(self, courier_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+        statement = (
+            select(
+                DeliveryRequest.delivered_by_id,
+                func.sum(DeliveryRequest.cash_collected_amount),
+            )
+            .where(
+                DeliveryRequest.delivered_by_id.in_(courier_ids),
+                DeliveryRequest.option == DeliveryOption.INSTANT,
+                DeliveryRequest.cash_collected_amount.is_not(None),
+                DeliveryRequest.cash_handover_id.is_(None),
+            )
+            .group_by(DeliveryRequest.delivered_by_id)
+        )
+        return {
+            courier_id: total
+            for courier_id, total in self._db.execute(statement)
+            if courier_id is not None and total is not None
+        }
 
     def lock_cash_in_hand(self, promoter_id: UUID, courier_id: UUID) -> list[DeliveryRequest]:
         return self._cash_in_hand(

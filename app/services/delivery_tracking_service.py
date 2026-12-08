@@ -26,6 +26,7 @@ from app.services.live_location_store import (
     RouteAudience,
     get_live_location_store,
 )
+from app.services.partner_availability_service import PartnerAvailabilityService
 
 
 class LocationErrorCode(enum.StrEnum):
@@ -109,7 +110,7 @@ class DeliveryTrackingService:
             )
         self._broadcast(report.route_id, audience, point)
         if offer.write_due:
-            self._write(report.route_id, point)
+            self._write(report.route_id, actor_id, point)
         return point
 
     def _point(self, report: LocationReport) -> LivePoint:
@@ -169,11 +170,14 @@ class DeliveryTrackingService:
             ),
         )
 
-    def _write(self, route_id: UUID, point: LivePoint) -> None:
+    def _write(self, route_id: UUID, courier_id: UUID, point: LivePoint) -> None:
         route = self._routes.get_by_id(route_id)
         if route is None:
             return
         route.current_location = point_from_coordinates(point.latitude, point.longitude)
         route.location_updated_at = to_naive_app_time(point.recorded_at)
+        PartnerAvailabilityService(self._db).follow_run_location(
+            courier_id, point.latitude, point.longitude
+        )
         self._db.commit()
         self._store.mark_written(route_id)

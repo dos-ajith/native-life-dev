@@ -76,3 +76,70 @@ New fields on every vehicle from `/me/delivery-vehicles`:
 | 404 | `Vehicle not found` / `Vehicle document not found` |
 
 Admin approval and rejection come in DP-3, so a submitted vehicle stays `pending` until then. Going online with a verified vehicle comes in DP-5.
+
+## DP-3: Admin review
+
+Base `/api/v1`, Bearer token. No new mobile endpoints and no new request fields. Admins now approve or reject Delivery Partner requests and vehicles.
+
+### What changes for the app
+
+| Where | Change |
+|---|---|
+| `GET /me/delivery-vehicles` and `GET /me/delivery-vehicles/{vehicle_id}` | a `pending` vehicle now becomes `verified`, or `rejected` with `rejection_reason` |
+| `GET /me/notifications` | new `type` values `delivery_vehicle_verified` and `delivery_vehicle_rejected`, with `entity_type: delivery_vehicle` and `entity_id` = the vehicle id |
+
+The rejected message includes the reason: `Your vehicle '<name>' was not verified. Reason: <reason>`.
+
+### What the app should do
+
+- Open the vehicle screen when either notification is tapped.
+- For a `rejected` vehicle, show `rejection_reason`, let the partner fix the details or documents, then call `POST /me/delivery-vehicles/{vehicle_id}/submit` again.
+- Ask the partner to set a primary native place before requesting the role. The Native Admin of that village reviews the request and vehicles; without one, only a Super Admin can.
+
+A third new type, `delivery_vehicle_submitted`, goes to admins only. No new errors for the app.
+
+## DP-4: Delivery settings
+
+No change for the app: these are admin-only settings, and the app starts using their effects from DP-5.
+
+## DP-5: Go online / offline
+
+Base `/api/v1`, Bearer token, `delivery-partner` role. Offers (later tasks) will go only to partners who are online with a verified vehicle.
+
+### New endpoints
+
+| Endpoint | Body | `data` |
+|---|---|---|
+| `GET /me/courier/availability` | none | availability |
+| `PUT /me/courier/availability` | `vehicle_id`, `latitude`, `longitude` | availability (goes online, or switches vehicle) |
+| `PUT /me/courier/availability/location` | `latitude`, `longitude`, optional `accuracy_m`, `recorded_at` (with time zone) | `null` |
+| `DELETE /me/courier/availability` | none | availability (goes offline) |
+
+Availability: `is_online`, `auto_offline_minutes`, `vehicle` (`id`, `vehicle_type`, `name`, `is_active`, `created_at`, `updated_at`), `latitude`, `longitude`, `location_updated_at`, `online_since`. When offline, every field after `auto_offline_minutes` is `null`.
+
+### Errors
+
+| Code | `message` | When |
+|---|---|---|
+| 404 | `Vehicle not found` | going online with a vehicle that is not yours |
+| 422 | `This vehicle is deactivated; choose an active vehicle` | going online |
+| 422 | `Only a verified vehicle can be used to go online` | going online |
+| 422 | `This location is older than the last one or too old to show` | `recorded_at` is more than 60 seconds old |
+| 409 | `You are offline; go online again` | sending a location while offline |
+| 409 | `Go offline before changing the vehicle you are online with` | on the online vehicle: changing `vehicle_type` or `registration_number`, setting `is_active: false`, `DELETE`, or a document upload. Changing `name` is allowed |
+
+### What the app should do
+
+- Read the availability at launch and when the app returns to the foreground.
+- When going online, send the chosen `vehicle_id` and the current position.
+- While online, send the location every few seconds, including in the background. With none for `auto_offline_minutes`, the partner is taken offline. Points sent less than 5 seconds apart are accepted but ignored.
+- On `You are offline; go online again`, stop sending and show the partner as offline.
+- Live location sent during a route run also keeps an online partner online.
+
+### Notification
+
+`GET /me/notifications` has a new `type`, `delivery_partner_auto_offline`, with `entity_type: partner_availability`. Open the go-online screen when it is tapped.
+
+## DP-6: Eligibility and ranking
+
+No change for the app: this is the internal choice of which online partners can be offered a job, used from DP-7.

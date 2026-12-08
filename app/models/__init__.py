@@ -55,6 +55,7 @@ from app.models.offer import Offer
 from app.models.order import Order, OrderItem
 from app.models.order_payment import OrderPayment
 from app.models.page import Page
+from app.models.partner_availability import PartnerAvailability
 from app.models.password_reset_otp import PasswordResetOtp
 from app.models.payout import Payout
 from app.models.payout_account import PayoutAccount
@@ -177,6 +178,7 @@ __all__ = [
     "PostLike",
     "PostMedia",
     "PostShare",
+    "PartnerAvailability",
     "PromoterLocation",
     "RefreshToken",
     "Role",

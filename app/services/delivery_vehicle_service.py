@@ -16,6 +16,7 @@ from app.schemas.delivery_vehicle import (
 )
 from app.services.activity_log_service import ActivityLogService
 from app.services.promoter_team_scope import PromoterTeamScope
+from app.services.vehicle_in_use import ensure_vehicle_not_in_use
 
 ENTITY_TYPE = "delivery_vehicle"
 REVIEWED_FIELDS = frozenset({"vehicle_type", "registration_number"})
@@ -27,6 +28,7 @@ def _full_name(user: User) -> str:
 
 class DeliveryVehicleService:
     def __init__(self, db: Session) -> None:
+        self._db = db
         self._vehicles = DeliveryVehicleRepository(db)
         self._activity_logs = ActivityLogService(db)
         self._team = PromoterTeamScope(db)
@@ -90,6 +92,8 @@ class DeliveryVehicleService:
             field in REVIEWED_FIELDS and getattr(vehicle, field) != value
             for field, value in changes.items()
         )
+        if needs_review or changes.get("is_active") is False:
+            ensure_vehicle_not_in_use(self._db, vehicle_id, actor.id)
         for field, value in changes.items():
             setattr(vehicle, field, value)
         if needs_review:
@@ -106,6 +110,7 @@ class DeliveryVehicleService:
 
     def delete(self, vehicle_id: UUID, actor: User) -> None:
         vehicle = self.get_owned(vehicle_id, actor)
+        ensure_vehicle_not_in_use(self._db, vehicle_id, actor.id)
         if self._vehicles.is_used_by_route(vehicle_id):
             raise ConflictError(DeliveryVehicleMessages.IN_USE)
         storage_paths = [document.storage_path for document in vehicle.documents]

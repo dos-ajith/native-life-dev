@@ -24,6 +24,7 @@ from app.services.delivery_access_service import (
     parse_delivery_role_slugs,
     resolve_delivery_roles,
 )
+from app.services.delivery_partner_settings_service import DEFAULT_PARTNER_SETTINGS
 from app.services.delivery_timeout_service import (
     DEFAULT_DELIVERY_CLAIM_MINUTES,
     DEFAULT_DELIVERY_RESPONSE_MINUTES,
@@ -89,6 +90,7 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.DEAL_UNPUBLISH_ANY,
     PermissionName.DEAL_HOLD_ANY,
     PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER,
+    PermissionName.DELIVERY_PARTNER_REVIEW,
     PermissionName.COMMUNITY_VIEW_PENDING,
     PermissionName.COMMUNITY_APPROVE,
     PermissionName.COMMUNITY_REJECT,
@@ -96,6 +98,7 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.BUSINESS_ESCALATE,
     PermissionName.BUSINESS_CREATE_ANY,
     PermissionName.PUBLICATION_SETTINGS_VIEW,
+    PermissionName.DELIVERY_PARTNER_SETTINGS_VIEW,
 )
 
 ROLE_DEFINITIONS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -172,6 +175,7 @@ DEFAULT_SETTINGS = {
     PROMOTER_RANKING_WEIGHTS_SETTING_KEY: serialize_ranking_weights(
         DEFAULT_PROMOTER_RANKING_WEIGHTS
     ),
+    **DEFAULT_PARTNER_SETTINGS,
 }
 
 OBSOLETE_SETTING_KEYS = ("deal_accepting_roles", "deal_acceptance_timeout_hours")

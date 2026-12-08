@@ -125,6 +125,8 @@ class SettingMessages:
     NOT_FOUND = "Setting not found"
     KEY_TAKEN = "Setting key is already in use"
     PUBLICATION_RETRIEVED = "Publication settings retrieved"
+    DELIVERY_PARTNER_RETRIEVED = "Delivery Partner settings retrieved"
+    AMOUNT_INVALID = "{key} must be an amount between 0 and {maximum} with at most 2 decimals"
     WHOLE_NUMBER_INVALID = "{key} must be a whole number between {minimum} and {maximum}"
     RANKING_WEIGHTS_INVALID = (
         "{key} must be a JSON object of whole numbers for {names} that add up to {total}"
@@ -575,6 +577,21 @@ class DeliveryVehicleMessages:
     ALREADY_VERIFIED = "This vehicle is already verified"
     REGISTRATION_NUMBER_REQUIRED = "Add the registration number before sending this vehicle"
     DOCUMENTS_MISSING = "Upload these documents before sending this vehicle: {documents}"
+    APPROVED = "Vehicle verified"
+    REJECTED = "Vehicle rejected"
+    NOT_PENDING = "This vehicle is not waiting for verification"
+    CANNOT_REVIEW_OWN = "You cannot review your own vehicle"
+    JURISDICTION_NOT_SET = "No native place is assigned to you to review Delivery Partners"
+
+
+class PartnerAvailabilityMessages:
+    RETRIEVED = "Availability retrieved"
+    WENT_ONLINE = "You are online"
+    WENT_OFFLINE = "You are offline"
+    LOCATION_UPDATED = "Location updated"
+    NOT_ONLINE = "You are offline; go online again"
+    VEHICLE_NOT_VERIFIED = "Only a verified vehicle can be used to go online"
+    VEHICLE_IN_USE = "Go offline before changing the vehicle you are online with"
 
 
 class DeliveryRouteMessages:
@@ -783,6 +800,15 @@ class NotificationMessages:
     BUSINESS_SUBMITTED = "{actor} submitted the business '{business_name}' for verification"
     BUSINESS_APPROVED = "Your business '{business_name}' has been verified and is now active."
     BUSINESS_REJECTED = "Your business '{business_name}' was not verified. Reason: {review_note}"
+    DELIVERY_VEHICLE_SUBMITTED = "{actor} sent the vehicle '{vehicle_name}' for verification"
+    DELIVERY_PARTNER_AUTO_OFFLINE = (
+        "You were taken offline because your location stopped updating. "
+        "Go online again to receive offers."
+    )
+    DELIVERY_VEHICLE_VERIFIED = "Your vehicle '{vehicle_name}' has been verified."
+    DELIVERY_VEHICLE_REJECTED = (
+        "Your vehicle '{vehicle_name}' was not verified. Reason: {review_note}"
+    )
     COMMUNITY_SUBMITTED = "{actor} submitted the community '{community_name}' for approval"
     COMMUNITY_APPROVED = "Your community '{community_name}' has been approved."
     COMMUNITY_REJECTED = (
