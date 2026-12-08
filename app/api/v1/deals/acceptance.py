@@ -7,10 +7,17 @@ from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep
 from app.api.v1.deals.permissions import DealAcceptorDep
 from app.core.messages import DealMessages
 from app.core.openapi_tags import ApiTag
-from app.schemas.deal import DealAccept, DealInvitationRead, DealListQuery, DealRead
+from app.models.deal import DealStatus
+from app.schemas.deal import (
+    DealInvitationRead,
+    DealListQuery,
+    DealRead,
+    DealRouteDeliveryUpdate,
+)
 from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.services.deal_acceptance_service import DealAcceptanceService
+from app.services.deal_review_service import DealReviewService
 
 router = APIRouter(prefix="/deals", tags=[ApiTag.DEAL_ACCEPTANCE])
 me_router = APIRouter(prefix="/me/deal-invitations", tags=[ApiTag.DEAL_ACCEPTANCE])
@@ -44,14 +51,34 @@ def list_my_accepted_deals(
 
 @router.post("/{deal_id}/accept", response_model=SuccessResponse[DealRead])
 def accept_deal(
+    deal_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[DealRead]:
+    deal = DealAcceptanceService(db).accept(deal_id, current_user)
+    message = (
+        DealMessages.ACCEPTED_FOR_REVIEW
+        if deal.status == DealStatus.IN_REVIEW
+        else DealMessages.ACCEPTED
+    )
+    return SuccessResponse(message=message, data=deal)
+
+
+@router.put("/{deal_id}/route-delivery", response_model=SuccessResponse[DealRead])
+def set_deal_route_delivery(
     deal_id: UUID,
+    payload: DealRouteDeliveryUpdate,
     db: DbSessionDep,
     current_user: CurrentActiveUserDep,
-    payload: DealAccept | None = None,
 ) -> SuccessResponse[DealRead]:
-    options = payload.delivery_options if payload is not None else None
-    deal = DealAcceptanceService(db).accept(deal_id, current_user, options)
-    return SuccessResponse(message=DealMessages.ACCEPTED, data=deal)
+    deal = DealReviewService(db).set_route_delivery(deal_id, payload.enabled, current_user)
+    return SuccessResponse(message=DealMessages.ROUTE_DELIVERY_UPDATED, data=deal)
+
+
+@router.post("/{deal_id}/publish", response_model=SuccessResponse[DealRead])
+def publish_reviewed_deal(
+    deal_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[DealRead]:
+    deal = DealReviewService(db).publish(deal_id, current_user)
+    return SuccessResponse(message=DealMessages.PUBLISHED, data=deal)
 
 
 @router.post("/{deal_id}/decline", response_model=SuccessResponse[None])

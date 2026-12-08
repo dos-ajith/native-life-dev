@@ -187,8 +187,8 @@ class DealUpdate(BaseModel):
         return self
 
 
-class DealAccept(BaseModel):
-    delivery_options: list[DeliveryOption] | None = Field(default=None, min_length=1)
+class DealRouteDeliveryUpdate(BaseModel):
+    enabled: bool
 
 
 _DEAL_ITEMS_ADAPTER = TypeAdapter(list[DealItemCreate])
@@ -314,6 +314,12 @@ def _current_hold(deal: "Deal") -> DealHoldRead | None:
     return DealHoldRead.from_hold(deal.active_hold)
 
 
+def _reviewer(deal: "Deal") -> PostAuthorRead | None:
+    if deal.status != DealStatus.IN_REVIEW or deal.accepted_invitation is None:
+        return None
+    return PostAuthorRead.from_user(deal.accepted_invitation.user)
+
+
 class DealRead(BaseReadSchema):
     id: UUID
     status: DealStatus
@@ -322,6 +328,7 @@ class DealRead(BaseReadSchema):
     category: CategoryRef
     business: DealBusinessRead | None
     creator: PostAuthorRead
+    reviewer: PostAuthorRead | None
     natives: list[DealNativeRead]
     items: list[DealItemRead]
     images: list[DealImageRead]
@@ -358,6 +365,7 @@ class DealRead(BaseReadSchema):
             category=CategoryRef(id=deal.category.id, name=deal.category.name),
             business=DealBusinessRead(id=business.id, name=business.name) if business else None,
             creator=PostAuthorRead.from_user(deal.creator),
+            reviewer=_reviewer(deal),
             natives=[
                 DealNativeRead(
                     village_id=native.village_id,

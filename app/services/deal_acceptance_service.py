@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import (
     AuthorizationError,
-    BusinessRuleError,
     ConflictError,
     NotFoundError,
 )
@@ -14,13 +13,12 @@ from app.core.permissions import RoleSlug
 from app.models.deal import Deal, DealStatus
 from app.models.deal_invitation import DealInvitation, DealInvitationStatus
 from app.models.offer import Offer, OfferKind
-from app.models.order import DeliveryOption
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
 from app.repositories.deal_invitation_repository import DealInvitationRepository
 from app.repositories.deal_repository import DealRepository
 from app.repositories.offer_repository import OfferRepository
-from app.schemas.deal import DealInvitationRead, DealRead, ensure_delivery_options_valid
+from app.schemas.deal import DealInvitationRead, DealRead
 from app.schemas.pagination import PaginationParams
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import get_deal
@@ -77,44 +75,13 @@ class DealAcceptanceService:
         deals, total = self._deals.list_accepted_by(viewer.id, status, params)
         return [DealRead.from_deal(deal, viewer) for deal in deals], total
 
-    def accept(
-        self,
-        deal_id: UUID,
-        viewer: User,
-        delivery_options: list[DeliveryOption] | None = None,
-    ) -> DealRead:
+    def accept(self, deal_id: UUID, viewer: User) -> DealRead:
         self._expiry.expire_overdue()
         deal = get_deal(self._deals, deal_id)
-        offer = self._pending_offer_for(deal, viewer)
-        promoter_role_id = self._promoter_role_id(viewer) if offer is not None else None
-        if offer is None:
-            self._ensure_invited(deal, viewer)
-        change = self._delivery_option_change(deal, delivery_options)
-        now = deal_clock_now()
-        status = self._deals.record_acceptance(deal.id, now)
-        if status is None:
-            self._db.rollback()
-            raise ConflictError(DealMessages.NOT_PENDING)
-        if offer is None and not self._invitations.accept(deal.id, viewer.id, now):
-            self._db.rollback()
-            raise ConflictError(DealMessages.INVITATION_CLOSED)
-        if promoter_role_id is not None:
-            self._invitations.add_accepted(deal.id, viewer.id, promoter_role_id, now)
-        published = status == DealStatus.PUBLISHED
-        if published:
-            self._invitations.close_open([deal.id])
-        if change is not None:
-            deal.delivery_options = change["to"]
-        if offer is not None:
-            self._offers.accept(KIND, deal.id, viewer)
+        if self._pending_offer_for(deal, viewer) is None:
+            self._accept_invitation(deal, viewer)
         else:
-            self._db.commit()
-        self._log(viewer, ActivityAction.DEAL_ACCEPTED, deal.id)
-        if change is not None:
-            self._log(viewer, ActivityAction.DEAL_DELIVERY_OPTIONS_CHANGED, deal.id, change)
-        if published:
-            self._log(viewer, ActivityAction.DEAL_PUBLISHED, deal.id)
-            self._notifications.notify_deal_published(deal.created_by, viewer, deal.id, deal.name)
+            self._accept_offer(deal, viewer)
         return DealRead.from_deal(get_deal(self._deals, deal.id), viewer)
 
     def decline(self, deal_id: UUID, viewer: User) -> None:
@@ -129,6 +96,34 @@ class DealAcceptanceService:
                 raise ConflictError(DealMessages.INVITATION_CLOSED)
             self._db.commit()
         self._log(viewer, ActivityAction.DEAL_DECLINED, deal.id)
+
+    def _accept_offer(self, deal: Deal, viewer: User) -> None:
+        role_id = self._promoter_role_id(viewer)
+        if not self._deals.start_review(deal.id):
+            self._db.rollback()
+            raise ConflictError(DealMessages.NOT_PENDING)
+        self._invitations.add_accepted(deal.id, viewer.id, role_id, deal_clock_now())
+        self._offers.accept(KIND, deal.id, viewer)
+        self._log(viewer, ActivityAction.DEAL_ACCEPTED, deal.id)
+
+    def _accept_invitation(self, deal: Deal, viewer: User) -> None:
+        self._ensure_invited(deal, viewer)
+        now = deal_clock_now()
+        status = self._deals.record_acceptance(deal.id, now)
+        if status is None:
+            self._db.rollback()
+            raise ConflictError(DealMessages.NOT_PENDING)
+        if not self._invitations.accept(deal.id, viewer.id, now):
+            self._db.rollback()
+            raise ConflictError(DealMessages.INVITATION_CLOSED)
+        published = status == DealStatus.PUBLISHED
+        if published:
+            self._invitations.close_open([deal.id])
+        self._db.commit()
+        self._log(viewer, ActivityAction.DEAL_ACCEPTED, deal.id)
+        if published:
+            self._log(viewer, ActivityAction.DEAL_PUBLISHED, deal.id)
+            self._notifications.notify_deal_published(deal.created_by, viewer, deal.id, deal.name)
 
     def _pending_offer_for(self, deal: Deal, viewer: User) -> Offer | None:
         offer = self._offer_records.get_pending(KIND, deal.id)
@@ -159,37 +154,13 @@ class DealAcceptanceService:
         return role_id
 
     @staticmethod
-    def _delivery_option_change(
-        deal: Deal, options: list[DeliveryOption] | None
-    ) -> dict[str, list[str]] | None:
-        if options is None:
-            return None
-        try:
-            ensure_delivery_options_valid(options, deal.pickup_location)
-        except ValueError as exc:
-            raise BusinessRuleError(str(exc)) from exc
-        current = list(deal.delivery_options)
-        chosen = [option.value for option in options]
-        return None if set(chosen) == set(current) else {"from": current, "to": chosen}
-
-    @staticmethod
     def _ensure_open(deal: Deal, invitation: DealInvitation) -> None:
         if invitation.status != DealInvitationStatus.INVITED:
             raise ConflictError(DealMessages.INVITATION_CLOSED)
         if deal.status != DealStatus.PENDING_ACCEPTANCE:
             raise ConflictError(DealMessages.NOT_PENDING)
 
-    def _log(
-        self,
-        actor: User,
-        action: str,
-        deal_id: UUID,
-        metadata: dict[str, list[str]] | None = None,
-    ) -> None:
+    def _log(self, actor: User, action: str, deal_id: UUID) -> None:
         self._activity_logs.log(
-            actor=actor,
-            action=action,
-            entity_type=ENTITY_TYPE,
-            entity_id=deal_id,
-            metadata=metadata,
+            actor=actor, action=action, entity_type=ENTITY_TYPE, entity_id=deal_id
         )

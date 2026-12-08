@@ -26,6 +26,7 @@ from app.models.category import Category
 if TYPE_CHECKING:
     from app.models.deal_hold import DealHold
     from app.models.deal_image import DealImage
+    from app.models.deal_invitation import DealInvitation
     from app.models.deal_item import DealItem
     from app.models.deal_native import DealNative
     from app.models.user import User
@@ -36,6 +37,7 @@ DEALS_ROOT_CATEGORY_NAME = "Deals"
 class DealStatus(enum.StrEnum):
     DRAFT = "draft"
     PENDING_ACCEPTANCE = "pending_acceptance"
+    IN_REVIEW = "in_review"
     PUBLISHED = "published"
     BLOCKED = "blocked"
     PENDING_OWNER_APPROVAL = "pending_owner_approval"
@@ -117,6 +119,12 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     images: Mapped[list["DealImage"]] = relationship(
         cascade="all, delete-orphan", order_by="[DealImage.sort_order, DealImage.created_at]"
+    )
+    accepted_invitation: Mapped["DealInvitation | None"] = relationship(
+        primaryjoin="and_(DealInvitation.deal_id == Deal.id, "
+        "DealInvitation.status == 'accepted')",
+        viewonly=True,
+        uselist=False,
     )
     active_hold: Mapped["DealHold | None"] = relationship(
         primaryjoin="and_(DealHold.deal_id == Deal.id, DealHold.released_at.is_(None))",

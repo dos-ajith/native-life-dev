@@ -70,3 +70,35 @@ New notifications: `deal_acceptance_requested` (existing type) now reaches one P
 | Promoter opens a `deal_acceptance_requested` notification | `GET /me/deal-invitations` | — ; show the countdown from `expires_at` and refresh the list when it reaches zero |
 | Promoter accepts | `POST /deals/{deal_id}/accept` | optional `{"delivery_options": [...]}` as before |
 | Creator gets `deal_returned_to_draft`, or submit returns a draft | — | open the deal in drafts so they can edit and submit again |
+
+## PR-8: Review, edit and publish
+
+Base `/api/v1`, Bearer token. Accepting a publication request no longer publishes the deal. It moves to a new status, `in_review`, held by that Promoter with no time limit, until they publish it. This replaces the PR-7 notes on accept.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals/{deal_id}/accept` | **no body**; `delivery_options` is ignored. Returns the deal as `in_review` (`Deal accepted. Review it and publish when ready`). Deals submitted before PR-7 still publish at once |
+| `PUT /deals/{deal_id}/route-delivery` (new) | `{"enabled": true}` or `false`; only the reviewing Promoter, only while `in_review`. The only thing they can edit. Returns the deal |
+| `POST /deals/{deal_id}/publish` (new) | no body; only the reviewing Promoter. Returns the published deal |
+| Every deal response | new status value `in_review`; new field `reviewer` (`creator`-shaped object while `in_review`, otherwise `null`) |
+| `GET /me/accepted-deals` | now includes deals still `in_review`; `status=in_review` filters them |
+| `POST /deals/{deal_id}/cancel` (creator) | also allowed while `in_review` |
+
+New errors:
+- HTTP 403 `Only the Promoter reviewing this deal can do this`.
+- HTTP 409 `This deal is not awaiting review`: already published or cancelled.
+- HTTP 422 `Route delivery is the only delivery option on this deal`: switching route off would leave none.
+- HTTP 422 on publish when the deal's end date has passed.
+
+Notification `deal_published` now reaches the creator at publish, not at accept.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Promoter accepts | `POST /deals/{deal_id}/accept` | nothing; remove the delivery option picker and open the review screen |
+| Promoter toggles route delivery | `PUT /deals/{deal_id}/route-delivery` | `{"enabled": true/false}` |
+| Promoter taps Publish | `POST /deals/{deal_id}/publish` | nothing |
+| Creator views an `in_review` deal | — | show "Being reviewed by `reviewer.name`" and keep Cancel |

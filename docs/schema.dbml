@@ -62,6 +62,7 @@ Enum email_status {
 Enum deal_status {
   "draft"
   "pending_acceptance"
+  "in_review"
   "published"
   "blocked"
   "pending_owner_approval"

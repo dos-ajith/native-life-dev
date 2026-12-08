@@ -19,6 +19,7 @@ from app.schemas.pagination import PaginationParams
 
 CANCELLABLE_STATUSES = (
     DealStatus.PENDING_ACCEPTANCE,
+    DealStatus.IN_REVIEW,
     DealStatus.PUBLISHED,
     DealStatus.BLOCKED,
     DealStatus.PENDING_OWNER_APPROVAL,
@@ -49,6 +50,7 @@ def _with_details() -> list[ExecutableOption]:
         selectinload(Deal.natives).joinedload(DealNative.village),
         selectinload(Deal.items),
         selectinload(Deal.images),
+        selectinload(Deal.accepted_invitation).joinedload(DealInvitation.user),
     ]
 
 
@@ -259,6 +261,46 @@ class DealRepository:
         )
         status = result.scalar_one_or_none()
         return DealStatus(status) if status is not None else None
+
+    def start_review(self, deal_id: UUID) -> bool:
+        result = self._db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.status == DealStatus.PENDING_ACCEPTANCE,
+                Deal.deleted_at.is_(None),
+            )
+            .values(status=DealStatus.IN_REVIEW, accepted_count=Deal.accepted_count + 1)
+            .returning(Deal.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
+
+    def lock_in_review(self, deal_id: UUID) -> bool:
+        statement = (
+            select(Deal.id)
+            .where(
+                Deal.id == deal_id,
+                Deal.status == DealStatus.IN_REVIEW,
+                Deal.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+        return self._db.scalar(statement) is not None
+
+    def publish_reviewed(self, deal_id: UUID, now: datetime) -> bool:
+        result = self._db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.status == DealStatus.IN_REVIEW,
+                Deal.deleted_at.is_(None),
+            )
+            .values(status=DealStatus.PUBLISHED, published_at=now)
+            .returning(Deal.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
 
     def adjust_joined_count(self, deal_id: UUID, delta: int) -> None:
         self._db.execute(

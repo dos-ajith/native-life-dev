@@ -2796,6 +2796,7 @@ const DEAL_STATUS_CHIPS = [
   { id: '', label: 'All' },
   { id: 'draft', label: 'Draft' },
   { id: 'pending_acceptance', label: 'Pending' },
+  { id: 'in_review', label: 'In review' },
   { id: 'published', label: 'Published' },
   { id: 'blocked', label: 'Blocked' },
   { id: 'pending_owner_approval', label: 'Awaiting owner' },
@@ -2814,6 +2815,7 @@ const OWNER_REVIEW_CHIPS = [
 
 const DEAL_STATUS_LABELS = {
   pending_acceptance: 'Pending acceptance',
+  in_review: 'In Promoter review',
   pending_owner_approval: 'Awaiting business owner approval',
   blocked: 'Blocked by business owner',
   on_hold: 'On hold',
@@ -3455,7 +3457,7 @@ function myDealCard(deal, reload) {
   if (['published', 'on_hold'].includes(deal.status)) {
     buttons.push(h('button', { type: 'button', textContent: 'Hold history', onclick: () => dealHoldHistoryScreen(deal, myDealsScreen) }));
   }
-  if (['pending_acceptance', 'published', 'blocked', 'pending_owner_approval', 'on_hold'].includes(deal.status)) {
+  if (['pending_acceptance', 'in_review', 'published', 'blocked', 'pending_owner_approval', 'on_hold'].includes(deal.status)) {
     buttons.push(h('button', {
       type: 'button',
       textContent: 'Cancel deal',
@@ -3471,6 +3473,7 @@ function myDealCard(deal, reload) {
     h('strong', { textContent: deal.name }),
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `Status: ${dealStatusLabel(deal.status)}` }),
     dealHoldLine(deal),
+    deal.reviewer ? h('div', { className: 'meta', textContent: `Being reviewed by ${deal.reviewer.name}` }) : '',
     h('div', { className: 'meta', textContent: `${deal.joined_count} joined · until ${formatDate(deal.valid_until)}` }),
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, buttons),
@@ -5467,15 +5470,7 @@ function dealInvitationCard(invitation, reload) {
     if (res.ok) reload();
     else message.textContent = errorText(res);
   };
-  const picker = deliveryOptionPicker(deal.delivery_options);
-  const accept = () => {
-    const options = picker.values();
-    if (!options.length) {
-      message.textContent = 'Offer at least one delivery option.';
-      return;
-    }
-    run(() => api('POST', `/deals/${deal.id}/accept`, { json: { delivery_options: options } }));
-  };
+  const accept = () => run(() => api('POST', `/deals/${deal.id}/accept`));
   return h('div', { className: 'card' },
     deal.thumbnail_url ? privateImage(deal.thumbnail_url) : '',
     h('strong', { textContent: deal.name }),
@@ -5484,7 +5479,7 @@ function dealInvitationCard(invitation, reload) {
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
     h('div', { className: 'meta', textContent: `Respond by ${formatDate(invitation.expires_at)} · valid until ${formatDate(deal.valid_until)}` }),
     deal.pickup_location ? h('div', { className: 'meta', textContent: `Pickup: ${deal.pickup_location}` }) : '',
-    h('label', { textContent: 'Delivery options (change before accepting)' }), picker.el,
+    h('div', { className: 'meta', textContent: `Delivery options: ${deal.delivery_options.join(', ')}` }),
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
       h('button', { className: 'primary', type: 'button', textContent: 'Accept', onclick: accept }),
       h('button', {
@@ -5495,6 +5490,20 @@ function dealInvitationCard(invitation, reload) {
         },
       })),
     message);
+}
+
+function dealReviewControls(deal, run) {
+  if (deal.status !== 'in_review') return '';
+  const hasRoute = deal.delivery_options.includes('route');
+  return h('div', {},
+    h('div', { className: 'meta', textContent: `Delivery options: ${deal.delivery_options.join(', ')}` }),
+    h('div', { className: 'row wrap', style: 'margin-top:8px' },
+      h('button', {
+        type: 'button',
+        textContent: hasRoute ? 'Turn route delivery off' : 'Turn route delivery on',
+        onclick: () => run(() => api('PUT', `/deals/${deal.id}/route-delivery`, { json: { enabled: !hasRoute } })),
+      }),
+      h('button', { className: 'primary', type: 'button', textContent: 'Publish', onclick: () => run(() => api('POST', `/deals/${deal.id}/publish`)) })));
 }
 
 function acceptedDealCard(deal, reload, onBack) {
@@ -5512,6 +5521,7 @@ function acceptedDealCard(deal, reload, onBack) {
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `Status: ${dealStatusLabel(deal.status)}` }),
     dealHoldLine(deal),
     h('div', { className: 'meta', textContent: `By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''} · ${deal.joined_count} joined · until ${formatDate(deal.valid_until)}` }),
+    dealReviewControls(deal, run),
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, dealHoldControls(deal, run, holdBox, onBack)),
     holdBox,
     message);
@@ -5529,7 +5539,7 @@ function acceptedDealsScreen(onBack = () => homeScreen('profile')) {
     state.status = status;
     load();
   });
-  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
+  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. A deal in review is not live until you publish it. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
   select('');
 }
 

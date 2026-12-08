@@ -11701,16 +11701,68 @@
                         "accept"
                       ]
                     },
+                    "description": "No body. Accepting a publication request moves the deal to `in_review`, held by you, until you publish it (404 if it is offered to someone else, 409 once your turn is over). Deals still on the old invite-all flow publish at once."
+                  }
+                },
+                {
+                  "name": "Set route delivery (reviewer)",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/route-delivery",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "route-delivery"
+                      ]
+                    },
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"delivery_options\": [\"self_pickup\", \"route\"]\n}",
+                      "raw": "{\n  \"enabled\": true\n}",
                       "options": {
                         "raw": {
                           "language": "json"
                         }
                       }
                     },
-                    "description": "Body is optional: `delivery_options` (`instant`, `route`, `self_pickup`) replaces the creator's choices; omit to keep them. Publishes the deal if it is offered to you and your turn has not ended (404 if it is offered to someone else, 409 once your turn is over)."
+                    "description": "Only the Promoter reviewing the deal, while it is `in_review`. `enabled` switches route delivery on or off; instant and self pickup are unchanged (422 if route is the only option)."
+                  }
+                },
+                {
+                  "name": "Publish reviewed deal",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/publish",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "publish"
+                      ]
+                    },
+                    "description": "Only the Promoter reviewing the deal. Publishes an `in_review` deal (409 otherwise, 422 if its end date has passed)."
                   }
                 },
                 {
