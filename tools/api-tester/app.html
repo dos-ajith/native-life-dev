@@ -3200,14 +3200,18 @@ function dealCreateScreen() {
 }
 
 function dealCreatedScreen(deal, submitResult) {
-  const publishedByYou = submitResult.ok && submitResult.data.deal.status === 'published';
+  const status = submitResult.ok ? submitResult.data.deal.status : null;
+  const publishedByYou = status === 'published';
+  const backToDraft = status === 'draft';
   const lines = publishedByYou
     ? ['You are an accepting promoter, so the deal is live now.']
+    : backToDraft
+    ? [submitResult.message, 'Open My deals to edit it and submit again.']
     : submitResult.ok
-    ? [`Submitted for acceptance. Invited users: ${submitResult.data.invited_count ?? 0}.`, 'The deal goes live once an eligible promoter accepts it.']
+    ? ['Sent to the nearest Promoter. If they decline or do not answer in time, it goes to the next one.', 'The deal goes live once a Promoter accepts it.']
     : [`The deal was saved as a draft, but submitting failed: ${errorText(submitResult)}`, 'Open My deals to fix it and submit again.'];
   screenOf(
-    h('h2', { textContent: publishedByYou ? 'Deal published' : submitResult.ok ? 'Deal submitted' : 'Deal saved as draft' }),
+    h('h2', { textContent: publishedByYou ? 'Deal published' : backToDraft ? 'No Promoter nearby' : submitResult.ok ? 'Deal submitted' : 'Deal saved as draft' }),
     h('div', { className: 'card' }, h('strong', { textContent: deal.name }), lines.map((line) => h('div', { className: submitResult.ok ? '' : 'err', textContent: line }))),
     h('button', { className: 'primary', type: 'button', textContent: 'Open My deals', onclick: myDealsScreen }),
     linkButton('Back to Home', () => homeScreen('home')),
@@ -3401,7 +3405,17 @@ function myDealCard(deal, reload) {
   const buttons = [h('button', { type: 'button', textContent: 'Preview', onclick: () => dealPreviewScreen(deal.id) })];
   if (deal.status === 'draft') {
     buttons.push(h('button', { type: 'button', textContent: 'Edit', onclick: () => dealEditScreen(deal.id) }));
-    buttons.push(h('button', { type: 'button', textContent: 'Submit for acceptance', onclick: () => run(() => api('POST', `/deals/${deal.id}/submit`)) }));
+    buttons.push(h('button', {
+      type: 'button',
+      textContent: 'Submit for acceptance',
+      onclick: async () => {
+        message.textContent = '';
+        const res = await api('POST', `/deals/${deal.id}/submit`);
+        if (!res.ok) message.textContent = errorText(res);
+        else if (res.data.deal.status === 'draft') message.textContent = res.message;
+        else reload();
+      },
+    }));
     buttons.push(h('button', {
       type: 'button',
       textContent: 'Delete draft',
@@ -3410,7 +3424,7 @@ function myDealCard(deal, reload) {
       },
     }));
   }
-  if (deal.status === 'pending_acceptance') {
+  if (deal.status === 'pending_acceptance' && deal.acceptance_deadline) {
     buttons.push(h('button', { type: 'button', textContent: 'Refresh invitations', onclick: () => run(() => api('POST', `/deals/${deal.id}/invitations/refresh`)) }));
   }
   if (deal.status === 'published') {
@@ -5468,7 +5482,7 @@ function dealInvitationCard(invitation, reload) {
     h('div', { className: 'meta', textContent: `By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''}` }),
     deal.description ? h('div', { textContent: deal.description }) : '',
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
-    h('div', { className: 'meta', textContent: `Respond by ${formatDate(deal.acceptance_deadline)} · valid until ${formatDate(deal.valid_until)}` }),
+    h('div', { className: 'meta', textContent: `Respond by ${formatDate(invitation.expires_at)} · valid until ${formatDate(deal.valid_until)}` }),
     deal.pickup_location ? h('div', { className: 'meta', textContent: `Pickup: ${deal.pickup_location}` }) : '',
     h('label', { textContent: 'Delivery options (change before accepting)' }), picker.el,
     h('div', { className: 'row wrap', style: 'margin-top:8px' },

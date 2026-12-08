@@ -12,10 +12,12 @@ from app.core.messages import DealMessages
 from app.core.permissions import PermissionName
 from app.models.deal import Deal, DealStatus
 from app.models.deal_invitation import DealInvitationStatus
+from app.models.offer import OfferKind
 from app.models.user import User
 from app.repositories.deal_invitation_repository import DealInvitationRepository
 from app.repositories.deal_participant_repository import DealParticipantRepository
 from app.repositories.deal_repository import DealRepository
+from app.repositories.offer_repository import OfferRepository
 from app.repositories.user_native_place_repository import UserNativePlaceRepository
 from app.services.authorization_service import has_permission
 from app.services.deal_eligibility_service import DealEligibilityService
@@ -38,6 +40,7 @@ class DealAccessPolicy:
     def __init__(self, db: Session) -> None:
         self._deals = DealRepository(db)
         self._invitations = DealInvitationRepository(db)
+        self._offers = OfferRepository(db)
         self._participants = DealParticipantRepository(db)
         self._places = UserNativePlaceRepository(db)
         self._eligibility = DealEligibilityService(db)
@@ -89,6 +92,9 @@ class DealAccessPolicy:
         return self._deals.is_published_visible_in(deal.id, village_ids, deal_clock_now())
 
     def _is_participating_invitee(self, deal: Deal, viewer: User) -> bool:
+        offer = self._offers.get_pending(OfferKind.DEAL_PUBLICATION, deal.id)
+        if offer is not None and offer.candidate_id == viewer.id:
+            return True
         invitation = self._invitations.get_for_user(deal.id, viewer.id)
         if invitation is None:
             return False

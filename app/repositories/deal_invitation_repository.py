@@ -13,7 +13,6 @@ from app.models.deal_native import DealNative
 from app.models.user import User, UserStatus
 from app.models.user_has_role import UserRoleAssignment
 from app.models.user_native_place import NativePlaceSlot, UserNativePlace
-from app.schemas.pagination import PaginationParams
 
 _invitations = cast(Table, DealInvitation.__table__)
 
@@ -143,8 +142,8 @@ class DealInvitationRepository:
         return result.first() is not None
 
     def list_open_for_user(
-        self, user_id: UUID, role_ids: Sequence[UUID], now: datetime, params: PaginationParams
-    ) -> tuple[list[DealInvitation], int]:
+        self, user_id: UUID, role_ids: Sequence[UUID], now: datetime
+    ) -> list[DealInvitation]:
         conditions = [
             DealInvitation.user_id == user_id,
             DealInvitation.status == DealInvitationStatus.INVITED,
@@ -153,19 +152,13 @@ class DealInvitationRepository:
             Deal.acceptance_deadline > now,
             exists(_eligible_users(Deal.id, Deal.created_by, role_ids).where(User.id == user_id)),
         ]
-        base = select(DealInvitation).join(Deal, Deal.id == DealInvitation.deal_id)
-        total = (
-            self._db.scalar(select(func.count()).select_from(base.where(*conditions).subquery()))
-            or 0
-        )
-        offset = (params.page - 1) * params.page_size
         invitations = self._db.scalars(
-            base.where(*conditions)
+            select(DealInvitation)
+            .join(Deal, Deal.id == DealInvitation.deal_id)
+            .where(*conditions)
             .order_by(DealInvitation.created_at.desc(), DealInvitation.id)
-            .offset(offset)
-            .limit(params.page_size)
         ).all()
-        return list(invitations), total
+        return list(invitations)
 
     def accept(self, deal_id: UUID, user_id: UUID, now: datetime) -> bool:
         return self._decide(deal_id, user_id, DealInvitationStatus.ACCEPTED, now)

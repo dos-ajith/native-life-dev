@@ -389,6 +389,10 @@ class DealMessages:
     NOT_ELIGIBLE = "You are not eligible to accept this deal"
     INVITATION_NOT_FOUND = "You have not been invited to accept this deal"
     INVITATION_CLOSED = "This invitation is no longer open"
+    INVITATIONS_REPLACED_BY_OFFERS = (
+        "This deal is offered to one nearby Promoter at a time, so invitations cannot be refreshed"
+    )
+    NO_PROMOTER_NEARBY = "No Promoter nearby could take this deal, so it is back in your drafts"
     ACCEPTING_ROLES_INVALID = "deal_accepting_roles must be a JSON array of role slugs"
     ACCEPTING_ROLES_COUNT = "deal_accepting_roles must contain exactly {limit} role"
     ACCEPTING_ROLE_UNKNOWN = "Role '{slug}' does not exist"
@@ -798,6 +802,10 @@ class NotificationMessages:
         "{actor} submitted the deal '{deal_name}' but no eligible users can accept it"
     )
     DEAL_PUBLICATION_ESCALATED = "No Promoter accepted the deal '{deal_name}'"
+    DEAL_RETURNED_TO_DRAFT = (
+        "No Promoter nearby accepted your deal '{deal_name}'. "
+        "It is back in your drafts; edit it and submit it again."
+    )
     DEAL_PUBLISHED = "{actor} accepted your deal '{deal_name}'. It is now published."
     DEAL_EXPIRED = "Your deal '{deal_name}' expired because it was not accepted in time"
     DEAL_PROMOTED_FOR_BUSINESS = "{actor} published the deal '{deal_name}' for your business"

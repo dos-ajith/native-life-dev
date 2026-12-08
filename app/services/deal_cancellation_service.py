@@ -8,6 +8,7 @@ from app.core.exceptions import ConflictError
 from app.core.messages import DealMessages, OrderMessages
 from app.models.deal import Deal
 from app.models.notification import NotificationType
+from app.models.offer import OfferKind
 from app.models.order import BUSINESS_CANCELLABLE_STATUSES, OrderStatus
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
@@ -20,6 +21,7 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import DealAccessPolicy, get_deal
 from app.services.deal_expiry_service import DealExpiryService
 from app.services.notification_service import NotificationService
+from app.services.offer_service import OfferService
 from app.services.order_cancellation import OrderCancellation
 from app.services.order_refunds import refund_amount_due
 
@@ -40,6 +42,7 @@ class DealCancellationService:
         self._db = db
         self._deals = DealRepository(db)
         self._invitations = DealInvitationRepository(db)
+        self._offers = OfferService(db)
         self._participants = DealParticipantRepository(db)
         self._orders = OrderRepository(db)
         self._order_cancellation = OrderCancellation(db, registry)
@@ -61,6 +64,7 @@ class DealCancellationService:
             raise ConflictError(DealMessages.PAYMENT_IN_PROGRESS)
         self._invitations.close_open([deal.id])
         self._db.commit()
+        self._offers.withdraw(OfferKind.DEAL_PUBLICATION, deal.id, actor)
         cancelled_orders = self._cancel_open_orders(deal.id, actor)
         self._activity_logs.log(
             actor=actor,

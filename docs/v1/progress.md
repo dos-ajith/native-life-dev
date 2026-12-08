@@ -4,16 +4,16 @@ Last updated: 2026-12-08
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 2, Promoter. **Done:** 12 of 52 tasks. Step 1 is complete.
+**Current step:** 2, Promoter. **Done:** 13 of 52 tasks. Step 1 is complete.
 
-**Next:** PR-6, saved location (in progress: full test run to compare), then PR-7.
+**Next:** PR-7, nearest-Promoter publication requests (in progress: full test run to compare).
 
 ## By role
 
 | Step | Role | Tasks | Done | State |
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
-| 2 | Promoter | 10 | 5 | In progress |
+| 2 | Promoter | 10 | 6 | In progress |
 | 3 | Delivery Partner | 18 | 0 | Not started |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
@@ -41,8 +41,8 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | PR-3 | One-at-a-time offers | Done |
 | PR-4 | Timeout processing | Done |
 | PR-5 | Escalations | Done |
-| PR-6 | Saved location | In progress |
-| PR-7 | Nearest-Promoter publication requests | Not started |
+| PR-6 | Saved location | Done |
+| PR-7 | Nearest-Promoter publication requests | In progress |
 | PR-8 | Review, edit and publish | Not started |
 | PR-9 | Own business deals | Not started |
 | PR-10 | Retire old deal settings | Not started |
@@ -132,3 +132,6 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-07 | PR-5 done: Q17 answered; `escalations` table and service that tells the village's Native Admin, else Super Admins; tested; migration `a3d7f9c2e6b4` applied to the local database. No endpoints, so no flow tester change. PR-7 must call `EscalationService.raise_for_deal_publication` when a search is exhausted. |
 | 2026-12-08 | PR-6 coded and tested: Q18 answered; `promoter_locations` table and `GET`/`PUT /me/promoter-location` for verified Promoters; added to the flow tester and run in a browser. Migration `b6e2d8f4a1c7` not yet applied. `nativelife_dev` is still at `e9a3c7f1b5d2`, so `f2b6d4a8c1e3` and `a3d7f9c2e6b4`, logged above as applied, are pending there too. |
 | 2026-12-08 | Migrations `f2b6d4a8c1e3`, `a3d7f9c2e6b4` and `b6e2d8f4a1c7` applied to the local database and checked against `schema.dbml`; `python -m scripts.seed` added `publication_settings.view` and the three publication settings. |
+| 2026-12-08 | PR-6 done: full test run has no new failures (1575 passed; the 49 failed and 77 errors are stale tests and Windows symlink tests, none touching PR-6). PR-7 must skip Promoters without a saved location. |
+| 2026-12-08 | PR-7 coded and tested: Q19 answered (distance only). Submit offers the deal to the nearest ranked Promoter, one at a time. Decline or timeout moves on; nobody left returns it to draft (`deal_returned_to_draft`) and escalates. `/me/deal-invitations` shows the offer with `expires_at`. Run through the flow tester. Migration `c8f3a5e1d7b9` (notification type) not yet applied. Older invite-all deals finish on the old flow; PR-10 removes it and `acceptance_timeout()`. |
+| 2026-12-08 | Migration `c8f3a5e1d7b9` applied to the local database; `deal_returned_to_draft` is in `notification_type`. |

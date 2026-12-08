@@ -334,6 +334,7 @@ Enum notification_type {
   "represented_delivery_attempt_failed"
   "represented_delivery_delivered"
   deal_publication_escalated
+  deal_returned_to_draft
 }
 
 Enum payee_type {

@@ -104,6 +104,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_PUBLICATION_ESCALATED: (
         NotificationMessages.DEAL_PUBLICATION_ESCALATED
     ),
+    NotificationType.DEAL_RETURNED_TO_DRAFT: NotificationMessages.DEAL_RETURNED_TO_DRAFT,
     NotificationType.DEAL_PUBLISHED: NotificationMessages.DEAL_PUBLISHED,
     NotificationType.DEAL_EXPIRED: NotificationMessages.DEAL_EXPIRED,
     NotificationType.DEAL_PROMOTED_FOR_BUSINESS: NotificationMessages.DEAL_PROMOTED_FOR_BUSINESS,
@@ -481,29 +482,6 @@ class NotificationService:
             recipient_id, actor.id, NotificationType.DEAL_ACCEPTANCE_REQUESTED, deal_id, deal_name
         )
 
-    def notify_deal_no_eligible_acceptors(
-        self, creator_id: UUID, deal_id: UUID, deal_name: str
-    ) -> None:
-        self._notify_deal(
-            creator_id, None, NotificationType.DEAL_NO_ELIGIBLE_ACCEPTORS, deal_id, deal_name
-        )
-
-    def notify_admins_deal_no_eligible_acceptors(
-        self, actor: User, deal_id: UUID, deal_name: str
-    ) -> list[User]:
-        admins = self._users.list_active_with_permission(
-            [PermissionName.DEAL_VIEW_ANY], frozenset({RoleSlug.SUPER_ADMIN})
-        )
-        for admin in admins:
-            self._notify_deal(
-                admin.id,
-                actor.id,
-                NotificationType.DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN,
-                deal_id,
-                deal_name,
-            )
-        return admins
-
     def notify_deal_publication_escalated(
         self, native_admin_id: UUID | None, deal_id: UUID, deal_name: str
     ) -> None:
@@ -516,6 +494,13 @@ class NotificationService:
         admins = self._users.list_active_with_permission([], ADMIN_ROLE_SLUGS)
         village_admins = [admin for admin in admins if admin.id == native_admin_id]
         return village_admins or [admin for admin in admins if is_super_admin(admin)]
+
+    def notify_deal_returned_to_draft(
+        self, creator_id: UUID, deal_id: UUID, deal_name: str
+    ) -> None:
+        self._notify_deal(
+            creator_id, None, NotificationType.DEAL_RETURNED_TO_DRAFT, deal_id, deal_name
+        )
 
     def notify_deal_published(
         self, creator_id: UUID, actor: User, deal_id: UUID, deal_name: str

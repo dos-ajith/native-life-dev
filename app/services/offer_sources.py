@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.offer import Offer, OfferKind
+from app.services.deal_publication_search import DealPublicationSearch
 
 
 class OfferSource(Protocol):
@@ -19,4 +20,4 @@ class OfferSource(Protocol):
 
 
 def offer_sources(db: Session) -> dict[OfferKind, OfferSource]:
-    return {}
+    return {OfferKind.DEAL_PUBLICATION: DealPublicationSearch(db)}

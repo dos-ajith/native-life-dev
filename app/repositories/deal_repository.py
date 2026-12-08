@@ -181,7 +181,7 @@ class DealRepository:
         return self._reload(deal.id)
 
     def mark_submitted(
-        self, deal_id: UUID, now: datetime, deadline: datetime, max_acceptances: int
+        self, deal_id: UUID, now: datetime, deadline: datetime | None, max_acceptances: int
     ) -> bool:
         result = self._db.execute(
             update(Deal)
@@ -210,6 +210,32 @@ class DealRepository:
             .execution_options(synchronize_session=False)
         )
 
+    def primary_village_id(self, deal_id: UUID) -> UUID | None:
+        return self._db.scalar(
+            select(DealNative.village_id).where(
+                DealNative.deal_id == deal_id, DealNative.is_primary.is_(True)
+            )
+        )
+
+    def return_to_draft(self, deal_id: UUID) -> bool:
+        result = self._db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.status == DealStatus.PENDING_ACCEPTANCE,
+                Deal.deleted_at.is_(None),
+            )
+            .values(
+                status=DealStatus.DRAFT,
+                submitted_at=None,
+                acceptance_deadline=None,
+                accepted_count=0,
+            )
+            .returning(Deal.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
+
     def record_acceptance(self, deal_id: UUID, now: datetime) -> DealStatus | None:
         reaches_limit = Deal.accepted_count + 1 >= Deal.max_acceptances
         result = self._db.execute(
@@ -219,7 +245,7 @@ class DealRepository:
                 Deal.status == DealStatus.PENDING_ACCEPTANCE,
                 Deal.deleted_at.is_(None),
                 Deal.accepted_count < Deal.max_acceptances,
-                Deal.acceptance_deadline > now,
+                or_(Deal.acceptance_deadline.is_(None), Deal.acceptance_deadline > now),
             )
             .values(
                 accepted_count=Deal.accepted_count + 1,

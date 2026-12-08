@@ -11235,7 +11235,7 @@
                         "submit"
                       ]
                     },
-                    "description": "Owner only, draft only. Needs at least one item and a thumbnail image. Moves the deal to `pending_acceptance`, starts the acceptance deadline (`deal_acceptance_timeout_hours`), invites eligible users of the configured accepting role whose primary native place is the deal's village, and notifies them. Returns `invited_count`; with 0 the deal stays pending and you and the admins are notified. If you hold a verified accepting role yourself (for example promoter), nobody else needs to accept: you are recorded as the accepting promoter and the deal is `published` straight away with `invited_count` 0. 503 if deal acceptance is not configured."
+                    "description": "Owner only, draft only. Needs items, a thumbnail and a pickup pin. A creator who is a verified Promoter publishes at once. Otherwise the deal goes to one Promoter at a time: verified Promoters with a saved location within `publication_max_distance_km` of the pickup pin, ranked by distance, rating and answered share. Each has `publication_timeout_minutes` to answer. `invited_count` is 1 when a Promoter was asked. When nobody is in range the deal comes back as `draft` with the message \"No Promoter nearby could take this deal, so it is back in your drafts\"."
                   }
                 },
                 {
@@ -11260,7 +11260,7 @@
                         "refresh"
                       ]
                     },
-                    "description": "Owner only, while pending. Re-checks the current accepting-role setting, verification, account status and native places, invites only users without an invitation yet and returns how many were added. Does not extend the deadline."
+                    "description": "Only for deals submitted before one-at-a-time requests (they have an `acceptance_deadline`). For newer deals it returns 409."
                   }
                 },
                 {
@@ -11635,7 +11635,7 @@
                         }
                       ]
                     },
-                    "description": "Open invitations for you. Requires holding the role configured in `deal_accepting_roles` with completed verification (403 otherwise, 503 if not configured). Only deals you are still eligible for are listed."
+                    "description": "Deals waiting for your answer: the request offered to you (one Promoter at a time) and any older invitations. `expires_at` is when your turn ends. Requires a verified accepting role (403 otherwise)."
                   }
                 },
                 {
@@ -11710,7 +11710,7 @@
                         }
                       }
                     },
-                    "description": "Body is optional: `delivery_options` (`instant`, `route`, `self_pickup`) replaces the creator's choices; omit to keep them. Accepts a pending deal you were invited to and publishes it in the same transaction; other open invitations are closed. Eligibility is re-checked (role, verification, active account, primary native place, not the creator). 404 no invitation, 403 no longer eligible, 409 already accepted/closed/expired."
+                    "description": "Body is optional: `delivery_options` (`instant`, `route`, `self_pickup`) replaces the creator's choices; omit to keep them. Publishes the deal if it is offered to you and your turn has not ended (404 if it is offered to someone else, 409 once your turn is over)."
                   }
                 },
                 {
@@ -11734,7 +11734,7 @@
                         "decline"
                       ]
                     },
-                    "description": "Declines your invitation; the deal stays pending. Same checks as Accept."
+                    "description": "Declines the request; it goes straight to the next nearest Promoter. When nobody is left the deal returns to the creator's drafts and admins are told."
                   }
                 }
               ]

@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from app.models.deal_image import DealImage
     from app.models.deal_invitation import DealInvitation
     from app.models.deal_item import DealItem
+    from app.models.offer import Offer
     from app.models.user import User
 
 MAX_DEAL_ITEMS = 50
@@ -398,6 +399,7 @@ class DealInvitationRead(BaseReadSchema):
     id: UUID
     status: DealInvitationStatus
     created_at: datetime
+    expires_at: datetime | None
     deal: DealRead
 
     @classmethod
@@ -408,5 +410,16 @@ class DealInvitationRead(BaseReadSchema):
             id=invitation.id,
             status=invitation.status,
             created_at=invitation.created_at,
+            expires_at=deal.acceptance_deadline,
+            deal=DealRead.from_deal(deal, viewer),
+        )
+
+    @classmethod
+    def from_offer(cls, offer: "Offer", deal: "Deal", viewer: "User") -> "DealInvitationRead":
+        return cls(
+            id=offer.id,
+            status=DealInvitationStatus.INVITED,
+            created_at=offer.offered_at,
+            expires_at=offer.expires_at,
             deal=DealRead.from_deal(deal, viewer),
         )

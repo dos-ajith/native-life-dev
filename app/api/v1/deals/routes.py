@@ -8,6 +8,7 @@ from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep, Sett
 from app.api.v1.deals.permissions import DealCreateDep, DealUnpublishDep
 from app.core.messages import DealMessages
 from app.core.openapi_tags import ApiTag
+from app.models.deal import DealStatus
 from app.models.order import DeliveryOption
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.deal import (
@@ -118,8 +119,9 @@ def submit_deal(
     deal_id: UUID, db: DbSessionDep, registry: PluginRegistryDep, current_user: CurrentActiveUserDep
 ) -> SuccessResponse[DealSubmissionRead]:
     result = DealSubmissionService(db, registry=registry).submit(deal_id, current_user)
+    returned = result.deal.status == DealStatus.DRAFT
     return SuccessResponse(
-        message=DealMessages.SUBMITTED,
+        message=DealMessages.NO_PROMOTER_NEARBY if returned else DealMessages.SUBMITTED,
         data=DealSubmissionRead(deal=result.deal, invited_count=result.invited_count),
     )
 

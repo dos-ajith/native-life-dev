@@ -2,7 +2,7 @@ from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.offer import Offer, OfferKind, OfferStatus
@@ -23,6 +23,29 @@ class OfferRepository:
                 Offer.kind == kind,
                 Offer.subject_id == subject_id,
                 Offer.status == OfferStatus.PENDING,
+            )
+        )
+
+    def exists_for_subject(self, kind: OfferKind, subject_id: UUID) -> bool:
+        return bool(
+            self._db.scalar(
+                select(exists().where(Offer.kind == kind, Offer.subject_id == subject_id))
+            )
+        )
+
+    def list_pending_for_candidate(
+        self, kind: OfferKind, candidate_id: UUID, now: datetime
+    ) -> list[Offer]:
+        return list(
+            self._db.scalars(
+                select(Offer)
+                .where(
+                    Offer.kind == kind,
+                    Offer.candidate_id == candidate_id,
+                    Offer.status == OfferStatus.PENDING,
+                    Offer.expires_at > now,
+                )
+                .order_by(Offer.offered_at.desc(), Offer.id)
             )
         )
 
