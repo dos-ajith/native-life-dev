@@ -80,6 +80,7 @@ from app.api.v1.posts import likes as post_like_routes
 from app.api.v1.posts import routes as post_routes
 from app.api.v1.posts import saves as post_save_routes
 from app.api.v1.posts import shares as post_share_routes
+from app.api.v1.promoter_location import routes as promoter_location_routes
 from app.api.v1.realtime import routes as realtime_routes
 from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_request_admin_routes
 from app.api.v1.role_upgrade_requests import routes as role_upgrade_request_routes
@@ -169,6 +170,7 @@ api_router.include_router(deal_image_routes.router)
 api_router.include_router(deal_acceptance_routes.router)
 api_router.include_router(deal_acceptance_routes.me_router)
 api_router.include_router(deal_acceptance_routes.accepted_router)
+api_router.include_router(promoter_location_routes.router)
 api_router.include_router(deal_delivery_routes.router)
 api_router.include_router(delivery_team_routes.router)
 api_router.include_router(delivery_vehicle_routes.router)

@@ -72,6 +72,7 @@ from app.models.post_media import PostMedia
 from app.models.post_share import PostShare
 from app.models.post_tag import post_tags
 from app.models.product_cart_item import ProductCartItem
+from app.models.promoter_location import PromoterLocation
 from app.models.rating import Rating
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
@@ -175,6 +176,7 @@ __all__ = [
     "PostLike",
     "PostMedia",
     "PostShare",
+    "PromoterLocation",
     "RefreshToken",
     "Role",
     "RoleUpgradeRequest",

@@ -1713,3 +1713,9 @@ class RatingMessages:
     NO_COMMENT = "This rating has no text to hide"
     COMMENT_ALREADY_HIDDEN = "The text of this rating is already hidden"
     ALREADY_INVALID = "This rating is already marked invalid"
+
+
+class PromoterLocationMessages:
+    RETRIEVED = "Saved location retrieved"
+    SAVED = "Saved location updated"
+    PROMOTER_ONLY = "Only a verified Promoter can set a saved location"

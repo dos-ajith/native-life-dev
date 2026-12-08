@@ -36,6 +36,7 @@ class ApiTag:
     DEAL_ITEMS = "1.6 Deals · Deal Items"
     DEAL_IMAGES = "1.6 Deals · Deal Images"
     DEAL_ACCEPTANCE = "1.6 Deals · Acceptance"
+    PROMOTER_LOCATION = "1.6 Deals · Promoter Location"
     DEAL_PARTICIPATION = "1.6 Deals · Participation"
     DEAL_DELIVERY = "1.6 Deals · Delivery"
     DEAL_EXPLORE = "1.6 Deals · Explore"

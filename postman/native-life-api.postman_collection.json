@@ -11740,6 +11740,65 @@
               ]
             },
             {
+              "name": "Promoter Location",
+              "item": [
+                {
+                  "name": "Get my saved location",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/promoter-location",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "promoter-location"
+                      ]
+                    },
+                    "description": "Your saved location as a verified Promoter, or null when not set. Publication requests go only to Promoters with a saved location."
+                  }
+                },
+                {
+                  "name": "Save my saved location",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/promoter-location",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "promoter-location"
+                      ]
+                    },
+                    "description": "Create or replace your saved location (verified Promoter only, 403 otherwise). `label` is optional.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"latitude\": 10.8505,\n  \"longitude\": 76.2711,\n  \"label\": \"Home\"\n}"
+                    }
+                  }
+                }
+              ]
+            },
+            {
               "name": "Participation",
               "description": "Users join a published deal before they can add its items to the cart or order. You cannot join a deal you created or accepted for publishing. The deal owner lists who joined.",
               "item": [

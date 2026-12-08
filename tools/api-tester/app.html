@@ -5308,6 +5308,62 @@ function deliverySettingsScreen() {
   });
 }
 
+const PROMOTER_LOCATION_PATH = '/me/promoter-location';
+
+function promoterLocationScreen() {
+  const content = h('div', {});
+  screenOf(backBar('Saved location', () => homeScreen('profile')), content);
+  const latitude = h('input', { type: 'number', step: 'any', placeholder: 'Latitude', readOnly: true });
+  const longitude = h('input', { type: 'number', step: 'any', placeholder: 'Longitude', readOnly: true });
+  const label = h('input', { type: 'text', maxLength: 100, placeholder: 'Label (optional), e.g. Home' });
+  const current = h('div', { className: 'meta' });
+  const error = h('div', { className: 'err' });
+  const ok = h('div', { className: 'ok' });
+  const button = h('button', { className: 'primary', type: 'submit', textContent: 'Save location' });
+  const pin = pinMap((lat, lng) => { latitude.value = lat.toFixed(6); longitude.value = lng.toFixed(6); });
+  const form = h('form', { className: 'stack' },
+    h('label', { textContent: 'Tap the map to place your pin' }), pin.el,
+    h('div', { className: 'row' }, latitude, longitude),
+    h('label', { textContent: 'Label' }), label,
+    button, error, ok);
+  const showCurrent = (location) => {
+    current.textContent = location
+      ? `Saved: ${location.latitude}, ${location.longitude}${location.label ? ` (${location.label})` : ''} · updated ${formatDate(location.updated_at)}`
+      : 'No saved location yet. You get no publication requests until you set one.';
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    error.textContent = '';
+    ok.textContent = '';
+    if (latitude.value === '' || longitude.value === '') {
+      error.textContent = 'Place a pin on the map first.';
+      return;
+    }
+    button.disabled = true;
+    const res = await api('PUT', PROMOTER_LOCATION_PATH, {
+      json: { latitude: Number(latitude.value), longitude: Number(longitude.value), label: label.value.trim() || null },
+    });
+    button.disabled = false;
+    if (!res.ok) {
+      error.textContent = errorText(res);
+      return;
+    }
+    ok.textContent = 'Saved.';
+    showCurrent(res.data);
+  };
+  content.append(h('div', { className: 'hint', textContent: 'Deal publication requests go to the nearest Promoters by this location.' }), current, form);
+  pin.show().then(() => api('GET', PROMOTER_LOCATION_PATH)).then((res) => {
+    if (!res.ok) {
+      error.textContent = errorText(res);
+      return;
+    }
+    showCurrent(res.data);
+    if (!res.data) return;
+    label.value = res.data.label ?? '';
+    pin.focus(res.data.latitude, res.data.longitude);
+  });
+}
+
 function deliveryRequestCard(request, routes, reload) {
   const message = h('div', { className: 'err' });
   const routeSelect = h('select', {}, routes.map((route) => h('option', { value: route.id, textContent: route.name })));
@@ -6800,6 +6856,7 @@ function profileTab(content) {
     action('My deals', myDealsScreen),
     action('Deals on my businesses', ownerReviewScreen),
     action('Orders on my deals', () => sellerOrdersScreen()),
+    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Saved location', promoterLocationScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Deal invitations', () => dealInvitationsScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Accepted deals (hold)', () => acceptedDealsScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Delivery requests', () => deliveryRequestsScreen()) : '',

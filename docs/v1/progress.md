@@ -1,12 +1,12 @@
 # v1 progress
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
 **Current step:** 2, Promoter. **Done:** 12 of 52 tasks. Step 1 is complete.
 
-**Next:** PR-6, saved location.
+**Next:** PR-6, saved location (in progress: full test run to compare), then PR-7.
 
 ## By role
 
@@ -41,7 +41,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | PR-3 | One-at-a-time offers | Done |
 | PR-4 | Timeout processing | Done |
 | PR-5 | Escalations | Done |
-| PR-6 | Saved location | Not started |
+| PR-6 | Saved location | In progress |
 | PR-7 | Nearest-Promoter publication requests | Not started |
 | PR-8 | Review, edit and publish | Not started |
 | PR-9 | Own business deals | Not started |
@@ -130,3 +130,5 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-07 | Migration `f2b6d4a8c1e3` applied to the local database; PR-3 done. |
 | 2026-12-07 | PR-4 done: Q3 answered (cron); `scripts/process_offer_timeouts.py` expires overdue offers and moves on, tested. No endpoints or migration; each server needs the cron line in the README. PR-7 must register the Promoter offer source. |
 | 2026-12-07 | PR-5 done: Q17 answered; `escalations` table and service that tells the village's Native Admin, else Super Admins; tested; migration `a3d7f9c2e6b4` applied to the local database. No endpoints, so no flow tester change. PR-7 must call `EscalationService.raise_for_deal_publication` when a search is exhausted. |
+| 2026-12-08 | PR-6 coded and tested: Q18 answered; `promoter_locations` table and `GET`/`PUT /me/promoter-location` for verified Promoters; added to the flow tester and run in a browser. Migration `b6e2d8f4a1c7` not yet applied. `nativelife_dev` is still at `e9a3c7f1b5d2`, so `f2b6d4a8c1e3` and `a3d7f9c2e6b4`, logged above as applied, are pending there too. |
+| 2026-12-08 | Migrations `f2b6d4a8c1e3`, `a3d7f9c2e6b4` and `b6e2d8f4a1c7` applied to the local database and checked against `schema.dbml`; `python -m scripts.seed` added `publication_settings.view` and the three publication settings. |
