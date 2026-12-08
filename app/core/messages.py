@@ -172,6 +172,7 @@ class PostMessages:
 
 class ExploreMessages:
     BUSINESSES_RETRIEVED = "Nearby businesses retrieved"
+    BUSINESS_RETRIEVED = "Business retrieved"
 
 
 class BusinessMessages:

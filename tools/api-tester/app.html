@@ -3143,7 +3143,7 @@ function dealCreateScreen() {
     h('label', { textContent: 'Delivery options offered * (customers choose from these)' }), deliveryPicker.el,
     h('label', { textContent: 'Pickup / delivery details * (at least one)' }), pickup, delivery,
     pin.el,
-    h('div', { className: 'hint', textContent: 'Needed before submit. Leave empty on a business deal to use the business location.' }),
+    h('div', { className: 'hint', textContent: 'Needed before submit. Leave empty on a business deal to use the business location. A deal for another owner’s business always uses the business location.' }),
     button, error);
   addRow();
   el.onsubmit = async (event) => {
@@ -3349,8 +3349,11 @@ async function dealEditScreen(dealId) {
       },
     });
     button.disabled = false;
-    if (result.ok) ok.textContent = 'Saved.';
-    else error.textContent = errorText(result);
+    if (result.ok) {
+      ok.textContent = 'Saved.';
+      pin.latitude.value = result.data.pickup_latitude ?? '';
+      pin.longitude.value = result.data.pickup_longitude ?? '';
+    } else error.textContent = errorText(result);
   };
   const itemsBox = h('div', {});
   const drawItems = (current) => {

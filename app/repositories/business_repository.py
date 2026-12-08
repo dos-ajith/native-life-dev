@@ -73,6 +73,13 @@ class BusinessRepository:
             .where(Business.id == business_id, Business.deleted_at.is_(None))
         )
 
+    def get_listed_by_id(self, business_id: UUID) -> Business | None:
+        return self._db.scalar(
+            select(Business)
+            .options(_with_category(), _with_place())
+            .where(Business.id == business_id, *_listed_conditions())
+        )
+
     def list_by_owner(self, owner_id: UUID, params: PaginationParams) -> tuple[list[Business], int]:
         conditions = [Business.owner_id == owner_id, Business.deleted_at.is_(None)]
         total = self._count(conditions)

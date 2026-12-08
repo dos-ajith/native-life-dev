@@ -3363,7 +3363,37 @@
                         }
                       ]
                     },
-                    "description": "Any signed-in user. Active, verified businesses near the user's native places (default area and radius come from the profile and nearby-radius setting), nearest first. Each item has `image_url`, `name`, `category` (with parent), and `distance_meters`. Opening a card: use `GET /businesses/{id}`."
+                    "description": "Any signed-in user. Active, verified businesses near the user's native places (default area and radius come from the profile and nearby-radius setting), nearest first. Each item has `image_url`, `name`, `category` (with parent), and `distance_meters`. Opening a card: use `GET /explore/businesses/{id}`."
+                  }
+                },
+                {
+                  "name": "Business details",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/explore/businesses/:business_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "explore",
+                        "businesses",
+                        ":business_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "business_id",
+                          "value": "{{business_id}}"
+                        }
+                      ]
+                    },
+                    "description": "Any signed-in user. Public profile of a business that appears in explore: name, description, category, location, address and images. 404 otherwise."
                   }
                 }
               ]

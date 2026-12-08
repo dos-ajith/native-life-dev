@@ -4,16 +4,16 @@ Last updated: 2026-12-08
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 2, Promoter. **Done:** 15 of 52 tasks. Step 1 is complete.
+**Current step:** 2, Promoter. **Done:** 16 of 52 tasks. Step 1 is complete.
 
-**Next:** PR-9, own business deals.
+**Next:** PR-10, retire old deal settings.
 
 ## By role
 
 | Step | Role | Tasks | Done | State |
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
-| 2 | Promoter | 10 | 8 | In progress |
+| 2 | Promoter | 10 | 9 | In progress |
 | 3 | Delivery Partner | 18 | 0 | Not started |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
@@ -44,7 +44,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | PR-6 | Saved location | Done |
 | PR-7 | Nearest-Promoter publication requests | Done |
 | PR-8 | Review, edit and publish | Done |
-| PR-9 | Own business deals | Not started |
+| PR-9 | Own business deals | Done |
 | PR-10 | Retire old deal settings | Not started |
 
 ## Step 3: [Delivery Partner](03-delivery-partner/tasks.md)
@@ -138,3 +138,4 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-08 | PR-7 done: full test run has the same 49 failed and 77 errors as before PR-7, and 8 more passes (the new tests). |
 | 2026-12-08 | PR-8 coded: Q20 to Q22 answered; accepting an offer holds the deal `in_review`, the Promoter switches route delivery and publishes (`PUT /deals/{id}/route-delivery`, `POST /deals/{id}/publish`). New tests pass and the flow was run through the flow tester; migration `d4a9f6b2e8c1` applied to the local database. Left before Done: compare the full test run with PR-7. Not covered: no admin way to release a deal stuck in review. |
 | 2026-12-08 | PR-8 done: full test run has the same 49 failed and 77 errors as PR-7, and 5 more passes (the new tests). |
+| 2026-12-08 | PR-9 done: Q23 and Q24 answered; a Promoter's deal for someone else's business is always pinned to the business location (create, edit, submit); direct publish and owner review unchanged. Tested and run through the flow tester; full test run has the same 49 failed and 77 errors as PR-8, and 4 more passes. No migration or new endpoints. |

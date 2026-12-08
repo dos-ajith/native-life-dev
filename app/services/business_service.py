@@ -289,6 +289,12 @@ class BusinessService:
             raise NotFoundError(BusinessMessages.NOT_FOUND)
         return business
 
+    def get_listed(self, business_id: UUID) -> Business:
+        business = self._businesses.get_listed_by_id(business_id)
+        if business is None:
+            raise NotFoundError(BusinessMessages.NOT_FOUND)
+        return business
+
     def get_active(self, business_id: UUID) -> Business:
         business = self.get(business_id)
         if business.status != BusinessStatus.ACTIVE:

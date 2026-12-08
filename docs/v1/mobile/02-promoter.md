@@ -102,3 +102,21 @@ Notification `deal_published` now reaches the creator at publish, not at accept.
 | Promoter toggles route delivery | `PUT /deals/{deal_id}/route-delivery` | `{"enabled": true/false}` |
 | Promoter taps Publish | `POST /deals/{deal_id}/publish` | nothing |
 | Creator views an `in_review` deal | — | show "Being reviewed by `reviewer.name`" and keep Cancel |
+
+## PR-9: Own business deals
+
+Base `/api/v1`, Bearer token. No new endpoints or errors. A Promoter's deal for **someone else's** business is always pinned to that business's location. A Promoter's deals still publish on submit, and the business owner can still block them.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals`, `PATCH /deals/{deal_id}`, `POST /deals/{deal_id}/submit` | when `business_id` belongs to another user and the business has a location, `pickup_latitude` and `pickup_longitude` are ignored; the response carries the business location |
+
+Owners creating a deal for their own business can still choose another pin. A business with no saved location uses the coordinates you send.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Promoter picks a business with `is_mine: false` (from `GET /deals/promotable-businesses`) | `POST /deals` | no pickup coordinates needed; hide or lock the map pin and show the pin from the response. If submit says to pin the location, the business has none, so let the Promoter pin it |

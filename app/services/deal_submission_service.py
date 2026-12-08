@@ -23,7 +23,7 @@ from app.services.deal_eligibility_service import DealEligibilityService
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
 from app.services.deal_product_item_service import DealProductItemService
 from app.services.deal_publication_search import DealPublicationSearch
-from app.services.deal_service import DealContentValidator
+from app.services.deal_service import DealContentValidator, promoted_hub
 from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "deal"
@@ -130,12 +130,15 @@ class DealSubmissionService:
         if deal.business_id is not None:
             self._content.ensure_can_promote_business(deal.business_id, actor)
             self._product_items.ensure_ready(deal)
-        self._ensure_pickup_point(deal)
+        self._ensure_pickup_point(deal, actor)
         return self._content.primary_village_id(actor)
 
     @staticmethod
-    def _ensure_pickup_point(deal: Deal) -> None:
-        if deal.pickup_point is None and deal.business is not None:
+    def _ensure_pickup_point(deal: Deal, actor: User) -> None:
+        hub = promoted_hub(deal.business, actor)
+        if hub is not None:
+            deal.pickup_point = hub
+        elif deal.pickup_point is None and deal.business is not None:
             deal.pickup_point = deal.business.location
         if deal.pickup_point is None:
             raise BusinessRuleError(DealMessages.PICKUP_COORDINATES_REQUIRED)

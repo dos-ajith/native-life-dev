@@ -126,7 +126,11 @@ class DealService:
             if payload.business_id is not None
             else None
         )
-        pickup_point = _pickup_point(payload.pickup_latitude, payload.pickup_longitude, business)
+        pickup_point = promoted_hub(business, actor)
+        if pickup_point is None:
+            pickup_point = _pickup_point(
+                payload.pickup_latitude, payload.pickup_longitude, business
+            )
         items = self._product_items.build_items(payload.business_id, payload.items)
         images = store_deal_images(files, private_upload_dir)
         try:
@@ -209,7 +213,10 @@ class DealService:
             else None
         )
         self._ensure_consistent(deal, changes)
-        _apply_pickup_point(changes, new_business)
+        unchanged = changes.get("business_id", deal.business_id) == deal.business_id
+        kept_business = deal.business if unchanged else None
+        hub = promoted_hub(new_business or kept_business, actor)
+        _apply_pickup_point(changes, new_business, hub)
         for field in DATETIME_FIELDS:
             if field in changes:
                 changes[field] = _naive(changes[field])
@@ -318,8 +325,20 @@ def _pickup_point(
     return business.location if business is not None else None
 
 
-def _apply_pickup_point(changes: dict[str, Any], new_business: Business | None) -> None:
-    if "pickup_latitude" in changes:
+def promoted_hub(business: Business | None, actor: User) -> Any | None:
+    if business is None or business.owner_id == actor.id:
+        return None
+    return business.location
+
+
+def _apply_pickup_point(
+    changes: dict[str, Any], new_business: Business | None, hub: Any | None
+) -> None:
+    if hub is not None and ("pickup_latitude" in changes or new_business is not None):
+        changes.pop("pickup_latitude", None)
+        changes.pop("pickup_longitude", None)
+        changes["pickup_point"] = hub
+    elif "pickup_latitude" in changes:
         changes["pickup_point"] = _pickup_point(
             changes.pop("pickup_latitude"), changes.pop("pickup_longitude"), None
         )

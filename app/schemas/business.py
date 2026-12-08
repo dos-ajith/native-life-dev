@@ -8,6 +8,7 @@ from app.core.messages import BusinessMessages
 from app.models.business import Business, BusinessStatus, BusinessVerificationStatus
 from app.models.business_document import BusinessDocument, BusinessDocumentStatus
 from app.models.business_image import BusinessImage
+from app.models.category import Category
 from app.schemas.base import BaseReadSchema
 from app.schemas.category import CategoryRef, CategoryWithParentRead
 from app.schemas.native_place import NativePlaceRead
@@ -59,6 +60,17 @@ class BusinessUpdate(BusinessLocationInput):
     pincode: AddressPincode | None = None
 
 
+def _category_read(category: Category | None) -> CategoryWithParentRead | None:
+    if category is None:
+        return None
+    parent = category.parent
+    return CategoryWithParentRead(
+        id=category.id,
+        name=category.name,
+        parent=CategoryRef(id=parent.id, name=parent.name) if parent else None,
+    )
+
+
 class BusinessRead(BaseReadSchema):
     id: UUID
     owner_id: UUID
@@ -81,21 +93,12 @@ class BusinessRead(BaseReadSchema):
 
     @classmethod
     def from_business(cls, business: Business) -> "BusinessRead":
-        category = business.category
-        category_read = None
-        if category is not None:
-            parent = category.parent
-            category_read = CategoryWithParentRead(
-                id=category.id,
-                name=category.name,
-                parent=CategoryRef(id=parent.id, name=parent.name) if parent else None,
-            )
         return cls(
             id=business.id,
             owner_id=business.owner_id,
             name=business.name,
             description=business.description,
-            category=category_read,
+            category=_category_read(business.category),
             latitude=business.latitude,
             longitude=business.longitude,
             address_line=business.address_line,
@@ -130,6 +133,38 @@ class BusinessDetailRead(BusinessRead):
         base = BusinessRead.from_business(business)
         return cls(
             **{name: getattr(base, name) for name in BusinessRead.model_fields},
+            images=[BusinessImageRead.model_validate(image) for image in images],
+        )
+
+
+class BusinessPublicRead(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    category: CategoryWithParentRead | None
+    latitude: float | None
+    longitude: float | None
+    address_line: str | None
+    landmark: str | None
+    pincode: str | None
+    place: NativePlaceRead | None
+    images: list[BusinessImageRead]
+
+    @classmethod
+    def from_business_with_images(
+        cls, business: Business, images: list[BusinessImage]
+    ) -> "BusinessPublicRead":
+        return cls(
+            id=business.id,
+            name=business.name,
+            description=business.description,
+            category=_category_read(business.category),
+            latitude=business.latitude,
+            longitude=business.longitude,
+            address_line=business.address_line,
+            landmark=business.landmark,
+            pincode=business.pincode,
+            place=NativePlaceRead.from_village(business.village) if business.village else None,
             images=[BusinessImageRead.model_validate(image) for image in images],
         )
 
