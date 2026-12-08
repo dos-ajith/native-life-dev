@@ -6785,7 +6785,7 @@
                         "{{community_id}}"
                       ]
                     },
-                    "description": "Published communities, or my own pending/rejected one. Includes `my_membership` and `is_owner`."
+                    "description": "Published communities, or my own pending/rejected one. Includes `my_membership` and `is_owner`. `member_avatars` holds up to 5 profile image URLs of active members (members without a picture are skipped) and `open_polls_count` counts polls that have not ended; both are visible to non-members."
                   }
                 },
                 {
@@ -6883,6 +6883,40 @@
                       ]
                     },
                     "description": "Leaves the community or cancels a pending request. The owner cannot leave."
+                  }
+                },
+                {
+                  "name": "List my join requests",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/communities/mine/requests?page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "communities",
+                        "mine",
+                        "requests"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    },
+                    "description": "Published communities where my join request is still pending, newest request first. Cancel one with the leave endpoint."
                   }
                 },
                 {

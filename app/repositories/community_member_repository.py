@@ -4,6 +4,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.community_member import CommunityMember, CommunityMemberStatus
+from app.models.user import User
 from app.schemas.pagination import PaginationParams
 
 
@@ -31,6 +32,37 @@ class CommunityMemberRepository:
                 )
             )
         )
+
+    def avatar_urls_by_community(
+        self, community_ids: list[UUID], limit: int
+    ) -> dict[UUID, list[str]]:
+        position = func.row_number().over(
+            partition_by=CommunityMember.community_id,
+            order_by=(CommunityMember.created_at, CommunityMember.id),
+        )
+        ranked = (
+            select(
+                CommunityMember.community_id,
+                User.profile_image_url,
+                position.label("position"),
+            )
+            .join(User, User.id == CommunityMember.user_id)
+            .where(
+                CommunityMember.community_id.in_(community_ids),
+                CommunityMember.status == CommunityMemberStatus.ACTIVE,
+                User.profile_image_url.is_not(None),
+            )
+            .subquery()
+        )
+        rows = self._db.execute(
+            select(ranked.c.community_id, ranked.c.profile_image_url)
+            .where(ranked.c.position <= limit)
+            .order_by(ranked.c.community_id, ranked.c.position)
+        ).all()
+        avatars: dict[UUID, list[str]] = {}
+        for community_id, url in rows:
+            avatars.setdefault(community_id, []).append(url)
+        return avatars
 
     def mark_read(self, community_id: UUID, user_id: UUID) -> None:
         self._db.execute(

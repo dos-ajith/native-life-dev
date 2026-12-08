@@ -90,6 +90,19 @@ def list_my_communities(
 
 
 @router.get(
+    "/mine/requests",
+    tags=[ApiTag.COMMUNITY_MEMBERSHIP],
+    response_model=SuccessResponse[Page[CommunityRead]],
+)
+def list_my_join_requests(
+    db: DbSessionDep, current_user: CurrentActiveUserDep, params: PaginationDep
+) -> SuccessResponse[Page[CommunityRead]]:
+    items, total = CommunityService(db).list_my_requests(params, current_user)
+    page = Page[CommunityRead].create(items=items, total=total, params=params)
+    return SuccessResponse(message=CommunityMessages.MY_REQUESTS_RETRIEVED, data=page)
+
+
+@router.get(
     "/recommended",
     tags=[ApiTag.COMMUNITY],
     response_model=SuccessResponse[Page[RecommendedCommunityRead]],

@@ -169,6 +169,33 @@ class CommunityRepository:
             Community.created_at.desc(),
         )
 
+    def list_requested_by_user(
+        self, user_id: UUID, params: PaginationParams
+    ) -> tuple[list[Community], int]:
+        conditions: list[ColumnElement[bool]] = [
+            CommunityMember.user_id == user_id,
+            CommunityMember.status == CommunityMemberStatus.PENDING,
+            Community.status == CommunityStatus.PUBLISHED,
+        ]
+        on_membership = CommunityMember.community_id == Community.id
+        total = self._db.scalar(
+            select(func.count())
+            .select_from(Community)
+            .join(CommunityMember, on_membership)
+            .where(*conditions)
+        )
+        offset = (params.page - 1) * params.page_size
+        items = self._db.scalars(
+            select(Community)
+            .join(CommunityMember, on_membership)
+            .options(*_WITH_PLACE)
+            .where(*conditions)
+            .order_by(CommunityMember.created_at.desc(), Community.id)
+            .offset(offset)
+            .limit(params.page_size)
+        ).all()
+        return list(items), total or 0
+
     def _paginate(
         self,
         conditions: list[ColumnElement[bool]],

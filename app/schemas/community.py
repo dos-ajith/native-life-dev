@@ -50,6 +50,8 @@ class CommunityRead(BaseReadSchema):
     auto_approve_members: bool
     max_members: int | None
     members_count: int
+    member_avatars: list[str]
+    open_polls_count: int
     status: CommunityStatus
     review_note: str | None
     resubmissions_left: int
@@ -66,6 +68,8 @@ class CommunityRead(BaseReadSchema):
         viewer_id: UUID,
         my_membership: CommunityMemberStatus | None = None,
         unread_count: int = 0,
+        member_avatars: list[str] | None = None,
+        open_polls_count: int = 0,
     ) -> "CommunityRead":
         return cls(
             id=community.id,
@@ -79,6 +83,8 @@ class CommunityRead(BaseReadSchema):
             auto_approve_members=community.auto_approve_members,
             max_members=community.max_members,
             members_count=community.members_count,
+            member_avatars=member_avatars or [],
+            open_polls_count=open_polls_count,
             status=community.status,
             review_note=community.review_note,
             resubmissions_left=max(MAX_COMMUNITY_RESUBMISSIONS - community.resubmission_count, 0),

@@ -31,10 +31,11 @@ def list_pending_communities(
 def approve_community(
     community_id: UUID, db: DbSessionDep, admin: CommunityApproveDep
 ) -> SuccessResponse[CommunityRead]:
-    community = CommunityService(db).approve(community_id, admin)
+    service = CommunityService(db)
+    service.approve(community_id, admin)
     return SuccessResponse(
         message=CommunityMessages.APPROVED,
-        data=CommunityRead.from_community(community, admin.id),
+        data=service.get_for_viewer(community_id, admin),
     )
 
 

@@ -1,8 +1,9 @@
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, delete, func, literal, select, update
+from sqlalchemy import Select, delete, func, literal, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.community_poll import CommunityPoll, CommunityPollOption, CommunityPollVote
@@ -64,6 +65,19 @@ class CommunityPollRepository:
             .limit(params.page_size)
         ).all()
         return list(polls), total or 0
+
+    def open_counts_by_community(
+        self, community_ids: Sequence[UUID], now: datetime
+    ) -> dict[UUID, int]:
+        rows = self._db.execute(
+            select(CommunityPoll.community_id, func.count())
+            .where(
+                CommunityPoll.community_id.in_(community_ids),
+                or_(CommunityPoll.ends_at.is_(None), CommunityPoll.ends_at > now),
+            )
+            .group_by(CommunityPoll.community_id)
+        ).all()
+        return {community_id: total for community_id, total in rows}
 
     def timeline_entries(self, community_id: UUID) -> Select[*tuple[Any, ...]]:
         return select(

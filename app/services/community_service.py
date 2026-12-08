@@ -8,12 +8,13 @@ from app.core.exceptions import AuthorizationError, BusinessRuleError, NotFoundE
 from app.core.messages import CommunityMessages
 from app.core.permissions import RoleSlug
 from app.core.storage import delete_media_file, save_community_image
-from app.core.timezone import app_now
+from app.core.timezone import app_now, naive_app_now
 from app.models.community import MAX_COMMUNITY_RESUBMISSIONS, Community, CommunityStatus
 from app.models.community_member import CommunityMember, CommunityMemberStatus
 from app.models.user import User
 from app.models.user_native_place import NativePlaceSlot
 from app.repositories.community_member_repository import CommunityMemberRepository
+from app.repositories.community_poll_repository import CommunityPollRepository
 from app.repositories.community_repository import CommunityRepository, PlaceIds
 from app.repositories.community_unread_repository import CommunityUnreadRepository
 from app.repositories.user_native_place_repository import UserNativePlaceRepository
@@ -33,6 +34,7 @@ from app.services.notification_service import NotificationService
 from app.services.user_native_place_service import UserNativePlaceService
 
 ENTITY_TYPE = "community"
+MEMBER_AVATAR_PREVIEW_LIMIT = 5
 CLEARABLE_FIELDS = frozenset({"max_members", "description"})
 COMMUNITY_CREATOR_STATUSES = frozenset(
     {AccountRoleVerificationStatus.VERIFIED, AccountRoleVerificationStatus.PENDING}
@@ -44,6 +46,7 @@ class CommunityService:
     def __init__(self, db: Session) -> None:
         self._communities = CommunityRepository(db)
         self._members = CommunityMemberRepository(db)
+        self._polls = CommunityPollRepository(db)
         self._account_roles = AccountRoleStatusService(db)
         self._activity_logs = ActivityLogService(db)
         self._notifications = NotificationService(db)
@@ -168,6 +171,12 @@ class CommunityService:
         communities, total = self._communities.list_for_user(viewer.id, params)
         return self._to_reads(communities, viewer), total
 
+    def list_my_requests(
+        self, params: PaginationParams, viewer: User
+    ) -> tuple[list[CommunityRead], int]:
+        communities, total = self._communities.list_requested_by_user(viewer.id, params)
+        return self._to_reads(communities, viewer), total
+
     def list_pending(
         self, params: PaginationParams, viewer: User
     ) -> tuple[list[CommunityRead], int]:
@@ -270,11 +279,12 @@ class CommunityService:
             raise BusinessRuleError(CommunityMessages.DUPLICATE_NAME)
 
     def _to_reads(self, communities: list[Community], viewer: User) -> list[CommunityRead]:
-        statuses = (
-            self._members.status_by_community(viewer.id, [item.id for item in communities])
-            if communities
-            else {}
-        )
+        if not communities:
+            return []
+        community_ids = [item.id for item in communities]
+        statuses = self._members.status_by_community(viewer.id, community_ids)
+        avatars = self._members.avatar_urls_by_community(community_ids, MEMBER_AVATAR_PREVIEW_LIMIT)
+        open_polls = self._polls.open_counts_by_community(community_ids, naive_app_now())
         member_of = [
             community_id
             for community_id, status in statuses.items()
@@ -283,7 +293,12 @@ class CommunityService:
         unread = self._unread.counts_for(viewer.id, member_of) if member_of else {}
         return [
             CommunityRead.from_community(
-                item, viewer.id, statuses.get(item.id), unread.get(item.id, 0)
+                item,
+                viewer.id,
+                statuses.get(item.id),
+                unread.get(item.id, 0),
+                avatars.get(item.id),
+                open_polls.get(item.id, 0),
             )
             for item in communities
         ]

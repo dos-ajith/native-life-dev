@@ -1382,6 +1382,7 @@ class CommunityMessages:
     NOT_A_MEMBER = "You are not a member of this community"
     MEMBERS_RETRIEVED = "Community members retrieved"
     REQUESTS_RETRIEVED = "Join requests retrieved"
+    MY_REQUESTS_RETRIEVED = "Your join requests retrieved"
     REQUEST_NOT_FOUND = "Join request not found"
     REQUEST_APPROVED = "Join request approved"
     REQUEST_REJECTED = "Join request rejected"
