@@ -224,7 +224,7 @@ class DirectOrderService:
                 ),
             },
         )
-        self._delivery_requests.announce(entry.request, entry.plan, order, actor)
+        self._delivery_requests.announce(entry.request, order, actor)
         notify_representative_named(self._notifications, order)
 
     def _address(self, address_id: UUID | None, actor: User) -> UserAddress | None:

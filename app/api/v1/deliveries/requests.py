@@ -18,7 +18,6 @@ from app.schemas.delivery_cash import (
     CashInHandRead,
 )
 from app.schemas.delivery_request import (
-    DeliveryRequestAccept,
     DeliveryRequestListQuery,
     DeliveryRequestRead,
     DeliveryStopRead,
@@ -43,31 +42,6 @@ def list_my_delivery_requests(
 ) -> SuccessResponse[list[DeliveryRequestRead]]:
     requests = DeliveryRequestService(db).list_for_promoter(query.status, current_user)
     return SuccessResponse(message=DeliveryRequestMessages.LIST_RETRIEVED, data=requests)
-
-
-@router.post(
-    "/me/delivery-requests/{request_id}/accept",
-    response_model=SuccessResponse[DeliveryRequestRead],
-)
-def accept_delivery_request(
-    request_id: UUID,
-    payload: DeliveryRequestAccept,
-    db: DbSessionDep,
-    current_user: VerifiedPromoterDep,
-) -> SuccessResponse[DeliveryRequestRead]:
-    accepted = DeliveryRequestService(db).accept(request_id, payload, current_user)
-    return SuccessResponse(message=DeliveryRequestMessages.ACCEPTED, data=accepted)
-
-
-@router.post(
-    "/me/delivery-requests/{request_id}/reject",
-    response_model=SuccessResponse[DeliveryRequestRead],
-)
-def reject_delivery_request(
-    request_id: UUID, db: DbSessionDep, current_user: VerifiedPromoterDep
-) -> SuccessResponse[DeliveryRequestRead]:
-    rejected = DeliveryRequestService(db).reject(request_id, current_user)
-    return SuccessResponse(message=DeliveryRequestMessages.REJECTED, data=rejected)
 
 
 @router.get(

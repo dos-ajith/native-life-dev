@@ -14646,7 +14646,7 @@
             },
             {
               "name": "Requests & Stops",
-              "description": "A promoter's incoming delivery requests and the stops pinned on each route. Route requests are addressed to one promoter; instant requests are open to every promoter whose route reaches the address, and the first to accept wins.",
+              "description": "A promoter's delivery requests and the stops pinned on each route. A route order joins its route's next run on its own, with no Promoter acceptance; instant orders go to Delivery Partners.",
               "item": [
                 {
                   "name": "List my delivery requests",
@@ -14659,7 +14659,7 @@
                       }
                     ],
                     "url": {
-                      "raw": "{{base_url}}/me/delivery-requests?status=requested",
+                      "raw": "{{base_url}}/me/delivery-requests?status=accepted",
                       "host": [
                         "{{base_url}}"
                       ],
@@ -14670,69 +14670,11 @@
                       "query": [
                         {
                           "key": "status",
-                          "value": "requested"
+                          "value": "accepted"
                         }
                       ]
                     },
-                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). `status` defaults to requested; also accepted, rejected, expired, cancelled."
-                  }
-                },
-                {
-                  "name": "Accept delivery request",
-                  "request": {
-                    "method": "POST",
-                    "header": [
-                      {
-                        "key": "Authorization",
-                        "value": "Bearer {{access_token}}"
-                      },
-                      {
-                        "key": "Content-Type",
-                        "value": "application/json"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{base_url}}/me/delivery-requests/{{delivery_request_id}}/accept",
-                      "host": [
-                        "{{base_url}}"
-                      ],
-                      "path": [
-                        "me",
-                        "delivery-requests",
-                        "{{delivery_request_id}}",
-                        "accept"
-                      ]
-                    },
-                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Route requests use their route. For instant requests send `route_id`: one of your active routes that reaches the address. The customer is notified and the address is pinned on the route for the delivery date.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
-                    }
-                  }
-                },
-                {
-                  "name": "Reject delivery request",
-                  "request": {
-                    "method": "POST",
-                    "header": [
-                      {
-                        "key": "Authorization",
-                        "value": "Bearer {{access_token}}"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{base_url}}/me/delivery-requests/{{delivery_request_id}}/reject",
-                      "host": [
-                        "{{base_url}}"
-                      ],
-                      "path": [
-                        "me",
-                        "delivery-requests",
-                        "{{delivery_request_id}}",
-                        "reject"
-                      ]
-                    },
-                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Only for a request addressed to you. The customer is notified to pick another route."
+                    "description": "Verified Promoter only (delivery team members, Native Admin and Super Admin get 403). Read-only. `status` defaults to accepted (route orders on your routes); also delivered, failed, cancelled, expired. Older requests still waiting (requested) expire by themselves."
                   }
                 },
                 {

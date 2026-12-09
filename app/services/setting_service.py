@@ -31,10 +31,6 @@ from app.services.delivery_partner_settings_service import (
     DEFAULT_PARTNER_SETTINGS,
     DeliveryPartnerSettingsService,
 )
-from app.services.delivery_timeout_service import (
-    DELIVERY_TIMEOUT_SETTING_KEYS,
-    DeliveryTimeoutService,
-)
 from app.services.finance_settings_service import FINANCE_SETTING_KEYS, FinanceSettingsService
 from app.services.publication_settings_service import (
     PUBLICATION_SETTING_KEYS,
@@ -103,8 +99,6 @@ class SettingService:
     def _ensure_valid_value(self, key: str, value: str | None) -> None:
         if key == DELIVERY_SETTINGS_ROLES_SETTING_KEY:
             DeliveryAccessService(self._db).ensure_valid(value)
-        elif key in DELIVERY_TIMEOUT_SETTING_KEYS:
-            DeliveryTimeoutService(self._db).ensure_valid(key, value)
         elif key == DELIVERY_MAX_ATTEMPTS_SETTING_KEY:
             DeliveryAttemptPolicy(self._db).ensure_valid(value)
         elif key in FINANCE_SETTING_KEYS:

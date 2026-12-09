@@ -3785,9 +3785,9 @@ function expectedDeliveryText(order) {
 
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DELIVERY_REQUEST_CHIPS = [
-  { id: 'requested', label: 'New' },
-  { id: 'accepted', label: 'Accepted' },
-  { id: 'rejected', label: 'Rejected' },
+  { id: 'accepted', label: 'Waiting for a run' },
+  { id: 'delivered', label: 'Delivered' },
+  { id: 'failed', label: 'Failed' },
   { id: 'expired', label: 'Expired' },
   { id: 'cancelled', label: 'Cancelled' },
 ];
@@ -5264,7 +5264,7 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
   info.append(
     h('strong', { textContent: `Status: ${delivery.status}` }),
     h('div', { className: 'meta', textContent: `${DELIVERY_OPTION_LABELS[delivery.option] || delivery.option} · ${delivery.delivery_date} · fee ${delivery.fee}` }),
-    delivery.option === 'instant' && !delivery.promoter_name ? h('div', { className: 'meta', textContent: delivery.delivery_partner_name ? `Delivery Partner: ${delivery.delivery_partner_name}` : instantSearchText(delivery, order.status) }) : delivery.promoter_name ? h('div', { className: 'meta', textContent: `Promoter: ${delivery.promoter_name}${delivery.route_name ? ` · ${delivery.route_name}` : ''}` }) : h('div', { className: 'meta', textContent: delivery.open_for_claim ? `Offered to the other promoters in your area. Any of them can accept until ${formatDate(delivery.expires_at)}` : `Waiting for your deal's promoter. They can answer until ${formatDate(delivery.expires_at)}` }),
+    delivery.option === 'instant' && !delivery.promoter_name ? h('div', { className: 'meta', textContent: delivery.delivery_partner_name ? `Delivery Partner: ${delivery.delivery_partner_name}` : instantSearchText(delivery, order.status) }) : delivery.promoter_name ? h('div', { className: 'meta', textContent: `Promoter: ${delivery.promoter_name}${delivery.route_name ? ` · ${delivery.route_name}` : ''}` }) : h('div', { className: 'meta', textContent: `Waiting for an answer until ${formatDate(delivery.expires_at)}` }),
     delivery.shipping_address ? h('div', { className: 'meta', textContent: delivery.shipping_address }) : '');
   if (delivery.picked_up_at && !delivery.started_at && delivery.status === 'accepted') {
     info.append(h('div', { className: 'hint', textContent: `The Delivery Partner collected your order ${formatDate(delivery.picked_up_at)}.` }));
@@ -5440,26 +5440,9 @@ function promoterLocationScreen() {
   });
 }
 
-function deliveryRequestCard(request, routes, reload) {
+function deliveryRequestCard(request) {
   const message = h('div', { className: 'err' });
-  const routeSelect = h('select', {}, routes.map((route) => h('option', { value: route.id, textContent: route.name })));
-  const run = async (requestCall) => {
-    message.textContent = '';
-    const res = await requestCall();
-    if (res.ok) reload();
-    else message.textContent = errorText(res);
-  };
-  const needsRoute = request.status === 'requested' && !request.route_id;
   const buttons = [];
-  if (request.status === 'requested') {
-    buttons.push(h('button', {
-      className: 'primary',
-      type: 'button',
-      textContent: 'Accept',
-      onclick: () => run(() => api('POST', `/me/delivery-requests/${request.id}/accept`, { json: { route_id: needsRoute ? routeSelect.value || null : null } })),
-    }));
-    buttons.push(h('button', { type: 'button', textContent: 'Reject', onclick: () => run(() => api('POST', `/me/delivery-requests/${request.id}/reject`)) }));
-  }
   if (request.status === 'accepted' && request.route_id) {
     buttons.push(h('button', {
       type: 'button',
@@ -5485,10 +5468,7 @@ function deliveryRequestCard(request, routes, reload) {
     h('strong', { textContent: request.order_number }),
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `${request.status} · ${DELIVERY_OPTION_LABELS[request.option] || request.option} · ${request.delivery_date} · fee ${request.fee}` }),
     h('div', { className: 'meta', textContent: `${request.customer_name}${request.shipping_address ? ` — ${request.shipping_address}` : ''}` }),
-    request.open_for_claim ? h('div', { className: 'meta', style: 'font-weight:600;color:#e65100', textContent: 'Open to every promoter in this area — first to accept gets it' }) : '',
-    request.status === 'requested' ? h('div', { className: 'meta', textContent: `Respond by ${formatDate(request.expires_at)}` }) : '',
     request.route_name ? h('div', { className: 'meta', textContent: `Route: ${request.route_name}` }) : '',
-    needsRoute ? h('div', {}, h('label', { textContent: 'Serve with route' }), routeSelect) : '',
     request.proof_available ? photoOnDemand('Show delivery proof', `/me/delivery-requests/${request.id}/proof`) : '',
     attemptsCard(request.attempts, (attemptId) => `/me/delivery-requests/${request.id}/attempts/${attemptId}/photo`),
     request.destination ? h('button', { type: 'button', textContent: 'Show customer location', onclick: showMap }) : '',
@@ -5499,9 +5479,7 @@ function deliveryRequestCard(request, routes, reload) {
 
 async function deliveryRequestsScreen(onBack = () => homeScreen('profile')) {
   const list = h('div', {});
-  const state = { status: 'requested' };
-  const routesRes = await api('GET', '/me/delivery-routes');
-  const routes = routesRes.ok ? routesRes.data.filter((route) => route.is_active) : [];
+  const state = { status: 'accepted' };
   const load = async () => {
     list.replaceChildren();
     const res = await api('GET', `/me/delivery-requests?status=${state.status}`);
@@ -5510,11 +5488,11 @@ async function deliveryRequestsScreen(onBack = () => homeScreen('profile')) {
       return;
     }
     if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'Nothing here yet.' }));
-    res.data.forEach((request) => list.append(deliveryRequestCard(request, routes, load)));
+    res.data.forEach((request) => list.append(deliveryRequestCard(request)));
   };
   const { row, select } = chipRow(DELIVERY_REQUEST_CHIPS, (status) => { state.status = status; load(); });
   screenOf(backBar('Delivery requests', typeof onBack === 'function' ? onBack : () => homeScreen('profile')), row, list);
-  select('requested');
+  select('accepted');
 }
 
 const PROMOTER_ROLE_SLUG = 'promoter';

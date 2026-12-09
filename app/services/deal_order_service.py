@@ -236,7 +236,7 @@ class DealOrderService:
                 "representative_id": str(representative_id) if representative_id else None,
             },
         )
-        self._delivery_requests.announce(request, plan, order, actor)
+        self._delivery_requests.announce(request, order, actor)
         self._earnings.sync_order(order.id, actor)
         self._order_notifier.notify_placed(order)
         notify_representative_named(self._notifications, order)

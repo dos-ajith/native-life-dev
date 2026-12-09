@@ -375,3 +375,31 @@ No new errors. Deactivating or deleting a running route is still refused (409); 
 ### Notifications
 
 The route-assigned and route-unassigned alerts are no longer sent, because a route has no courier to assign.
+
+## DP-12: Automatic stops
+
+Base `/api/v1`, Bearer token. A route order now joins its route's next run on its own. The Promoter no longer accepts or rejects delivery requests, and requests no longer open to other Promoters.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /me/delivery-requests/{request_id}/accept` | **removed** (404) |
+| `POST /me/delivery-requests/{request_id}/reject` | **removed** (404) |
+| `GET /me/delivery-requests` (Promoter) | read-only list. `status` now defaults to `accepted` (route orders on your routes); also `delivered`, `failed`, `cancelled`, `expired`. Drop the "New" tab and the Accept and Reject buttons |
+| `GET /me/orders/{order_id}/delivery` (buyer), `GET /me/represented-orders/{order_id}/delivery` | `open_for_claim` removed. A route order's delivery is `accepted` from the moment it is placed, with `promoter_id`, `promoter_name`, `route_id` and `route_name` set. `delivery_partner_name` stays `null` until a Partner is assigned to the run (later task). For route deliveries `expires_at` no longer means anything; do not show a countdown |
+| `POST /me/orders/{order_id}/delivery/re-request` (buyer) | unchanged. A new route request is accepted at once; it is allowed only after the last request expired or was declined |
+
+### What the app should do
+
+- Promoter: remove the incoming request accept and reject flow. Show the list as route orders waiting for a run, read-only.
+- Buyer: for a route order, show "Joined the next run of <route_name>" instead of "Waiting for the Promoter".
+- Hide the "Offered to other promoters" state; it no longer exists.
+
+### Errors
+
+Removed: `This delivery request is no longer open` and `Choose one of your routes to accept this instant delivery` (no longer returned by any endpoint).
+
+### Notifications
+
+Promoters no longer get `delivery_requested` for new route orders. Requests placed before this change that were still waiting expire on their old deadline; the buyer gets `delivery_expired` and can re-request.

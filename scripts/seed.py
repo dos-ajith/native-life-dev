@@ -25,12 +25,6 @@ from app.services.delivery_access_service import (
     resolve_delivery_roles,
 )
 from app.services.delivery_partner_settings_service import DEFAULT_PARTNER_SETTINGS
-from app.services.delivery_timeout_service import (
-    DEFAULT_DELIVERY_CLAIM_MINUTES,
-    DEFAULT_DELIVERY_RESPONSE_MINUTES,
-    DELIVERY_CLAIM_MINUTES_SETTING_KEY,
-    DELIVERY_RESPONSE_MINUTES_SETTING_KEY,
-)
 from app.services.email_service import MANDRILL_ENABLED_SETTING_KEY
 from app.services.finance_settings_service import (
     COMMISSION_SHARES_SETTING_KEY,
@@ -165,8 +159,6 @@ DEFAULT_SETTINGS = {
     "app_date_format": "DD-MM-YYYY",
     "app_time_format": "hh:mm A",
     "ai_allowed_languages": "all",
-    DELIVERY_RESPONSE_MINUTES_SETTING_KEY: str(DEFAULT_DELIVERY_RESPONSE_MINUTES),
-    DELIVERY_CLAIM_MINUTES_SETTING_KEY: str(DEFAULT_DELIVERY_CLAIM_MINUTES),
     **{key: DEFAULT_PERCENT for key in sorted(PERCENT_SETTING_KEYS)},
     COMMISSION_SHARES_SETTING_KEY: DEFAULT_COMMISSION_SHARES,
     PAYOUT_FREQUENCY_SETTING_KEY: DEFAULT_PAYOUT_FREQUENCY.value,
@@ -178,7 +170,12 @@ DEFAULT_SETTINGS = {
     **DEFAULT_PARTNER_SETTINGS,
 }
 
-OBSOLETE_SETTING_KEYS = ("deal_accepting_roles", "deal_acceptance_timeout_hours")
+OBSOLETE_SETTING_KEYS = (
+    "deal_accepting_roles",
+    "deal_acceptance_timeout_hours",
+    "delivery_response_minutes",
+    "delivery_claim_minutes",
+)
 DEFAULT_DELIVERY_SETTINGS_ROLE_SLUGS = (RoleSlug.PROMOTER,)
 
 

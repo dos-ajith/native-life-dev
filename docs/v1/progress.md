@@ -4,9 +4,9 @@ Last updated: 2026-12-09
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 28 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 3, Delivery Partner. **Done:** 29 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** DP-12, automatic stops.
+**Next:** DP-13, route run offers.
 
 ## By role
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 11 | In progress |
+| 3 | Delivery Partner | 18 | 12 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -62,7 +62,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-9 | Pickup code | Done |
 | DP-10 | Failed instant delivery | Done |
 | DP-11 | Route with start and end only | Done |
-| DP-12 | Automatic stops | Not started |
+| DP-12 | Automatic stops | Done |
 | DP-13 | Route run offers | Not started |
 | DP-14 | Run flow | Not started |
 | DP-15 | Distance in km | Not started |
@@ -125,6 +125,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - Migration `b9f5d3a8e2c7` (partner pickup-confirmed notification type) is needed on each server after `a8e4c2f7d1b6`.
 - Before releasing, REL-1 (Sign in with Apple) must be done.
 - DP-9 needs migration `f6c1a8d3b5e7` on each server. Sellers can no longer mark an instant partner order shipped by hand; they enter the partner's pickup code.
+- DP-12 needs `python -m scripts.seed` on each server: it deletes the `delivery_response_minutes` and `delivery_claim_minutes` settings. No migration; the unused `escalated_at`, `passed_over_promoter_id` and `held_notify_promoter_ids` columns on `delivery_requests` stay. Route requests still waiting when it is released expire on their old deadline and the buyer re-requests.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -172,3 +173,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-09 | DP-10 done: Q41 and Q42 answered; on an accepted, picked-up instant delivery the first failed attempt is final (photo required, order cancelled, buyer told), the partner stays busy until `POST /me/courier/requests/{id}/return`, which notifies the seller. Tested and run through the flow tester; migration `a8e4c2f7d1b6` applied to the local database and checked against `schema.dbml`. Unit and integration runs have the same failing names as before DP-10, and 3 more passes. DP-16 must pay a returned failed instant trip (pickup to drop km); DP-17 must count dues for a failed COD instant order as none, since no cash was collected. |
 | 2026-12-09 | DP-9 follow-up after mobile review: the partner is notified when the seller confirms the pickup (`delivery_pickup_confirmed`, migration `b9f5d3a8e2c7` applied locally); the seller's orders show `pickup_awaiting`, `pickup_locked`, `pickup_attempts_left`; notifications carry `order_id`. Tested and checked in the flow tester; unit and integration runs have the same failing names, and 2 more passes. |
 | 2026-12-09 | DP-11 done: Q4 answered; a route is created and edited with a name, start and end only. `coverage_radius_m` is optional with a 5000 m default and `path` stays optional; `courier_id` and `vehicle_id` are gone from create and update, and the route-assigned alerts are no longer sent. Tested and run through the flow tester; no migration. Unit and integration runs have the same failing names as before DP-11, and 3 more passes. The `courier_id` and `vehicle_id` columns and `notify_route_courier_change` stay for DP-13 and DP-14 to replace. |
+| 2026-12-09 | DP-12 done: Q5 answered (keep start-to-end order); a route order's delivery request is created already accepted for the route owner and joins the next run, also after online payment; Promoter accept and reject endpoints, escalation to other Promoters and the two delivery timeout settings are removed; the Promoter list is read-only. Tested and run through the flow tester; no migration. Unit and integration runs have the same 63 failing names as before DP-12 (stale deal tests excluded, as for DP-1). DP-13 must assign the Delivery Partner to the run; until then an accepted route request has no `courier_id`. |

@@ -16,10 +16,6 @@ from app.schemas.post import Latitude, Longitude
 from app.schemas.stop_state import StopState
 
 
-class DeliveryRequestAccept(BaseModel):
-    route_id: UUID | None = None
-
-
 class DeliveryReRequest(BaseModel):
     route_id: UUID | None = None
 
@@ -27,7 +23,7 @@ class DeliveryReRequest(BaseModel):
 class DeliveryRequestListQuery(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    status: DeliveryRequestStatus = DeliveryRequestStatus.REQUESTED
+    status: DeliveryRequestStatus = DeliveryRequestStatus.ACCEPTED
 
 
 class DeliveryStopsQuery(BaseModel):
@@ -85,7 +81,6 @@ class DeliveryRequestRead(BaseReadSchema):
     customer_name: str
     shipping_address: str | None
     destination: GeoPoint | None
-    open_for_claim: bool = False
     rider_location: RiderLocationRead | None = None
     picked_up_at: datetime | None = None
     returned_at: datetime | None = None

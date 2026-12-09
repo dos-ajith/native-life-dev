@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, select
 from sqlalchemy.orm import Session
 
 from app.models.delivery_attempt import DeliveryAttempt
@@ -14,7 +14,6 @@ from app.models.delivery_request import (
     DeliveryRequestStatus,
 )
 from app.models.delivery_route import DeliveryRoute, coverage_path
-from app.models.delivery_settings import DeliverySettings
 from app.models.order import DeliveryOption, Order
 from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 
@@ -27,17 +26,6 @@ def _partner_matched() -> ColumnElement[bool]:
         DeliveryRequest.promoter_id.is_(None),
         DeliveryRequest.route_id.is_(None),
         DeliveryRequest.escalated_at.is_(None),
-    )
-
-
-def route_covers_order(order_location: Any) -> ColumnElement[bool]:
-    return or_(
-        DeliveryRoute.village_id == Order.shipping_village_id,
-        func.ST_DWithin(
-            as_geography(coverage_path()),
-            as_geography(order_location),
-            DeliveryRoute.coverage_radius_m,
-        ),
     )
 
 
@@ -112,55 +100,14 @@ class DeliveryRequestRepository:
     def list_for_promoter(
         self, promoter_id: UUID, statuses: Collection[DeliveryRequestStatus]
     ) -> list[DeliveryRequest]:
-        own = and_(DeliveryRequest.promoter_id == promoter_id, DeliveryRequest.status.in_(statuses))
-        conditions = [own]
-        if DeliveryRequestStatus.REQUESTED in statuses:
-            conditions.append(
-                and_(
-                    DeliveryRequest.promoter_id.is_(None),
-                    DeliveryRequest.escalated_at.is_not(None),
-                    DeliveryRequest.status == DeliveryRequestStatus.REQUESTED,
-                    or_(
-                        DeliveryRequest.passed_over_promoter_id.is_(None),
-                        DeliveryRequest.passed_over_promoter_id != promoter_id,
-                    ),
-                    exists().where(
-                        DeliveryRoute.user_id == promoter_id,
-                        DeliveryRoute.is_active.is_(True),
-                        route_covers_order(Order.shipping_location),
-                        DeliverySettings.user_id == DeliveryRoute.user_id,
-                        or_(
-                            and_(
-                                DeliveryRequest.option == DeliveryOption.INSTANT,
-                                DeliverySettings.instant_fee.is_not(None),
-                            ),
-                            and_(
-                                DeliveryRequest.option == DeliveryOption.ROUTE,
-                                DeliverySettings.route_fee.is_not(None),
-                            ),
-                        ),
-                    ),
-                )
-            )
         return list(
             self._db.scalars(
                 select(DeliveryRequest)
-                .join(Order, Order.id == DeliveryRequest.order_id)
-                .where(or_(*conditions))
-                .order_by(DeliveryRequest.created_at.desc())
-            )
-        )
-
-    def route_covers_order(self, route_id: UUID, order_id: UUID) -> bool:
-        return bool(
-            self._db.scalar(
-                select(
-                    exists().where(
-                        DeliveryRoute.id == route_id,
-                        Order.id == order_id,
-                        route_covers_order(Order.shipping_location),
-                    )
+                .where(
+                    DeliveryRequest.promoter_id == promoter_id,
+                    DeliveryRequest.status.in_(statuses),
                 )
+                .order_by(DeliveryRequest.created_at.desc())
             )
         )
 

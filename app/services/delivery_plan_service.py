@@ -14,7 +14,6 @@ from app.models.user_address import UserAddress
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.services.delivery_access_service import DeliveryAccessService
 from app.services.delivery_schedule import next_working_day
-from app.services.delivery_timeout_service import DeliveryTimeoutService
 from app.services.instant_quote_service import InstantQuoteService
 from app.services.pickup_point import PickupPoint
 
@@ -58,7 +57,6 @@ class DeliveryPlan:
     window_start: time | None = None
     window_end: time | None = None
     expires_at: datetime | None = None
-    notify_promoter_ids: tuple[UUID, ...] = ()
 
 
 def expected_delivery_fields(plan: DeliveryPlan) -> dict[str, Any]:
@@ -73,7 +71,6 @@ class DeliveryPlanService:
     def __init__(self, db: Session) -> None:
         self._routes = DeliveryRouteRepository(db)
         self._access = DeliveryAccessService(db)
-        self._timeouts = DeliveryTimeoutService(db)
         self._quotes = InstantQuoteService(db)
 
     def eligible_routes(
@@ -153,7 +150,6 @@ class DeliveryPlanService:
         chosen = next((entry for entry in eligible if entry.route.id == route_id), None)
         if chosen is None:
             raise BusinessRuleError(DeliveryMessages.ROUTE_UNAVAILABLE)
-        timeout = self._timeouts.response_window()
         return DeliveryPlan(
             option=chosen.option,
             fee=chosen.fee,
@@ -162,8 +158,7 @@ class DeliveryPlanService:
             delivery_date=chosen.delivery_date,
             window_start=chosen.window_start,
             window_end=chosen.window_end,
-            expires_at=now + timeout,
-            notify_promoter_ids=(chosen.route.user_id,),
+            expires_at=now,
         )
 
     def _instant_plan(
