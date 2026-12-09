@@ -84,6 +84,26 @@ class CourierRequestRead(BaseReadSchema):
     attempts: list[DeliveryAttemptRead]
     stop_number: int | None
     stop_count: int | None
+    pickup_name: str | None = None
+    pickup_address: str | None = None
+    pickup: GeoPoint | None = None
+
+
+class CourierOfferRead(BaseReadSchema):
+    request_id: UUID
+    order_number: str
+    pickup_name: str
+    pickup_address: str | None
+    pickup: GeoPoint
+    shipping_address: str | None
+    destination: GeoPoint
+    distance_km: Decimal
+    delivery_fee: Decimal
+    payment_method: PaymentMethod
+    amount_to_collect: Decimal
+    currency: str
+    offered_at: datetime
+    expires_at: datetime
 
 
 class RouteState(enum.StrEnum):

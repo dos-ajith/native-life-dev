@@ -9,6 +9,7 @@ from app.core.permissions import RoleSlug
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
 from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.delivery_vehicle import DeliveryVehicle, VehicleVerificationStatus
+from app.models.offer import Offer, OfferKind, OfferStatus
 from app.models.order import DeliveryOption
 from app.models.partner_availability import PartnerAvailability
 from app.models.role import Role
@@ -16,6 +17,8 @@ from app.models.user import User, UserStatus
 from app.models.user_has_role import UserRoleAssignment
 from app.models.user_native_place import UserNativePlace
 from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
+
+OFFERING_LOCK = "delivery_partner_offering"
 
 
 def _online(stale_before: datetime) -> ColumnElement[bool]:
@@ -36,6 +39,14 @@ def _on_a_job() -> ColumnElement[bool]:
         DeliveryRequest.status == DeliveryRequestStatus.ACCEPTED,
     )
     return or_(running_route, instant_order)
+
+
+def _has_a_pending_delivery_offer() -> ColumnElement[bool]:
+    return exists().where(
+        Offer.candidate_id == PartnerAvailability.user_id,
+        Offer.kind == OfferKind.INSTANT_DELIVERY,
+        Offer.status == OfferStatus.PENDING,
+    )
 
 
 class PartnerAvailabilityRepository:
@@ -121,6 +132,7 @@ class PartnerAvailabilityRepository:
             .where(
                 _online(stale_before),
                 ~_on_a_job(),
+                ~_has_a_pending_delivery_offer(),
                 Role.slug == RoleSlug.DELIVERY_PARTNER,
                 UserRoleAssignment.verified_at.is_not(None),
                 User.status == UserStatus.ACTIVE,
@@ -138,6 +150,18 @@ class PartnerAvailabilityRepository:
                 )
             )
         return {user_id: float(distance) for user_id, distance in self._db.execute(statement)}
+
+    def is_on_a_job(self, user_id: UUID) -> bool:
+        return bool(
+            self._db.scalar(
+                select(
+                    exists().where(PartnerAvailability.user_id == user_id, _on_a_job())
+                )
+            )
+        )
+
+    def lock_offering(self) -> None:
+        self._db.execute(select(func.pg_advisory_xact_lock(func.hashtext(OFFERING_LOCK))))
 
     def commit(self) -> None:
         self._db.commit()

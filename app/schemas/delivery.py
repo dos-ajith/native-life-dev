@@ -59,7 +59,7 @@ class DeliverySettingsRead(BaseReadSchema):
 
 class DeliveryOptionRead(BaseModel):
     option: DeliveryOption
-    fee: Decimal
+    fee: Decimal | None
     available: bool
     working_days: list[int]
     window_start: time | None

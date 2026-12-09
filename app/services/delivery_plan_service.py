@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import BusinessRuleError
 from app.core.messages import DeliveryMessages
 from app.models.delivery_route import DeliveryRoute
-from app.models.delivery_settings import DeliverySettings
 from app.models.order import DeliveryOption, Order
 from app.models.user_address import UserAddress
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.services.delivery_access_service import DeliveryAccessService
-from app.services.delivery_schedule import is_within_working_hours, next_working_day
+from app.services.delivery_schedule import next_working_day
 from app.services.delivery_timeout_service import DeliveryTimeoutService
+from app.services.instant_quote_service import InstantQuoteService
+from app.services.pickup_point import PickupPoint
 
 NEAR_MISS_MARGIN_M = 1000
 
@@ -68,15 +69,12 @@ def expected_delivery_fields(plan: DeliveryPlan) -> dict[str, Any]:
     }
 
 
-def _fee_for(settings: DeliverySettings, option: DeliveryOption) -> Decimal | None:
-    return settings.instant_fee if option == DeliveryOption.INSTANT else settings.route_fee
-
-
 class DeliveryPlanService:
     def __init__(self, db: Session) -> None:
         self._routes = DeliveryRouteRepository(db)
         self._access = DeliveryAccessService(db)
         self._timeouts = DeliveryTimeoutService(db)
+        self._quotes = InstantQuoteService(db)
 
     def eligible_routes(
         self,
@@ -85,28 +83,21 @@ class DeliveryPlanService:
         promoter_id: UUID | None,
         now: datetime,
     ) -> list[EligibleRoute]:
-        if option == DeliveryOption.SELF_PICKUP:
+        if option != DeliveryOption.ROUTE:
             return []
         role_ids = [role.id for role in self._access.roles()]
         eligible: list[EligibleRoute] = []
         for route, settings in self._routes.list_serving(
             target.latitude, target.longitude, target.village_id, role_ids, promoter_id
         ):
-            fee = _fee_for(settings, option)
-            if fee is None:
+            if settings.route_fee is None:
                 continue
-            if option == DeliveryOption.INSTANT:
-                if not is_within_working_hours(settings, now):
-                    continue
-                delivery_date = now.date()
-            else:
-                delivery_date = next_working_day(settings, now.date())
             eligible.append(
                 EligibleRoute(
                     route,
                     option,
-                    fee,
-                    delivery_date,
+                    settings.route_fee,
+                    next_working_day(settings, now.date()),
                     settings.route_start_time,
                     settings.route_end_time,
                 )
@@ -116,26 +107,20 @@ class DeliveryPlanService:
     def near_miss_routes(
         self, option: DeliveryOption, target: DeliveryTarget, now: datetime
     ) -> list[tuple[EligibleRoute, int]]:
-        if option == DeliveryOption.SELF_PICKUP:
+        if option != DeliveryOption.ROUTE:
             return []
         role_ids = [role.id for role in self._access.roles()]
         misses: list[tuple[EligibleRoute, int]] = []
         for route, settings, distance in self._routes.list_near_misses(
             target.latitude, target.longitude, target.village_id, role_ids, NEAR_MISS_MARGIN_M
         ):
-            fee = _fee_for(settings, option)
-            if fee is None:
+            if settings.route_fee is None:
                 continue
-            delivery_date = (
-                now.date()
-                if option == DeliveryOption.INSTANT
-                else next_working_day(settings, now.date())
-            )
             entry = EligibleRoute(
                 route,
                 option,
-                fee,
-                delivery_date,
+                settings.route_fee,
+                next_working_day(settings, now.date()),
                 settings.route_start_time,
                 settings.route_end_time,
             )
@@ -149,15 +134,16 @@ class DeliveryPlanService:
         route_id: UUID | None,
         promoter_id: UUID | None,
         now: datetime,
+        pickup: PickupPoint | None = None,
     ) -> DeliveryPlan:
         if option == DeliveryOption.SELF_PICKUP:
             return DeliveryPlan(option=option, fee=Decimal(0))
         if target is None:
             raise BusinessRuleError(DeliveryMessages.ADDRESS_REQUIRED)
+        if option == DeliveryOption.INSTANT:
+            return self._instant_plan(pickup, target, promoter_id, now)
         eligible = self.eligible_routes(option, target, promoter_id, now)
-        if option == DeliveryOption.ROUTE:
-            return self._route_plan(eligible, route_id, now)
-        return self._instant_plan(eligible, promoter_id, now)
+        return self._route_plan(eligible, route_id, now)
 
     def _route_plan(
         self, eligible: list[EligibleRoute], route_id: UUID | None, now: datetime
@@ -181,16 +167,17 @@ class DeliveryPlanService:
         )
 
     def _instant_plan(
-        self, eligible: list[EligibleRoute], promoter_id: UUID | None, now: datetime
+        self,
+        pickup: PickupPoint | None,
+        target: DeliveryTarget,
+        promoter_id: UUID | None,
+        now: datetime,
     ) -> DeliveryPlan:
-        if not eligible:
-            raise BusinessRuleError(DeliveryMessages.OPTION_UNAVAILABLE)
-        timeout = self._timeouts.response_window()
+        quote = self._quotes.quote(pickup, target.latitude, target.longitude)
         return DeliveryPlan(
             option=DeliveryOption.INSTANT,
-            fee=min(entry.fee for entry in eligible),
+            fee=quote.fee,
             promoter_id=promoter_id,
             delivery_date=now.date(),
-            expires_at=now + timeout,
-            notify_promoter_ids=tuple(dict.fromkeys(entry.route.user_id for entry in eligible)),
+            expires_at=now,
         )

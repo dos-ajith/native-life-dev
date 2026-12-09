@@ -104,6 +104,18 @@ class OfferService:
             histories[candidate_id] = ResponseHistory(received=answered + missed, missed=missed)
         return histories
 
+    def accepted_counts(
+        self, kind: OfferKind, candidate_ids: Collection[UUID]
+    ) -> dict[UUID, int]:
+        counts = self._offers.status_counts(
+            kind, candidate_ids, naive_app_now() - RESPONSE_HISTORY_WINDOW
+        )
+        return {
+            candidate_id: count
+            for (candidate_id, status), count in counts.items()
+            if status == OfferStatus.ACCEPTED
+        }
+
     def _answer(
         self, kind: OfferKind, subject_id: UUID, actor: User, status: OfferStatus
     ) -> Offer:

@@ -54,6 +54,7 @@ from app.services.order_representative import (
     notify_representative_named,
 )
 from app.services.order_tax import tax_for
+from app.services.pickup_point import business_pickup
 from app.services.user_address_service import UserAddressService, format_shipping_address
 
 ENTITY_TYPE = "order"
@@ -143,7 +144,7 @@ class DirectOrderService:
         return [OrderRead.from_order(entry.order) for entry in staged]
 
     def _stage(self, business_id: UUID, payload: DirectOrderCreate, actor: User) -> StagedOrder:
-        self._businesses.get_active(business_id)
+        business = self._businesses.get_active(business_id)
         provider = self._resolver.provider_for(business_id)
         address = self._address(payload.address_id, actor)
         representative_id = self._representatives.resolve(payload.representative_id, actor)
@@ -153,6 +154,7 @@ class DirectOrderService:
             payload.route_id,
             None,
             deal_clock_now(),
+            business_pickup(business),
         )
         shipped_to = address if plan.option != DeliveryOption.SELF_PICKUP else None
         ordered = _ordered_products(

@@ -7,6 +7,7 @@ from app.models.order import ORDER_TRANSITIONS, DeliveryOption, Order, OrderStat
 from app.models.user import User
 from app.services.activity_log_service import ActivityLogService
 from app.services.earning_ledger import EarningLedger
+from app.services.instant_delivery_search import InstantDeliverySearch
 from app.services.order_payment_service import ensure_paid_if_online
 
 ENTITY_TYPE = "order"
@@ -18,6 +19,7 @@ class OrderFulfilment:
         self._db = db
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
+        self._instant_search = InstantDeliverySearch(db)
 
     def change_status(
         self, order: Order, target: OrderStatus, actor: User, via_delivery: bool = False
@@ -47,4 +49,6 @@ class OrderFulfilment:
             metadata={"from": current.value, "to": target.value},
         )
         self._earnings.sync_order(order.id, actor)
+        if target == OrderStatus.CONFIRMED:
+            self._instant_search.start_for_order(order, actor)
         return order

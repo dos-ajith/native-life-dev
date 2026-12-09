@@ -15,19 +15,17 @@ from app.repositories.delivery_settings_repository import (
 )
 from app.schemas.delivery import DeliveryOptionRead
 from app.services.delivery_plan_service import DeliveryPlan, DeliveryPlanService, DeliveryTarget
-from app.services.delivery_schedule import is_within_working_hours
+from app.services.pickup_point import deal_pickup
 
 
-def _promoter_option(
-    option: DeliveryOption, fee: Decimal, available: bool, settings: DeliverySettings
-) -> DeliveryOptionRead:
+def _open_option(option: DeliveryOption, fee: Decimal | None) -> DeliveryOptionRead:
     return DeliveryOptionRead(
         option=option,
         fee=fee,
-        available=available,
-        working_days=list(settings.working_days),
-        window_start=settings.route_start_time,
-        window_end=settings.route_end_time,
+        available=True,
+        working_days=[],
+        window_start=None,
+        window_end=None,
     )
 
 
@@ -41,38 +39,25 @@ class DealDeliveryService:
         options: list[DeliveryOptionRead] = []
         offered = set(deal.delivery_options)
         settings = self._promoter_settings(deal)
-        if (
-            DeliveryOption.INSTANT in offered
-            and settings is not None
-            and settings.instant_fee is not None
-        ):
-            options.append(
-                _promoter_option(
-                    DeliveryOption.INSTANT,
-                    settings.instant_fee,
-                    is_within_working_hours(settings, now),
-                    settings,
-                )
-            )
+        if DeliveryOption.INSTANT in offered and deal_pickup(deal) is not None:
+            options.append(_open_option(DeliveryOption.INSTANT, None))
         if (
             DeliveryOption.ROUTE in offered
             and settings is not None
             and settings.route_fee is not None
         ):
             options.append(
-                _promoter_option(DeliveryOption.ROUTE, settings.route_fee, True, settings)
-            )
-        if DeliveryOption.SELF_PICKUP in offered and deal.pickup_location is not None:
-            options.append(
                 DeliveryOptionRead(
-                    option=DeliveryOption.SELF_PICKUP,
-                    fee=Decimal(0),
+                    option=DeliveryOption.ROUTE,
+                    fee=settings.route_fee,
                     available=True,
-                    working_days=[],
-                    window_start=None,
-                    window_end=None,
+                    working_days=list(settings.working_days),
+                    window_start=settings.route_start_time,
+                    window_end=settings.route_end_time,
                 )
             )
+        if DeliveryOption.SELF_PICKUP in offered and deal.pickup_location is not None:
+            options.append(_open_option(DeliveryOption.SELF_PICKUP, Decimal(0)))
         return options
 
     def accepted_promoter_id(self, deal: Deal) -> UUID | None:
@@ -91,7 +76,14 @@ class DealDeliveryService:
         )
         if chosen is None or not chosen.available:
             raise BusinessRuleError(DeliveryMessages.OPTION_UNAVAILABLE)
-        return self._plans.plan(option, target, route_id, self.accepted_promoter_id(deal), now)
+        return self._plans.plan(
+            option,
+            target,
+            route_id,
+            self.accepted_promoter_id(deal),
+            now,
+            deal_pickup(deal),
+        )
 
     def _promoter_settings(self, deal: Deal) -> DeliverySettings | None:
         promoter_id = self.accepted_promoter_id(deal)

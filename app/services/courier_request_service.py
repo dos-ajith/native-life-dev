@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import NotFoundError
 from app.core.messages import DeliveryRequestMessages
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
-from app.models.order import Order, PaymentMethod
+from app.models.order import DeliveryOption, Order, PaymentMethod
 from app.models.user import User
 from app.repositories.delivery_attempt_repository import DeliveryAttemptRepository
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
@@ -17,6 +17,7 @@ from app.schemas.courier import CourierRequestRead
 from app.schemas.date_range import DateRange
 from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
+from app.services.instant_delivery_search import InstantDeliverySearch
 from app.services.order_representative import representative_name, representative_phone
 from app.services.stop_sequence import UNNUMBERED_LAST, StopNumber, StopSequencer
 
@@ -47,6 +48,7 @@ class CourierRequestService:
         self._orders = OrderRepository(db)
         self._attempts = DeliveryAttemptRepository(db)
         self._sequencer = StopSequencer(db)
+        self._search = InstantDeliverySearch(db)
 
     def list_for(
         self, actor: User, status: DeliveryRequestStatus | None, period: DateRange
@@ -71,6 +73,9 @@ class CourierRequestService:
         route = self._routes.get_by_id(request.route_id) if request.route_id else None
         has_destination = (
             order.shipping_latitude is not None and order.shipping_longitude is not None
+        )
+        pickup = (
+            self._search.pickup_for(order) if request.option == DeliveryOption.INSTANT else None
         )
         return CourierRequestRead(
             id=request.id,
@@ -105,4 +110,9 @@ class CourierRequestService:
             ],
             stop_number=stop.number if stop is not None else None,
             stop_count=stop.count if stop is not None else None,
+            pickup_name=pickup.name if pickup else None,
+            pickup_address=pickup.address if pickup else None,
+            pickup=(
+                GeoPoint(latitude=pickup.latitude, longitude=pickup.longitude) if pickup else None
+            ),
         )

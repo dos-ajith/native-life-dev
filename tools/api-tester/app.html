@@ -4975,13 +4975,14 @@ async function checkoutScreen(group) {
   const summary = h('div', { className: 'card stack' });
   const error = h('div', { className: 'err' });
   const noPreview = () => ({ route: [], instant: [] });
-  const state = { addresses: [], options: [], option: null, routes: [], nearMisses: [], previewRoutes: noPreview() };
+  const state = { addresses: [], options: [], option: null, routes: [], nearMisses: [], previewRoutes: noPreview(), quotes: [] };
   const subtotal = Number(group.subtotal);
   const taxTotal = Number(group.tax_total || 0);
   const orderCount = group.order_count || 1;
 
   const deliveryFee = () => {
     if (!state.option || state.option === 'self_pickup') return 0;
+    if (state.option === 'instant') return state.quotes.reduce((total, quote) => total + (quote.ok ? Number(quote.data.fee) : 0), 0) / orderCount;
     if (!isProductOrder) {
       const chosen = state.options.find((option) => option.option === state.option);
       return chosen ? Number(chosen.fee) : 0;
@@ -5003,8 +5004,19 @@ async function checkoutScreen(group) {
 
   const routeLabel = (route) => `${route.route_name} · ${route.promoter_name} · fee ${route.fee} · ${route.delivery_date}`;
 
+  const quoteBox = h('div', { className: 'meta' });
+
+  const loadQuotes = async () => {
+    state.quotes = [];
+    quoteBox.replaceChildren();
+    if (state.option !== 'instant' || !addressSelect.value) return;
+    const sources = group.deal_id ? [{ deal_id: group.deal_id }] : group.businesses.map((business) => ({ business_id: business.business_id }));
+    state.quotes = await Promise.all(sources.map((source) => api('GET', withQuery('/delivery/instant-quote', { address_id: addressSelect.value, ...source }))));
+    quoteBox.replaceChildren(...state.quotes.map((quote) => h('div', { className: quote.ok ? 'meta' : 'err', textContent: quote.ok ? `Instant delivery: ${quote.data.distance_km} km · fee ${quote.data.fee}` : errorText(quote) })));
+  };
+
   const drawRouteOptions = () => {
-    const needsRoute = state.option === 'route' || state.option === 'instant';
+    const needsRoute = state.option === 'route';
     const chosen = routeSelect.value;
     const preview = (state.previewRoutes[state.option] || []).filter((route) => !state.routes.some((entry) => entry.route_id === route.route_id));
     routeBox.hidden = !needsRoute || (!addressSelect.value && !preview.length);
@@ -5019,9 +5031,10 @@ async function checkoutScreen(group) {
   };
 
   const loadRoutes = async () => {
-    const needsRoute = state.option === 'route' || state.option === 'instant';
+    const needsRoute = state.option === 'route';
     state.routes = [];
     state.nearMisses = [];
+    await loadQuotes();
     if (!needsRoute || !addressSelect.value) { drawRouteOptions(); drawSummary(); return; }
     const [res, misses] = await Promise.all([
       api('GET', withQuery('/delivery/eligible-routes', { option: state.option, address_id: addressSelect.value, deal_id: group.deal_id })),
@@ -5045,7 +5058,7 @@ async function checkoutScreen(group) {
         checked: option.option === state.option,
         onchange: () => { state.option = option.option; drawSummary(); loadRoutes(); },
       }),
-      ` ${DELIVERY_OPTION_LABELS[option.option] || option.option} — ${option.option === 'self_pickup' ? 'free' : option.fee ?? 'fee depends on the route'}${option.available ? '' : ' (not available now)'}`)));
+      ` ${DELIVERY_OPTION_LABELS[option.option] || option.option} — ${option.option === 'self_pickup' ? 'free' : option.fee ?? (option.option === 'instant' ? 'fee depends on the distance' : 'fee depends on the route')}${option.available ? '' : ' (not available now)'}`)));
   };
 
   const loadAddresses = async (selectId) => {
@@ -5108,7 +5121,7 @@ async function checkoutScreen(group) {
     h('label', { textContent: 'Contact number' }), phone,
     h('label', { textContent: 'Delivery address' }), addressSelect, newAddress, addressBox,
     h('label', { textContent: 'Who receives it?' }), representative.el,
-    h('label', { textContent: 'Delivery option' }), optionsBox, routeBox,
+    h('label', { textContent: 'Delivery option' }), optionsBox, quoteBox, routeBox,
     h('label', { textContent: 'Payment method' }), paymentBox,
     h('label', { textContent: 'Delivery instructions (optional)' }), notes,
     summary, place, error);
@@ -5209,7 +5222,7 @@ function orderPlacedScreen(order, group) {
     h('button', { className: 'primary', type: 'button', textContent: 'View Order Details', onclick: () => orderDetailScreen(order, () => homeScreen('home')) }));
   if (order.status !== 'awaiting_payment' && order.status !== 'cancelled' && order.delivery_option && order.delivery_option !== 'self_pickup') {
     content.append(
-      h('div', { className: 'hint', textContent: 'Your delivery request was sent to the promoter. You will be notified when they accept.' }),
+      h('div', { className: 'hint', textContent: order.delivery_option === 'instant' ? 'A Delivery Partner is searched when the seller confirms your order. You will be notified when one accepts.' : 'Your delivery request was sent to the promoter. You will be notified when they accept.' }),
       h('button', { type: 'button', textContent: 'Track delivery', onclick: () => orderDeliveryScreen(order, () => homeScreen('home')) }));
   }
   content.append(linkButton('Continue Shopping', () => homeScreen('home')));
@@ -5228,7 +5241,7 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
   info.append(
     h('strong', { textContent: `Status: ${delivery.status}` }),
     h('div', { className: 'meta', textContent: `${DELIVERY_OPTION_LABELS[delivery.option] || delivery.option} · ${delivery.delivery_date} · fee ${delivery.fee}` }),
-    delivery.promoter_name ? h('div', { className: 'meta', textContent: `Promoter: ${delivery.promoter_name}${delivery.route_name ? ` · ${delivery.route_name}` : ''}` }) : h('div', { className: 'meta', textContent: delivery.open_for_claim ? `Offered to the other promoters in your area. Any of them can accept until ${formatDate(delivery.expires_at)}` : `Waiting for your deal's promoter. They can answer until ${formatDate(delivery.expires_at)}` }),
+    delivery.option === 'instant' && !delivery.promoter_name ? h('div', { className: 'meta', textContent: delivery.delivery_partner_name ? `Delivery Partner: ${delivery.delivery_partner_name}` : instantSearchText(delivery, order.status) }) : delivery.promoter_name ? h('div', { className: 'meta', textContent: `Promoter: ${delivery.promoter_name}${delivery.route_name ? ` · ${delivery.route_name}` : ''}` }) : h('div', { className: 'meta', textContent: delivery.open_for_claim ? `Offered to the other promoters in your area. Any of them can accept until ${formatDate(delivery.expires_at)}` : `Waiting for your deal's promoter. They can answer until ${formatDate(delivery.expires_at)}` }),
     delivery.shipping_address ? h('div', { className: 'meta', textContent: delivery.shipping_address }) : '');
   if (delivery.handover_otp) {
     info.append(h('div', { className: 'card' },
@@ -5236,6 +5249,18 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
       h('div', { className: 'hint', textContent: `${receiving ? 'The order you are receiving' : 'Your order'} is out for delivery. Read this code to the delivery person only when you have your parcel. Valid until ${formatDate(delivery.handover_otp_expires_at)}.` })));
   } else if (!receiving && order.representative_name && delivery.started_at && delivery.status === 'accepted') {
     info.append(h('div', { className: 'hint', textContent: `Out for delivery. ${order.representative_name} has the handover OTP.` }));
+  }
+  if (!receiving && delivery.option === 'instant' && delivery.status === 'expired') {
+    const failure = h('div', { className: 'err' });
+    info.append(h('button', {
+      type: 'button',
+      textContent: 'Request delivery again',
+      onclick: async () => {
+        const again = await api('POST', `/me/orders/${order.id}/delivery/re-request`, { json: {} });
+        if (again.ok) orderDeliveryScreen(order, onBack);
+        else failure.textContent = errorText(again);
+      },
+    }), failure);
   }
   if (!receiving) info.append(attemptsCard(delivery.attempts, (attemptId) => `/me/orders/${order.id}/delivery/attempts/${attemptId}/photo`));
   if (delivery.status === 'delivered') {
@@ -5274,6 +5299,12 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
     if (event.type !== DELIVERY_LOCATION_EVENT || event.data.order_id !== order.id) return;
     placeRider({ latitude: event.data.latitude, longitude: event.data.longitude }, event.data.updated_at);
   };
+}
+
+function instantSearchText(delivery, orderStatus) {
+  if (delivery.status === 'requested') return orderStatus === 'pending' ? 'Looking for a Delivery Partner. The search starts when the seller confirms the order.' : 'Looking for a Delivery Partner.';
+  if (delivery.status === 'expired') return 'No Delivery Partner accepted this delivery.';
+  return '';
 }
 
 function deliverySettingsScreen() {
@@ -6478,8 +6509,53 @@ async function courierAvailability(box) {
     message));
 }
 
+async function courierOffers(box) {
+  const reload = () => courierOffers(box);
+  const res = await api('GET', '/me/courier/offers');
+  const message = h('div', { className: 'err', textContent: res.ok ? '' : errorText(res) });
+  const answer = async (offer, action) => {
+    message.textContent = '';
+    const done = await api('POST', `/me/courier/offers/${offer.request_id}/${action}`);
+    if (!done.ok) message.textContent = errorText(done);
+    else if (action === 'accept') courierRequestScreen(offer.request_id, done.message, courierScreen);
+    else reload();
+  };
+  const cards = (res.ok ? res.data : []).map((offer) => h('div', { className: 'card stack' },
+    h('strong', { textContent: `${offer.order_number} · ${offer.distance_km} km · fee ${offer.delivery_fee} ${offer.currency}` }),
+    h('div', { className: 'meta', textContent: `Pickup: ${offer.pickup_name}${offer.pickup_address ? ` · ${offer.pickup_address}` : ''}` }),
+    h('div', { className: 'meta', textContent: `Drop: ${offer.shipping_address || ''}` }),
+    h('div', { className: 'meta', textContent: Number(offer.amount_to_collect) ? `Collect ${offer.amount_to_collect} ${offer.currency} in cash` : 'Paid online' }),
+    h('div', { className: 'hint', textContent: `Answer before ${formatDate(offer.expires_at)}` }),
+    h('div', { className: 'row' },
+      h('button', { className: 'primary', type: 'button', textContent: 'Accept', onclick: () => answer(offer, 'accept') }),
+      h('button', { type: 'button', textContent: 'Reject', onclick: () => answer(offer, 'reject') }))));
+  box.replaceChildren(
+    h('div', { className: 'row', style: 'margin:12px 0 4px' }, h('h3', { textContent: 'Offers', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Check offers', onclick: reload }))),
+    ...(cards.length ? cards : [h('div', { className: 'hint', textContent: 'No delivery offers right now.' })]),
+    message);
+}
+
+function courierCancelPanel(request, reload) {
+  if (request.option !== 'instant' || request.route_id || request.status !== 'accepted' || request.started_at || request.attempt_count) return '';
+  const message = h('div', { className: 'err' });
+  return h('div', { className: 'card stack' },
+    h('div', { className: 'hint', textContent: 'Cancelling also cancels the order and lowers your priority.' }),
+    h('button', {
+      type: 'button',
+      textContent: 'Cancel delivery',
+      onclick: async () => {
+        if (!window.confirm(`Cancel delivery of ${request.order_number}? The order will be cancelled.`)) return;
+        const res = await api('POST', `/me/courier/requests/${request.id}/cancel`);
+        if (res.ok) reload(res.message);
+        else message.textContent = errorText(res);
+      },
+    }),
+    message);
+}
+
 async function courierScreen() {
   const me = session.me;
+  const offersBox = h('div', {});
   const profileBox = h('div', {});
   const availabilityBox = h('div', {});
   const summaryBox = h('div', {});
@@ -6490,6 +6566,7 @@ async function courierScreen() {
     h('div', { className: 'meta', textContent: `${me.first_name} ${me.last_name} · ${me.roles.map((role) => role.name).join(', ')}` }),
     profileBox,
     availabilityBox,
+    offersBox,
     h('h3', { textContent: 'Summary', style: 'margin:12px 0 4px' }),
     h('div', { className: 'hint', textContent: 'Empty = today. Counts and cash cover the range; routes show the "To" day (or today).' }),
     summaryRange.el,
@@ -6502,6 +6579,7 @@ async function courierScreen() {
     action('My vehicles', () => myVehiclesScreen(courierScreen)),
     action('Settings', () => mySettingsScreen(courierScreen)));
   courierAvailability(availabilityBox);
+  courierOffers(offersBox);
   const [res] = await Promise.all([api('GET', '/me/courier/profile'), courierSummary(summaryBox)]);
   if (!res.ok) {
     profileBox.append(h('div', { className: 'err', textContent: errorText(res) }));
@@ -6851,11 +6929,13 @@ async function courierRequestScreen(requestId, notice = '', onBack = () => couri
     h('div', { className: 'meta', textContent: request.route_name ? `Route: ${request.route_name}` : '' }),
     h('div', { className: 'meta', textContent: request.customer_phone ? `Customer phone: ${request.customer_phone}` : '' }),
     request.representative_name ? h('div', { className: 'meta', style: 'font-weight:600', textContent: `Hand over to ${request.representative_name}${request.representative_phone ? ` · ${request.representative_phone}` : ''}. They have the OTP.` }) : '',
+    h('div', { className: 'meta', textContent: request.pickup_name ? `Pickup: ${request.pickup_name}${request.pickup_address ? ` · ${request.pickup_address}` : ''}` : '' }),
     h('div', { className: 'meta', textContent: request.shipping_address || '' }),
     h('div', { className: 'meta', textContent: request.destination ? `Destination ${request.destination.latitude}, ${request.destination.longitude}` : '' })),
     notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
     attemptsCard(request.attempts, (attemptId) => `/me/courier/requests/${request.id}/attempts/${attemptId}/photo`),
-    courierHandoverPanel(request, (message) => courierRequestScreen(requestId, message, onBack), openRoute));
+    courierHandoverPanel(request, (message) => courierRequestScreen(requestId, message, onBack), openRoute),
+    courierCancelPanel(request, (message) => courierRequestScreen(requestId, message, onBack)));
   const routeRes = request.route_id ? await api('GET', `/me/courier/routes/${request.route_id}`) : null;
   const stops = request.destination ? [{ ...request, destination: request.destination }] : [];
   const container = h('div', { style: `height:${MAP_HEIGHT_PX}px;margin:8px 0` });

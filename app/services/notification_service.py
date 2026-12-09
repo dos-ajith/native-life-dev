@@ -95,6 +95,17 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_VEHICLE_SUBMITTED: NotificationMessages.DELIVERY_VEHICLE_SUBMITTED,
     NotificationType.DELIVERY_VEHICLE_VERIFIED: NotificationMessages.DELIVERY_VEHICLE_VERIFIED,
     NotificationType.DELIVERY_VEHICLE_REJECTED: NotificationMessages.DELIVERY_VEHICLE_REJECTED,
+    NotificationType.DELIVERY_OFFERED: NotificationMessages.DELIVERY_OFFERED,
+    NotificationType.DELIVERY_PARTNER_CANCELLED: NotificationMessages.DELIVERY_PARTNER_CANCELLED,
+    NotificationType.DELIVERY_PARTNER_CANCELLED_REFUND_DUE: (
+        NotificationMessages.DELIVERY_PARTNER_CANCELLED_REFUND_DUE
+    ),
+    NotificationType.DELIVERY_NO_PARTNER_ESCALATED: (
+        NotificationMessages.DELIVERY_NO_PARTNER_ESCALATED
+    ),
+    NotificationType.DELIVERY_CANCELLATION_ESCALATED: (
+        NotificationMessages.DELIVERY_CANCELLATION_ESCALATED
+    ),
     NotificationType.DELIVERY_PARTNER_AUTO_OFFLINE: (
         NotificationMessages.DELIVERY_PARTNER_AUTO_OFFLINE
     ),
@@ -588,6 +599,16 @@ class NotificationService:
             self._notify_deal(
                 admin.id, None, NotificationType.DEAL_PUBLICATION_ESCALATED, deal_id, deal_name
             )
+
+    def notify_delivery_escalated(
+        self,
+        native_admin_id: UUID | None,
+        type_: NotificationType,
+        request_id: UUID,
+        order_number: str,
+    ) -> None:
+        for admin in self._escalation_recipients(native_admin_id):
+            self.notify_delivery(admin.id, None, type_, request_id, order_number)
 
     def _escalation_recipients(self, native_admin_id: UUID | None) -> list[User]:
         admins = self._users.list_active_with_permission([], ADMIN_ROLE_SLUGS)

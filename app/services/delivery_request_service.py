@@ -24,6 +24,7 @@ from app.repositories.delivery_request_repository import DeliveryRequestReposito
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.repositories.delivery_settings_repository import DeliverySettingsRepository
 from app.repositories.order_repository import OrderRepository
+from app.repositories.partner_availability_repository import PartnerAvailabilityRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_request import (
@@ -45,6 +46,7 @@ from app.services.delivery_schedule import is_within_working_hours, next_working
 from app.services.delivery_timeout_service import DeliveryTimeoutService
 from app.services.earning_ledger import EarningLedger
 from app.services.handover_otp import handover_otp, otp_expires_at, otp_is_active
+from app.services.instant_delivery_search import InstantDeliverySearch
 from app.services.live_location_store import get_live_location_store
 from app.services.notification_service import NotificationService
 from app.utils.datetime_format import format_date
@@ -84,6 +86,8 @@ class DeliveryRequestService:
         self._users = UserRepository(db)
         self._invitations = DealInvitationRepository(db)
         self._plans = DeliveryPlanService(db)
+        self._availability = PartnerAvailabilityRepository(db)
+        self._search = InstantDeliverySearch(db, publisher)
         self._timeouts = DeliveryTimeoutService(db)
         self._notifications = NotificationService(db, publisher)
         self._activity_logs = ActivityLogService(db)
@@ -103,13 +107,9 @@ class DeliveryRequestService:
             option=plan.option,
             delivery_date=plan.delivery_date,
             route_id=plan.route_id,
-            promoter_id=plan.promoter_id,
+            promoter_id=None if plan.option == DeliveryOption.INSTANT else plan.promoter_id,
             expires_at=plan.expires_at,
         )
-        if plan.option == DeliveryOption.INSTANT and plan.promoter_id is None:
-            now = deal_clock_now()
-            request.escalated_at = now
-            request.expires_at = now + self._timeouts.claim_window()
         if hold:
             request.status = DeliveryRequestStatus.AWAITING_PAYMENT
             request.held_at = deal_clock_now()
@@ -350,6 +350,8 @@ class DeliveryRequestService:
             raise BusinessRuleError(DeliveryRequestMessages.NOT_RETRYABLE)
         if order.status not in RESCHEDULABLE_ORDER_STATUSES:
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_CLOSED)
+        if previous.option == DeliveryOption.INSTANT:
+            return self._search_again(order, actor)
         plan = self._plans.plan(
             previous.option,
             DeliveryTarget.from_order(order),
@@ -370,9 +372,43 @@ class DeliveryRequestService:
             raise NotFoundError(DeliveryRequestMessages.NO_DELIVERY)
         return self._read(request)
 
+    def _partner_location(
+        self, request: DeliveryRequest, courier_id: UUID
+    ) -> RiderLocationRead | None:
+        if request.status != DeliveryRequestStatus.ACCEPTED:
+            return None
+        availability = self._availability.get_by_user(courier_id)
+        if availability is None or not availability.is_online:
+            return None
+        return RiderLocationRead(
+            location=GeoPoint(latitude=availability.latitude, longitude=availability.longitude),
+            updated_at=availability.location_updated_at,
+        )
+
+    def _search_again(self, order: Order, actor: User) -> DeliveryRequestRead:
+        now = deal_clock_now()
+        plan = DeliveryPlan(
+            option=DeliveryOption.INSTANT,
+            fee=order.delivery_fee,
+            delivery_date=now.date(),
+            expires_at=now,
+        )
+        order.expected_delivery_date = now.date()
+        request = self.create(order, plan)
+        if request is None:
+            raise NotFoundError(DeliveryRequestMessages.NO_DELIVERY)
+        self._db.commit()
+        self._earnings.sync_order(order.id, actor)
+        self.announce(request, plan, order, actor)
+        if order.status == OrderStatus.CONFIRMED:
+            self._search.start_for_order(order, actor)
+        return self._read(request)
+
     def _open_request(self, request_id: UUID, actor: User) -> DeliveryRequest:
         request = self._requests.get(request_id, for_update=True)
         if request is None:
+            raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
+        if request.is_partner_matched:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         if request.status not in OPEN_STATUSES:
             raise BusinessRuleError(DeliveryRequestMessages.NOT_OPEN)
@@ -481,6 +517,11 @@ class DeliveryRequestService:
             if request.promoter_id
             else None
         )
+        courier = (
+            self._users.get_by_id_including_deleted(request.courier_id)
+            if request.is_partner_matched and request.courier_id
+            else None
+        )
         rider = None
         live = (
             self._live.latest(route.id)
@@ -506,6 +547,8 @@ class DeliveryRequestService:
                 ),
                 updated_at=route.location_updated_at,
             )
+        if with_rider and courier is not None:
+            rider = self._partner_location(request, courier.id)
         otp_visible = (
             show_otp
             and request.status == DeliveryRequestStatus.ACCEPTED
@@ -535,6 +578,7 @@ class DeliveryRequestService:
             ),
             promoter_id=request.promoter_id,
             promoter_name=_person_name(promoter),
+            delivery_partner_name=_person_name(courier),
             customer_name=order.customer_name,
             shipping_address=order.shipping_address,
             destination=_destination(order),

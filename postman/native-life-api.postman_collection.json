@@ -15167,6 +15167,45 @@
                     },
                     "description": "Customer: your own order (takes the order id). Returns the photo attached to a failed delivery attempt as raw image bytes (image/jpeg, image/png or image/webp), not JSON. Use the attempt `id` from the `attempts` list, and only when that attempt's `photo_available` is true. 404 'No photo for this delivery attempt' when there is no photo or the attempt is not yours."
                   }
+                },
+                {
+                  "name": "Instant delivery fee",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/delivery/instant-quote?address_id={{address_id}}&deal_id={{deal_id}}&business_id={{business_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "delivery",
+                        "instant-quote"
+                      ],
+                      "query": [
+                        {
+                          "key": "address_id",
+                          "value": "{{address_id}}"
+                        },
+                        {
+                          "key": "deal_id",
+                          "value": "{{deal_id}}"
+                        },
+                        {
+                          "key": "business_id",
+                          "value": "{{business_id}}",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Send address_id and exactly one of deal_id or business_id. Returns distance_km and fee."
+                  },
+                  "response": []
                 }
               ]
             },
@@ -15849,6 +15888,112 @@
                     },
                     "description": "Delivery team member: a request assigned to you. Returns the photo attached to a failed delivery attempt as raw image bytes (image/jpeg, image/png or image/webp), not JSON. Use the attempt `id` from the `attempts` list, and only when that attempt's `photo_available` is true. 404 'No photo for this delivery attempt' when there is no photo or the attempt is not yours."
                   }
+                },
+                {
+                  "name": "My delivery offers",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/offers",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "offers"
+                      ]
+                    },
+                    "description": "Delivery Partner. Instant orders offered to you now, with `expires_at`."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Accept delivery offer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/offers/{{delivery_request_id}}/accept",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "offers",
+                        "{{delivery_request_id}}",
+                        "accept"
+                      ]
+                    },
+                    "description": "409 'This request is no longer open' or 'Finish your current job before accepting another'."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Reject delivery offer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/offers/{{delivery_request_id}}/reject",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "offers",
+                        "{{delivery_request_id}}",
+                        "reject"
+                      ]
+                    },
+                    "description": "Moves the offer to the next Delivery Partner."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Cancel accepted instant delivery",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/requests/{{delivery_request_id}}/cancel",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "requests",
+                        "{{delivery_request_id}}",
+                        "cancel"
+                      ]
+                    },
+                    "description": "Cancels the order too. Only before the delivery is started."
+                  },
+                  "response": []
                 }
               ]
             }

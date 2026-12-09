@@ -13,6 +13,8 @@ from app.schemas.delivery_request import (
     DeliveryReRequest,
     EligibleRouteListQuery,
     EligibleRouteRead,
+    InstantQuoteQuery,
+    InstantQuoteRead,
     NearbyRouteListQuery,
     NearbyRouteRead,
     NearMissRouteListQuery,
@@ -61,6 +63,16 @@ def list_near_miss_routes(
 ) -> SuccessResponse[list[NearMissRouteRead]]:
     routes = EligibleRouteService(db).list_near_misses(query.option, query.address_id, current_user)
     return SuccessResponse(message=DeliveryMessages.NEAR_MISS_ROUTES_RETRIEVED, data=routes)
+
+
+@router.get("/delivery/instant-quote", response_model=SuccessResponse[InstantQuoteRead])
+def get_instant_delivery_quote(
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+    query: Annotated[InstantQuoteQuery, Query()],
+) -> SuccessResponse[InstantQuoteRead]:
+    quote = EligibleRouteService(db).instant_quote(query, current_user)
+    return SuccessResponse(message=DeliveryMessages.INSTANT_QUOTE_RETRIEVED, data=quote)
 
 
 @router.get("/me/orders/{order_id}/delivery", response_model=SuccessResponse[DeliveryRequestRead])

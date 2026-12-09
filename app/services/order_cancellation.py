@@ -15,6 +15,7 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_commerce_resolver import DealCommerceResolver
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.earning_ledger import EarningLedger
+from app.services.instant_delivery_search import InstantDeliverySearch
 
 ENTITY_TYPE = "order"
 
@@ -26,6 +27,7 @@ class OrderCancellation:
         self._delivery_requests = DeliveryRequestService(db)
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
+        self._instant_search = InstantDeliverySearch(db)
 
     def cancel(
         self,
@@ -45,6 +47,7 @@ class OrderCancellation:
         order.cancellation_reason = reason
         cancelled_stops = self._delivery_requests.cancel_for_order(order.id)
         self._db.commit()
+        self._instant_search.withdraw_for_order(order.id, actor)
         self._activity_logs.log(
             actor=actor,
             action=ActivityAction.ORDER_CANCELLED,

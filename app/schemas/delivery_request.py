@@ -1,9 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.core.messages import DeliveryMessages
 from app.models.delivery_request import DeliveryRequestStatus
 from app.models.delivery_vehicle import VehicleType
 from app.models.order import DeliveryOption, OrderStatus
@@ -79,6 +81,7 @@ class DeliveryRequestRead(BaseReadSchema):
     route_end: GeoPoint | None = None
     promoter_id: UUID | None
     promoter_name: str | None
+    delivery_partner_name: str | None = None
     customer_name: str
     shipping_address: str | None
     destination: GeoPoint | None
@@ -118,6 +121,25 @@ class EligibleRouteListQuery(BaseModel):
     option: DeliveryOption
     address_id: UUID
     deal_id: UUID | None = None
+
+
+class InstantQuoteQuery(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    address_id: UUID
+    deal_id: UUID | None = None
+    business_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Self:
+        if (self.deal_id is None) == (self.business_id is None):
+            raise ValueError(DeliveryMessages.QUOTE_SOURCE_REQUIRED)
+        return self
+
+
+class InstantQuoteRead(BaseModel):
+    distance_km: Decimal
+    fee: Decimal
 
 
 class NearbyRouteListQuery(BaseModel):

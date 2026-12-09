@@ -145,6 +145,7 @@ Enum delivery_failure_reason {
 
 Enum offer_kind {
   deal_publication
+  instant_delivery
 }
 
 Enum offer_status {
@@ -338,6 +339,11 @@ Enum notification_type {
   "delivery_route_unassigned"
   "delivery_stop_rescheduled"
   "delivery_cash_received"
+  "delivery_offered"
+  "delivery_partner_cancelled"
+  "delivery_partner_cancelled_refund_due"
+  "delivery_no_partner_escalated"
+  "delivery_cancellation_escalated"
   "booking_refund_pending"
   "booking_refunded"
   "booking_refund_requested"
@@ -1415,6 +1421,7 @@ Table delivery_requests {
   courier_id uuid
   courier_fee_amount numeric(14,2)
   cash_handover_id uuid
+  courier_cancelled_at timestamp
 
   indexes {
     order_id [name: "uq_delivery_requests_one_active_per_order", unique]

@@ -97,9 +97,19 @@ class DeliveryRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
     attempt_count: Mapped[int] = mapped_column(SmallInteger(), default=0, server_default=text("0"))
+    courier_cancelled_at: Mapped[datetime | None] = mapped_column(default=None)
     courier_fee_amount: Mapped[Decimal | None] = mapped_column(
         Numeric(LINE_TOTAL_PRECISION, PRICE_SCALE), default=None
     )
     cash_handover_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("delivery_cash_handovers.id", ondelete="SET NULL"), default=None
     )
+
+    @property
+    def is_partner_matched(self) -> bool:
+        return (
+            self.option == DeliveryOption.INSTANT
+            and self.promoter_id is None
+            and self.route_id is None
+            and self.escalated_at is None
+        )

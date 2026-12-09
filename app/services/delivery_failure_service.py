@@ -66,7 +66,8 @@ class DeliveryFailureService:
         now = deal_clock_now()
         if request.delivery_date > now.date():
             raise BusinessRuleError(DeliveryRequestMessages.TOO_EARLY)
-        require_running(self._runs, request.route_id)
+        if not request.is_partner_matched:
+            require_running(self._runs, request.route_id)
         if order.status not in RETURNABLE_ORDER_STATUSES:
             raise BusinessRuleError(DeliveryRequestMessages.NOT_DELIVERABLE)
         photo_path = (

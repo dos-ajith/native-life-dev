@@ -16,6 +16,7 @@ from app.core.openapi_tags import ApiTag
 from app.models.delivery_attempt import ATTEMPT_NOTE_LENGTH, DeliveryFailureReason
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.courier import (
+    CourierOfferRead,
     CourierProfileRead,
     CourierRequestListQuery,
     CourierRequestRead,
@@ -43,6 +44,7 @@ from app.services.delivery_handover_service import DeliveryHandoverService
 from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_route_run_service import DeliveryRouteRunService
 from app.services.handover_otp import HANDOVER_OTP_LENGTH
+from app.services.instant_job_service import InstantJobService
 from app.services.route_stops_service import RouteStopsService
 
 OTP_PATTERN = rf"^[0-9]{{{HANDOVER_OTP_LENGTH}}}$"
@@ -191,6 +193,47 @@ def fail_my_delivery(
     request = CourierRequestService(db).get_for(request_id, current_user)
     message = DeliveryRequestMessages.FAILED if final else DeliveryRequestMessages.ATTEMPT_RECORDED
     return SuccessResponse(message=message, data=request)
+
+
+@router.get("/offers", response_model=SuccessResponse[list[CourierOfferRead]])
+def list_my_delivery_offers(
+    db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[list[CourierOfferRead]]:
+    return SuccessResponse(
+        message=DeliveryRequestMessages.OFFERS_RETRIEVED,
+        data=InstantJobService(db).list_offers(current_user),
+    )
+
+
+@router.post(
+    "/offers/{request_id}/accept", response_model=SuccessResponse[CourierRequestRead]
+)
+def accept_my_delivery_offer(
+    request_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[CourierRequestRead]:
+    InstantJobService(db).accept(request_id, current_user)
+    request = CourierRequestService(db).get_for(request_id, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.OFFER_ACCEPTED, data=request)
+
+
+@router.post("/offers/{request_id}/reject", response_model=SuccessResponse[None])
+def reject_my_delivery_offer(
+    request_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[None]:
+    InstantJobService(db).reject(request_id, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.OFFER_REJECTED, data=None)
+
+
+@router.post("/requests/{request_id}/cancel", response_model=SuccessResponse[CourierRequestRead])
+def cancel_my_delivery(
+    request_id: UUID,
+    db: DbSessionDep,
+    registry: PluginRegistryDep,
+    current_user: DeliveryPartnerDep,
+) -> SuccessResponse[CourierRequestRead]:
+    InstantJobService(db, registry).cancel(request_id, current_user)
+    request = CourierRequestService(db).get_for(request_id, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.PARTNER_CANCELLED, data=request)
 
 
 @router.get("/cash", response_model=SuccessResponse[CashCollectedRead])

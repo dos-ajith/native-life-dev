@@ -285,7 +285,11 @@ class EarningLedger:
             _native_admin_of(business),
             order.promoter_id,
         )
-        if order.promoter_id is not None and order.delivery_fee > ZERO:
+        if (
+            order.promoter_id is not None
+            and order.delivery_fee > ZERO
+            and not self._is_partner_delivery(order)
+        ):
             entries.extend(self._delivery_entries(order, order.promoter_id, online))
         return SourcePlan(
             source_type=EarningSource.ORDER,
@@ -296,6 +300,10 @@ class EarningLedger:
             status=order_status_for_earnings(order),
             entries=tuple(entries),
         )
+
+    def _is_partner_delivery(self, order: Order) -> bool:
+        request = self._delivery_requests.latest_for_order(order.id)
+        return request is not None and request.is_partner_matched
 
     def _delivery_entries(self, order: Order, promoter_id: UUID, online: bool) -> list[EntryPlan]:
         request = self._delivery_requests.delivered_for_order(order.id)

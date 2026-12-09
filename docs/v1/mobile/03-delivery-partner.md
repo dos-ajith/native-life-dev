@@ -143,3 +143,64 @@ Availability: `is_online`, `auto_offline_minutes`, `vehicle` (`id`, `vehicle_typ
 ## DP-6: Eligibility and ranking
 
 No change for the app: this is the internal choice of which online partners can be offered a job, used from DP-7.
+
+## DP-7: Instant offers
+
+Base `/api/v1`, Bearer token. Instant delivery now goes to a Delivery Partner, not a Promoter. It applies to deal orders and shop orders.
+
+### Buyer: checkout
+
+- `GET /deals/{deal_id}/delivery-options`: the instant option now has `fee: null`, and appears whenever the deal has a pickup point (it no longer needs a Promoter fee). Get the fee from the new endpoint below. Shop checkout uses the same quote with `business_id`.
+- `GET /delivery/instant-quote?address_id=…` plus exactly one of `deal_id` or `business_id`. `data`: `distance_km`, `fee`.
+- Place the order with `delivery_option: instant` and `address_id`. Do not send `route_id`.
+- `GET /delivery/eligible-routes`, `…/nearby` and `…/near-misses` return an empty list for instant. Do not show route selection.
+
+| Code | `message` | When |
+|---|---|---|
+| 422 | `This address is too far from the pickup point for instant delivery` | quote or order |
+| 422 | `This delivery option is not available for this deal right now` | quote or order, when there is no pickup point |
+| 422 | `Send either deal_id or business_id` (in `errors`) | quote with both or neither |
+
+### Buyer: after ordering
+
+- The search starts when the seller confirms the order. Until a partner accepts, the delivery status is `requested`.
+- Order delivery has a new field, `delivery_partner_name`. `rider_location` is the partner's position while the status is `accepted`.
+- Status `expired` means no partner accepted. Offer "Request delivery again": `POST /me/orders/{order_id}/delivery/re-request` with `{}`. The fee stays the same.
+- If the partner cancels, the whole order is cancelled.
+
+### Delivery Partner: new endpoints
+
+| Endpoint | `data` |
+|---|---|
+| `GET /me/courier/offers` | list of offers waiting for your answer |
+| `POST /me/courier/offers/{request_id}/accept` | courier request |
+| `POST /me/courier/offers/{request_id}/reject` | `null` |
+| `POST /me/courier/requests/{request_id}/cancel` | courier request (the order is cancelled too) |
+
+Offer: `request_id`, `order_number`, `pickup_name`, `pickup_address`, `pickup` (`latitude`, `longitude`), `shipping_address`, `destination`, `distance_km`, `delivery_fee` (what the buyer pays for delivery), `payment_method`, `amount_to_collect`, `currency`, `offered_at`, `expires_at`.
+
+Courier requests have new fields `pickup_name`, `pickup_address`, `pickup` (may be `null`). Start, complete and fail work as before.
+
+| Code | `message` | When |
+|---|---|---|
+| 409 | `This request is no longer open` | accept or reject after the offer expired, was withdrawn or went to someone else |
+| 409 | `Finish your current job before accepting another` | accept |
+| 422 | `Only an instant delivery you have not started can be cancelled` | cancel |
+
+### What the app should do
+
+- Show one offer with a countdown to `expires_at`, and the Accept and Reject actions. Refresh the list on the `delivery_offered` notification and when the app returns to the foreground.
+- Show Cancel only on an accepted instant delivery that has not started, and warn that it cancels the order.
+- Keep sending the online location during the job: it is what the buyer sees.
+
+### Notifications
+
+All have `entity_type: delivery_request` and the delivery request id, like the other delivery notifications.
+
+| `type` | Who | When |
+|---|---|---|
+| `delivery_offered` | partner | a new offer; open the offers list |
+| `delivery_partner_cancelled`, `delivery_partner_cancelled_refund_due` | buyer | the partner cancelled, so the order is cancelled |
+| `delivery_no_partner_escalated`, `delivery_cancellation_escalated` | Native Admin or Super Admin | nobody accepted, or the partner cancelled |
+
+The texts for "delivery accepted" and "delivery expired" no longer mention a Promoter.

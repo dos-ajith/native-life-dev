@@ -64,7 +64,8 @@ class DeliveryHandoverService:
         now = deal_clock_now()
         if request.delivery_date > now.date():
             raise BusinessRuleError(DeliveryRequestMessages.TOO_EARLY)
-        require_running(self._runs, request.route_id)
+        if not request.is_partner_matched:
+            require_running(self._runs, request.route_id)
         if order.status not in STARTABLE_ORDER_STATUSES:
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_NOT_CONFIRMED)
         ensure_paid_if_online(order)

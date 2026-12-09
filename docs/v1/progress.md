@@ -1,12 +1,12 @@
 # v1 progress
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 23 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 3, Delivery Partner. **Done:** 24 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** DP-7, instant offers.
+**Next:** DP-8, buyer choices when nobody is left.
 
 ## By role
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 6 | In progress |
+| 3 | Delivery Partner | 18 | 7 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -57,7 +57,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-4 | Delivery settings | Done |
 | DP-5 | Go online / offline | Done |
 | DP-6 | Eligibility and ranking | Done |
-| DP-7 | Instant offers | Not started |
+| DP-7 | Instant offers | Done |
 | DP-8 | Buyer choices when nobody is left | Not started |
 | DP-9 | Pickup code | Not started |
 | DP-10 | Failed instant delivery | Not started |
@@ -108,6 +108,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 - Delivery Partner and route changes break the current mobile app and web admin endpoints; agree a cut-over with those teams.
 - In step 3, delivery matching changes (DP-7 onward) before per-km pay (DP-16) exists; release step 3 as a whole.
 - Before releasing step 3, a Super Admin must set `partner_rate_per_km` and `partner_cash_in_hand_limit`; both start at 0, and a 0 limit blocks new instant offers for any partner with unpaid cash.
+- DP-7 needs migration `d7a2c9e5f1b3` on each server. Instant orders now go to Delivery Partners; older instant requests with a Promoter finish on the old flow, and the Promoter's `instant_fee` setting is no longer used.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -149,3 +150,4 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 2026-12-08 | DP-4 done: Q28 answered; six `partner_*` settings (radius, offer timeout, auto-offline, rate per km, cash limit, ranking weights) edited in the Settings editor, read-only `GET /admin/delivery-partner-settings` for Super Admin and Native Admin. Tested and run through the flow tester. No migration; `python -m scripts.seed` run (each server needs it). Full test run has the same failing names as before DP-4 and 10 more passes; the database changed only by the seed. |
 | 2026-12-08 | DP-5 done: Q29 and Q30 answered; `GET`, `PUT`, `DELETE /me/courier/availability` and `PUT /me/courier/availability/location`; a silent partner is offline after the auto-offline time and the every-minute job records it and notifies them. Location points are not activity-logged, as with route runs. Tested and run through the flow tester; migration `b2f6d9a4c7e1` applied to the local database (each server needs it; no seed). Full test run has the same failing names as before DP-5 and 7 more passes. |
 | 2026-12-08 | DP-6 done: Q31 to Q33 answered; internal eligibility (online, verified, free, within radius; instant cash limit; route village as a native place) and ranking by distance, rating and cancellations, tested. No endpoints, so no flow tester change; no migration. Full test run has the same failing names as before DP-6 and 5 more passes. DP-7 must supply the pickup point and each partner's accepted and cancelled jobs over 90 days, add its offer kind and exclude partners with a pending delivery offer (Q33, DP-13 too), set `courier_id` on the accepted instant request, and settle Q34. A partner counts as busy with an instant order only while its request is `accepted`; DP-9 and DP-10 must extend that if pickup or return adds another state. DP-17 must switch the cash check from not handed over to dues unpaid. |
+| 2026-12-09 | DP-7 done: Q10 and Q34 to Q38 answered; instant orders (deal and shop) are quoted per km and offered to one Delivery Partner at a time once the seller confirms, with accept, reject and cancel (`/me/courier/offers`, `GET /delivery/instant-quote`). Tested and run through the flow tester; migration `d7a2c9e5f1b3` applied to the local database and checked against `schema.dbml`. Unit and integration runs have the same failing names as without DP-7 (stale deal tests excluded, as for DP-1). DP-8 starts from the `expired` request; DP-16 sets partner pay, so no one is credited the instant fee now. |

@@ -528,6 +528,9 @@ class DeliveryMessages:
     ELIGIBLE_ROUTES_RETRIEVED = "Available delivery routes retrieved"
     NEARBY_ROUTES_RETRIEVED = "Delivery routes serving this location retrieved"
     NEAR_MISS_ROUTES_RETRIEVED = "Routes just outside this address retrieved"
+    INSTANT_TOO_FAR = "This address is too far from the pickup point for instant delivery"
+    INSTANT_QUOTE_RETRIEVED = "Instant delivery fee retrieved"
+    QUOTE_SOURCE_REQUIRED = "Send either deal_id or business_id"
     ACCESS_NOT_CONFIGURED = "Delivery settings are not configured. Please contact support."
     TIMEOUT_INVALID = "{key} must be a whole number of minutes between {minimum} and {maximum}"
     ROLES_INVALID = "delivery_settings_roles must be a JSON array of one or more role slugs"
@@ -655,6 +658,13 @@ class DeliveryRequestMessages:
         "The courier's cash in hand has changed; refresh and confirm the new total"
     )
     RETURNED_CANCELLATION_REASON = "Delivery failed: {reason}"
+    PARTNER_CANCELLATION_REASON = "Cancelled by the Delivery Partner"
+    OFFERS_RETRIEVED = "Delivery offers retrieved"
+    OFFER_ACCEPTED = "Delivery accepted"
+    OFFER_REJECTED = "Delivery rejected"
+    PARTNER_CANCELLED = "Delivery and order cancelled"
+    CANNOT_CANCEL = "Only an instant delivery you have not started can be cancelled"
+    JOB_IN_PROGRESS = "Finish your current job before accepting another"
     MAX_ATTEMPTS_INVALID = "{key} must be a whole number from {minimum} to {maximum}"
 
 
@@ -882,7 +892,17 @@ class NotificationMessages:
     )
     DEAL_ORDER_PLACED = "New order {order_number} on your deal '{deal_name}'"
     DELIVERY_REQUESTED = "New delivery request for order {order_number}"
-    DELIVERY_ACCEPTED = "A promoter accepted the delivery of your order {order_number}"
+    DELIVERY_ACCEPTED = "The delivery of your order {order_number} was accepted"
+    DELIVERY_OFFERED = "New instant delivery: order {order_number}"
+    DELIVERY_PARTNER_CANCELLED = (
+        "The Delivery Partner cancelled, so your order {order_number} was cancelled"
+    )
+    DELIVERY_PARTNER_CANCELLED_REFUND_DUE = (
+        "The Delivery Partner cancelled, so your order {order_number} was cancelled. "
+        "A refund of {amount} is due"
+    )
+    DELIVERY_NO_PARTNER_ESCALATED = "No Delivery Partner accepted order {order_number}"
+    DELIVERY_CANCELLATION_ESCALATED = "A Delivery Partner cancelled order {order_number}"
     DELIVERY_STARTED = (
         "Your order {order_number} is out for delivery. Your handover OTP is {handover_otp}. "
         "Share it with the delivery person only when you have your parcel"
@@ -928,8 +948,8 @@ class NotificationMessages:
         "Please choose another route."
     )
     DELIVERY_EXPIRED = (
-        "No promoter accepted the delivery of your order {order_number} in time. "
-        "Please choose another route."
+        "Nobody accepted the delivery of your order {order_number} in time. "
+        "Please request the delivery again."
     )
     LOST_FOUND_NEARBY = "{actor} reported a {item_kind} item near you: '{item_title}'"
     LOST_FOUND_RESOLVED = "Your {item_kind} report '{item_title}' was marked as resolved by {actor}"

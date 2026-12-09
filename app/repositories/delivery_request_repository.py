@@ -16,9 +16,18 @@ from app.models.delivery_request import (
 from app.models.delivery_route import DeliveryRoute, coverage_path
 from app.models.delivery_settings import DeliverySettings
 from app.models.order import DeliveryOption, Order
-from app.repositories.spatial import as_geography
+from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 
 OPEN_ROUTE_STATUSES = ACTIVE_REQUEST_STATUSES | {DeliveryRequestStatus.AWAITING_PAYMENT}
+
+
+def _partner_matched() -> ColumnElement[bool]:
+    return and_(
+        DeliveryRequest.option == DeliveryOption.INSTANT,
+        DeliveryRequest.promoter_id.is_(None),
+        DeliveryRequest.route_id.is_(None),
+        DeliveryRequest.escalated_at.is_(None),
+    )
 
 
 def route_covers_order(order_location: Any) -> ColumnElement[bool]:
@@ -140,6 +149,7 @@ class DeliveryRequestRepository:
                 .where(
                     DeliveryRequest.status == DeliveryRequestStatus.REQUESTED,
                     DeliveryRequest.expires_at < now,
+                    ~_partner_matched(),
                 )
                 .with_for_update(skip_locked=True)
             )
@@ -372,5 +382,37 @@ class DeliveryRequestRepository:
                     DeliveryRequest.order_id == order_id,
                     DeliveryRequest.status.in_(ACTIVE_REQUEST_STATUSES),
                 )
+                .with_for_update()
+                .execution_options(populate_existing=True)
             )
         )
+
+    def courier_cancellation_counts(
+        self, courier_ids: Collection[UUID], since: datetime
+    ) -> dict[UUID, int]:
+        statement = (
+            select(DeliveryRequest.courier_id, func.count())
+            .where(
+                DeliveryRequest.courier_id.in_(courier_ids),
+                DeliveryRequest.courier_cancelled_at >= since,
+            )
+            .group_by(DeliveryRequest.courier_id)
+        )
+        return {
+            courier_id: count
+            for courier_id, count in self._db.execute(statement)
+            if courier_id is not None
+        }
+
+    def distance_km(
+        self, start: tuple[float, float], end: tuple[float, float]
+    ) -> float:
+        meters = self._db.scalar(
+            select(
+                func.ST_Distance(
+                    as_geography(point_from_coordinates(*start)),
+                    as_geography(point_from_coordinates(*end)),
+                )
+            )
+        )
+        return float(meters or 0) / METERS_PER_KM
