@@ -487,3 +487,19 @@ Run, from accept and from `run` and `active_run` on routes:
 | `delivery_run_offered` | partner | a run is offered; `route_name` in the metadata, entity is the route |
 | `delivery_run_accepted` | Promoter | a partner accepted today's run |
 | `delivery_run_not_accepted` | Promoter | nobody accepted; offer it again |
+
+## Vehicles start inactive until verified
+
+| Endpoint | Change |
+|---|---|
+| `POST /me/delivery-vehicles` | a bike, auto, van or truck is created with `is_active: false` whatever `is_active` is sent. A bicycle is created with `is_active: true` |
+| `PATCH /me/delivery-vehicles/{vehicle_id}` | `is_active: true` on a vehicle that is not `verified` returns `422` "A vehicle can be activated only after it is verified". Changing `vehicle_type`, `registration_number` or a document of a verified motor vehicle sends it back to `unsubmitted` and sets `is_active: false` |
+| `PUT /me/courier/availability` | an unverified vehicle now gets "Only a verified vehicle can be used to go online" before the deactivated message |
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Vehicle is not `verified` | show it as "Waiting for verification"; hide or disable the activate toggle |
+| Vehicle becomes `verified` | show the activate toggle; the partner turns it on, approval does not activate it |
+| After editing a verified motor vehicle | refresh the vehicle; it is `unsubmitted` and inactive until submitted and approved again |

@@ -6,7 +6,7 @@ from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.messages import DeliveryVehicleMessages
 from app.core.storage import delete_private_document
-from app.models.delivery_vehicle import DeliveryVehicle
+from app.models.delivery_vehicle import DeliveryVehicle, VehicleVerificationStatus
 from app.models.user import User
 from app.repositories.delivery_vehicle_repository import DeliveryVehicleRepository
 from app.schemas.delivery_vehicle import (
@@ -100,6 +100,10 @@ class DeliveryVehicleService:
             setattr(vehicle, field, value)
         if needs_review:
             vehicle.require_new_review()
+        verified = vehicle.verification_status == VehicleVerificationStatus.VERIFIED
+        if changes.get("is_active") and not verified:
+            self._db.rollback()
+            raise BusinessRuleError(DeliveryVehicleMessages.NOT_VERIFIED_FOR_ACTIVATION)
         self._vehicles.commit()
         self._activity_logs.log(
             actor=actor,

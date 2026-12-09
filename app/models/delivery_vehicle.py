@@ -96,6 +96,7 @@ class DeliveryVehicle(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             VehicleVerificationStatus.VERIFIED,
         ):
             self.verification_status = VehicleVerificationStatus.UNSUBMITTED
+        self.is_active = False
 
 
 class DeliveryVehicleDocument(Base, UUIDPrimaryKeyMixin, TimestampMixin):

@@ -44,10 +44,10 @@ class PartnerAvailabilityService:
 
     def go_online(self, payload: GoOnline, actor: User) -> PartnerAvailabilityRead:
         vehicle = self._vehicles.get_owned(payload.vehicle_id, actor)
-        if not vehicle.is_active:
-            raise BusinessRuleError(DeliveryVehicleMessages.INACTIVE)
         if vehicle.verification_status != VehicleVerificationStatus.VERIFIED:
             raise BusinessRuleError(PartnerAvailabilityMessages.VEHICLE_NOT_VERIFIED)
+        if not vehicle.is_active:
+            raise BusinessRuleError(DeliveryVehicleMessages.INACTIVE)
         self._availability.save_online(
             actor.id, vehicle.id, payload.latitude, payload.longitude, naive_app_now()
         )

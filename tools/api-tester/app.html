@@ -5867,6 +5867,7 @@ function vehicleCard(vehicle, reload) {
       h('button', {
         type: 'button',
         textContent: vehicle.is_active ? 'Deactivate' : 'Activate',
+        disabled: !vehicle.is_active && vehicle.verification_status !== 'verified',
         onclick: () => run(() => api('PATCH', `/me/delivery-vehicles/${vehicle.id}`, { json: { is_active: !vehicle.is_active } })),
       }),
       h('button', {

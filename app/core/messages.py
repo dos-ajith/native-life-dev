@@ -569,6 +569,7 @@ class DeliveryVehicleMessages:
     DELETED = "Vehicle deleted"
     NOT_FOUND = "Vehicle not found"
     INACTIVE = "This vehicle is deactivated; choose an active vehicle"
+    NOT_VERIFIED_FOR_ACTIVATION = "A vehicle can be activated only after it is verified"
     IN_USE = "This vehicle is used by a route; deactivate it instead of deleting it"
     NOT_COURIERS = "This vehicle does not belong to the route's courier"
     TEAM_LIST_RETRIEVED = "Team vehicles retrieved"
