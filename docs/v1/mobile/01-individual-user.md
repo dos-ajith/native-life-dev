@@ -178,3 +178,16 @@ Errors at checkout: 422 `You cannot name yourself as the representative`; 404 `R
 | When | Do |
 |---|---|
 | Connects / community screen | show `mem_count` as the member count; keep using `total` and `pages` for paging the list |
+
+## Role changed by an admin
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/notifications` | two new types: `role_upgraded` ("An admin gave you the {role} role") and `role_downgraded` ("An admin removed your {role} role. Reason: …"). `entity_type` is `user`, `entity_id` is your own user id |
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Notification `role_upgraded` or `role_downgraded` | refresh `GET /auth/me` so the role, tabs and menus match; no deep link needed |
+| `role_downgraded` | show the reason from the notification text; a Delivery Partner is taken offline, so stop sending location updates |

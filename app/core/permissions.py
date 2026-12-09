@@ -139,6 +139,11 @@ class PermissionName:
 
     DELIVERY_PARTNER_REVIEW = "delivery_partner.review"
 
+    ROLE_MANAGEMENT_VIEW = "role_management.view"
+    ROLE_MANAGEMENT_UPGRADE = "role_management.upgrade"
+    ROLE_MANAGEMENT_DOWNGRADE = "role_management.downgrade"
+    ROLE_MANAGEMENT_DOWNGRADE_DELIVERY_PARTNER = "role_management.downgrade_delivery_partner"
+
     DELIVERY_TEAM_CREATE = "delivery_team.create"
     DELIVERY_TEAM_VIEW_OWN = "delivery_team.view_own"
     DELIVERY_TEAM_SELECT_PROMOTER = "delivery_team.select_promoter"

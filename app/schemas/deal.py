@@ -320,6 +320,12 @@ def _reviewer(deal: "Deal") -> PostAuthorRead | None:
     return PostAuthorRead.from_user(deal.accepted_invitation.user)
 
 
+def _accepted_promoter(deal: "Deal") -> PostAuthorRead | None:
+    if deal.accepted_invitation is None:
+        return None
+    return PostAuthorRead.from_user(deal.accepted_invitation.user)
+
+
 class DealRead(BaseReadSchema):
     id: UUID
     status: DealStatus
@@ -329,6 +335,7 @@ class DealRead(BaseReadSchema):
     business: DealBusinessRead | None
     creator: PostAuthorRead
     reviewer: PostAuthorRead | None
+    promoter: PostAuthorRead | None
     natives: list[DealNativeRead]
     items: list[DealItemRead]
     images: list[DealImageRead]
@@ -366,6 +373,7 @@ class DealRead(BaseReadSchema):
             business=DealBusinessRead(id=business.id, name=business.name) if business else None,
             creator=PostAuthorRead.from_user(deal.creator),
             reviewer=_reviewer(deal),
+            promoter=_accepted_promoter(deal),
             natives=[
                 DealNativeRead(
                     village_id=native.village_id,

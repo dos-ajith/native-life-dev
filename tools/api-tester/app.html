@@ -3474,6 +3474,7 @@ function myDealCard(deal, reload) {
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `Status: ${dealStatusLabel(deal.status)}` }),
     dealHoldLine(deal),
     deal.reviewer ? h('div', { className: 'meta', textContent: `Being reviewed by ${deal.reviewer.name}` }) : '',
+    deal.promoter ? h('div', { className: 'meta', textContent: `Accepted by ${deal.promoter.name}` }) : '',
     h('div', { className: 'meta', textContent: `${deal.joined_count} joined · until ${formatDate(deal.valid_until)}` }),
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, buttons),
@@ -8476,6 +8477,19 @@ const USER_FIELDS = [
   { name: 'date_of_birth', label: 'Date of birth', type: 'date' },
 ];
 const USER_IMAGE_FIELD = { name: 'image', label: 'Image (optional)', type: 'file' };
+const MANAGED_ROLE_SLUGS = ['promoter', 'delivery-partner', 'club-community', 'business-service-provider'];
+const ROLE_MANAGEMENT_FILTERS = [
+  { name: 'search', label: 'Search name, email or phone' },
+  { name: 'role', label: 'Role', type: 'select', options: ['', 'individual-user', ...MANAGED_ROLE_SLUGS] },
+  { name: 'status', label: 'Status', type: 'select', options: ['', 'active', 'inactive', 'suspended', 'pending_verification'] },
+  { name: 'pending_verification', label: 'Awaiting verification', type: 'select', options: BOOLEAN_OPTIONS },
+  { name: 'village_id', label: 'Native place', type: 'village' },
+];
+const ROLE_UPGRADE_FIELDS = [
+  { name: 'role_id', label: 'Role', type: 'choice', optionsPath: '/admin/roles', onlySlugs: MANAGED_ROLE_SLUGS },
+  { name: 'note', label: 'Note (optional)', type: 'textarea' },
+];
+const ROLE_DOWNGRADE_FIELDS = [{ name: 'reason', label: 'Reason (required)', type: 'textarea' }];
 const ROLE_IDS_FIELD = { name: 'role_ids', label: 'Roles', type: 'checklist', optionsPath: '/admin/roles', lockedSlugs: ['native-admin'], initial: (i) => (i.roles || []).map((r) => r.id) };
 const PAGE_FIELDS = [
   { name: 'title', label: 'Title' },
@@ -8737,6 +8751,18 @@ const ADMIN_SECTIONS = [
           formAction('Edit', ['role.update'], 'Edit role', 'PATCH', (i) => `/admin/roles/update/${i.id}`, NAME_DESCRIPTION_FIELDS),
           formAction('Set permissions', ['role.update'], 'Set permissions', 'PUT', (i) => `/admin/roles/update/${i.id}/permissions`, [{ name: 'permission_ids', label: 'Permissions', type: 'checklist', optionsPath: '/admin/permissions', initial: (i) => (i.permissions || []).map((p) => p.id) }]),
           remove(['role.delete'], (i) => `/admin/roles/delete/${i.id}`),
+        ],
+      },
+      {
+        label: 'Role management',
+        view: ['role_management.view'],
+        path: '/admin/role-management/users',
+        filters: ROLE_MANAGEMENT_FILTERS,
+        title: (i) => `${i.first_name} ${i.last_name}`,
+        subtitle: (i) => `${i.email || i.phone || ''} · ${i.role ? i.role.name : 'no role'}${i.village_name ? ` · ${i.village_name}` : ''}${i.pending_role ? ` · awaiting ${i.pending_role.name}` : ''}`,
+        actions: [
+          { ...formAction('Upgrade', ['role_management.upgrade'], 'Upgrade role', 'POST', (i) => `/admin/role-management/users/${i.id}/upgrade`, ROLE_UPGRADE_FIELDS, 'json'), when: (i) => i.can_upgrade },
+          { ...formAction('Downgrade', ['role_management.downgrade'], 'Downgrade role', 'POST', (i) => `/admin/role-management/users/${i.id}/downgrade`, ROLE_DOWNGRADE_FIELDS, 'json'), when: (i) => i.can_downgrade },
         ],
       },
       {
@@ -9067,7 +9093,8 @@ function fieldInput(field, item) {
   if (field.type === 'choice') {
     const select = h('select', {}, h('option', { value: '', textContent: 'Loading…' }));
     loadAllOptions(field.optionsPath).then((options) => {
-      select.replaceChildren(h('option', { value: '', textContent: '—' }), ...options.map((o) => h('option', { value: o.id, textContent: o.name })));
+      const allowed = field.onlySlugs ? options.filter((o) => field.onlySlugs.includes(o.slug)) : options;
+      select.replaceChildren(h('option', { value: '', textContent: '—' }), ...allowed.map((o) => h('option', { value: o.id, textContent: o.name })));
       if (given) select.value = given;
     });
     return { el: h('div', {}, label, select), read: () => select.value };
@@ -9193,9 +9220,12 @@ function toolbarFor(entry, can) {
 function adminEntryScreen(entry, can) {
   const content = h('div', {});
   const state = { status: '' };
+  const filterInputs = (entry.filters || []).map((field) => ({ field, ...fieldInput(field) }));
   const reload = () => {
     content.replaceChildren();
-    const path = entry.statusChips ? withQuery(entry.path, { status: state.status }) : entry.path;
+    const filterValues = Object.fromEntries(filterInputs.map((i) => [i.field.name, i.read()]));
+    const base = withQuery(entry.path, filterValues);
+    const path = entry.statusChips ? withQuery(base, { status: state.status }) : base;
     pagedList(content, path, (item) => adminCard(entry, item, can, reload), { empty: 'Nothing pending.' });
   };
   const chips = entry.statusChips
@@ -9204,7 +9234,10 @@ function adminEntryScreen(entry, can) {
       reload();
     }).row
     : '';
-  screenOf(backBar(entry.label, adminScreen), ...toolbarFor(entry, can), chips, content);
+  const filterBar = filterInputs.length
+    ? h('div', { className: 'card' }, filterInputs.map((i) => i.el), h('button', { type: 'button', textContent: 'Apply filters', onclick: reload }))
+    : '';
+  screenOf(backBar(entry.label, adminScreen), ...toolbarFor(entry, can), chips, filterBar, content);
   if (!entry.path) return;
   reload();
 }

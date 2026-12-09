@@ -20,6 +20,8 @@ class NotificationType(enum.StrEnum):
     ROLE_UPGRADE_REQUESTED = "role_upgrade_requested"
     ROLE_UPGRADE_APPROVED = "role_upgrade_approved"
     ROLE_UPGRADE_REJECTED = "role_upgrade_rejected"
+    ROLE_UPGRADED = "role_upgraded"
+    ROLE_DOWNGRADED = "role_downgraded"
     CATEGORY_SUGGESTED = "category_suggested"
     CATEGORY_APPROVED = "category_approved"
     CATEGORY_REJECTED = "category_rejected"

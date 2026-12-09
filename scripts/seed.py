@@ -93,6 +93,9 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.BUSINESS_CREATE_ANY,
     PermissionName.PUBLICATION_SETTINGS_VIEW,
     PermissionName.DELIVERY_PARTNER_SETTINGS_VIEW,
+    PermissionName.ROLE_MANAGEMENT_VIEW,
+    PermissionName.ROLE_MANAGEMENT_UPGRADE,
+    PermissionName.ROLE_MANAGEMENT_DOWNGRADE,
 )
 
 ROLE_DEFINITIONS: dict[str, tuple[str, tuple[str, ...]]] = {

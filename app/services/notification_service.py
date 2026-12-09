@@ -37,6 +37,7 @@ logger = logging.getLogger("app.notification")
 
 ROLE_UPGRADE_REQUEST_ENTITY_TYPE = "role_upgrade_request"
 ROLE_NAME_METADATA_KEY = "role_name"
+USER_ENTITY_TYPE = "user"
 CATEGORY_ENTITY_TYPE = "category"
 CATEGORY_NAME_METADATA_KEY = "category_name"
 REVIEW_NOTE_METADATA_KEY = "review_note"
@@ -165,6 +166,8 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_ORDER_PLACED: NotificationMessages.DEAL_ORDER_PLACED,
     NotificationType.DELIVERY_REQUESTED: NotificationMessages.DELIVERY_REQUESTED,
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
+    NotificationType.ROLE_UPGRADED: NotificationMessages.ROLE_UPGRADED,
+    NotificationType.ROLE_DOWNGRADED: NotificationMessages.ROLE_DOWNGRADED,
     NotificationType.DELIVERY_PICKED_UP: NotificationMessages.DELIVERY_PICKED_UP,
     NotificationType.DELIVERY_PICKUP_CONFIRMED: NotificationMessages.DELIVERY_PICKUP_CONFIRMED,
     NotificationType.DELIVERY_PARCEL_RETURNED: NotificationMessages.DELIVERY_PARCEL_RETURNED,
@@ -300,6 +303,30 @@ class NotificationService:
             entity_id=request_id,
             is_enabled=lambda settings: settings.system_updates,
             metadata={ROLE_NAME_METADATA_KEY: role_name},
+        )
+
+    def notify_role_upgraded(self, recipient_id: UUID, actor: User, role_name: str) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor.id,
+            type_=NotificationType.ROLE_UPGRADED,
+            entity_type=USER_ENTITY_TYPE,
+            entity_id=recipient_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={ROLE_NAME_METADATA_KEY: role_name},
+        )
+
+    def notify_role_downgraded(
+        self, recipient_id: UUID, actor: User, role_name: str, reason: str
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=actor.id,
+            type_=NotificationType.ROLE_DOWNGRADED,
+            entity_type=USER_ENTITY_TYPE,
+            entity_id=recipient_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={ROLE_NAME_METADATA_KEY: role_name, REVIEW_NOTE_METADATA_KEY: reason},
         )
 
     def notify_role_upgrade_rejected(

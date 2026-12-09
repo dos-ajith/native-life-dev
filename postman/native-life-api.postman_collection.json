@@ -220,6 +220,10 @@
     {
       "key": "representative_user_id",
       "value": ""
+    },
+    {
+      "key": "role_id",
+      "value": ""
     }
   ],
   "item": [
@@ -18004,6 +18008,140 @@
                       ]
                     },
                     "description": "Deletes a permission (admin only)."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Role Management",
+              "item": [
+                {
+                  "name": "List users",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/role-management/users?search=&role=promoter&status=&pending_verification=&village_id={{village_id}}&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "role-management",
+                        "users"
+                      ],
+                      "query": [
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Name, email or phone, 2 to 100 characters"
+                        },
+                        {
+                          "key": "role",
+                          "value": "promoter",
+                          "description": "Role slug the user holds"
+                        },
+                        {
+                          "key": "status",
+                          "value": "",
+                          "description": "User status"
+                        },
+                        {
+                          "key": "pending_verification",
+                          "value": "",
+                          "description": "true: holds a verified role not yet approved"
+                        },
+                        {
+                          "key": "village_id",
+                          "value": "{{village_id}}",
+                          "description": "Primary native place"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1",
+                          "description": "Page number, starts at 1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20",
+                          "description": "Items per page (max 100)"
+                        }
+                      ]
+                    },
+                    "description": "Needs `role_management.view`. Lists non-admin users with their role, pending role and what the caller may do (`can_upgrade`, `can_downgrade`). Native Admin sees only their villages."
+                  }
+                },
+                {
+                  "name": "Upgrade user",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/role-management/users/{{member_user_id}}/upgrade",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "role-management",
+                        "users",
+                        "{{member_user_id}}",
+                        "upgrade"
+                      ]
+                    },
+                    "description": "Needs `role_management.upgrade`. The user must hold no role yet. Notifies the user.\n\n**Body (JSON)**\n- `role_id` (uuid, required) — a verified role\n- `note` (string, optional)",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"role_id\": \"{{role_id}}\",\n  \"note\": \"Checked in person\"\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "Downgrade user",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/role-management/users/{{member_user_id}}/downgrade",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "role-management",
+                        "users",
+                        "{{member_user_id}}",
+                        "downgrade"
+                      ]
+                    },
+                    "description": "Needs `role_management.downgrade` (Delivery Partner also needs `role_management.downgrade_delivery_partner`). Returns the user to Individual User and notifies them. Blocked while work is open.\n\n**Body (JSON)**\n- `reason` (string, required, 3 to 500 characters)",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Left the area\"\n}"
+                    }
                   }
                 }
               ]

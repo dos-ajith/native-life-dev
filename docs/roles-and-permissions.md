@@ -113,6 +113,10 @@ keeps full access even if a new permission is added before the seeder runs.
 | `role_upgrade_request.approve` | ✓ |  |  |  |  |  |  |
 | `role_upgrade_request.reject` | ✓ |  |  |  |  |  |  |
 | `delivery_partner.review` | ✓ | ✓ |  |  |  |  |  |
+| `role_management.view` | ✓ | ✓ |  |  |  |  |  |
+| `role_management.upgrade` | ✓ | ✓ |  |  |  |  |  |
+| `role_management.downgrade` | ✓ | ✓ |  |  |  |  |  |
+| `role_management.downgrade_delivery_partner` | ✓ |  |  |  |  |  |  |
 
 ## Ownership
 
@@ -131,6 +135,28 @@ before one-at-a-time requests keep their invitations until their
 their primary native place, not be the deal's creator and hold an open
 invitation, rechecked on every accept or decline. Creating deals (`deal.create`)
 is independent of this rule.
+
+## Role management
+
+Admins change a user's role directly, without a request: list and search users,
+upgrade one to a verified role, or downgrade back to Individual User. The four
+`role_management.*` permissions can be granted to any role, so a custom role
+(for example Support) can run this module.
+
+- Upgrade needs `role_management.upgrade`. The user must hold no role yet; the
+  role must be a verified one (Promoter, Delivery Partner, Club / Community,
+  Business). Pending requests of that user are cancelled.
+- Downgrade needs `role_management.downgrade` and a written reason.
+  Downgrading a Delivery Partner also needs
+  `role_management.downgrade_delivery_partner` (Super Admin only by default) and
+  takes them offline.
+- A downgrade is refused while work is open: a Delivery Partner on a job, a
+  Promoter with open route orders or a deal in review, a Business with active
+  orders.
+- Native Admin sees only users whose primary native place is a village they
+  administer, and can only grant Promoter and Delivery Partner.
+- Nobody changes their own role or an admin's.
+- The affected user gets a `role_upgraded` or `role_downgraded` notification.
 
 ## Verification review
 

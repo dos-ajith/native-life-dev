@@ -365,6 +365,8 @@ Enum notification_type {
   delivery_vehicle_verified
   delivery_vehicle_rejected
   delivery_partner_auto_offline
+  role_upgraded
+  role_downgraded
 }
 
 Enum payee_type {

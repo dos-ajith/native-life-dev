@@ -138,3 +138,15 @@ Deals submitted before PR-7 are unchanged otherwise: their invitations stay in `
 | When | Call | Send |
 |---|---|---|
 | Creator views a `pending_acceptance` deal | — | remove the "Refresh invitations" button, including for older deals |
+
+## Accepted Promoter on a deal
+
+| Endpoint | Change |
+|---|---|
+| Every deal response, including `GET /deals/{deal_id}` | new field `promoter` (`creator`-shaped object): the Promoter who accepted the deal, in every status after acceptance; `null` until someone accepts. `reviewer` is unchanged |
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Deal detail with a `promoter` | show "Accepted by `promoter.name`" |

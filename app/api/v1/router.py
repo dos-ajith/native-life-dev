@@ -84,6 +84,7 @@ from app.api.v1.posts import saves as post_save_routes
 from app.api.v1.posts import shares as post_share_routes
 from app.api.v1.promoter_location import routes as promoter_location_routes
 from app.api.v1.realtime import routes as realtime_routes
+from app.api.v1.role_management import routes as role_management_routes
 from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_request_admin_routes
 from app.api.v1.role_upgrade_requests import routes as role_upgrade_request_routes
 from app.api.v1.roles import routes as role_routes
@@ -99,6 +100,7 @@ from app.api.v1.users import routes as user_routes
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(role_management_routes.router)
 api_router.include_router(ai_routes.router)
 api_router.include_router(auth_routes.router)
 api_router.include_router(phone_auth_routes.router)
