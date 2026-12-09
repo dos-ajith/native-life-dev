@@ -3663,13 +3663,25 @@ function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
   const byCourier = COURIER_DELIVERY_OPTIONS.includes(order.delivery_option);
   const next = NEXT_ORDER_STATUS[order.status];
   const buttons = [];
-  if (next && !(next === 'delivered' && byCourier)) {
+  if (next && !(next === 'delivered' && byCourier) && !(next === 'shipped' && order.delivery_option === 'instant')) {
     buttons.push(h('button', {
       className: 'primary',
       type: 'button',
       textContent: `Mark ${next}`,
       onclick: () => run(() => api('POST', `${base}/${order.id}/status`, { json: { status: next } })),
     }));
+  }
+  const awaitsPickup = order.delivery_option === 'instant' && order.status === 'confirmed';
+  const pickupCode = h('input', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: '6-digit code from the Delivery Partner' });
+  const pickupForm = awaitsPickup ? h('form', { className: 'stack', style: 'margin-top:8px' },
+    h('div', { className: 'hint', textContent: 'When a Delivery Partner collects this order, enter the code they show you.' }),
+    pickupCode,
+    h('button', { className: 'primary', type: 'submit', textContent: 'Confirm pickup' })) : '';
+  if (pickupForm) {
+    pickupForm.onsubmit = (event) => {
+      event.preventDefault();
+      run(() => api('POST', `${base}/${order.id}/pickup`, { json: { code: pickupCode.value.trim() } }));
+    };
   }
   if (SELLER_CANCELLABLE.includes(order.status)) {
     buttons.push(h('button', {
@@ -3691,6 +3703,7 @@ function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
     h('div', { className: 'meta', textContent: `Platform fee ${order.platform_fee_amount} ${order.currency} (${order.platform_fee_percent}%)` }),
     orderPaymentBlock(order, { customer: false, reload, message }),
     byCourier && order.status === 'shipped' ? h('div', { className: 'hint', textContent: 'Out for delivery. The delivery team completes it with the customer\'s OTP and a photo of the parcel.' }) : '',
+    pickupForm,
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, buttons),
     message);
 }
@@ -5243,6 +5256,9 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
     h('div', { className: 'meta', textContent: `${DELIVERY_OPTION_LABELS[delivery.option] || delivery.option} · ${delivery.delivery_date} · fee ${delivery.fee}` }),
     delivery.option === 'instant' && !delivery.promoter_name ? h('div', { className: 'meta', textContent: delivery.delivery_partner_name ? `Delivery Partner: ${delivery.delivery_partner_name}` : instantSearchText(delivery, order.status) }) : delivery.promoter_name ? h('div', { className: 'meta', textContent: `Promoter: ${delivery.promoter_name}${delivery.route_name ? ` · ${delivery.route_name}` : ''}` }) : h('div', { className: 'meta', textContent: delivery.open_for_claim ? `Offered to the other promoters in your area. Any of them can accept until ${formatDate(delivery.expires_at)}` : `Waiting for your deal's promoter. They can answer until ${formatDate(delivery.expires_at)}` }),
     delivery.shipping_address ? h('div', { className: 'meta', textContent: delivery.shipping_address }) : '');
+  if (delivery.picked_up_at && !delivery.started_at && delivery.status === 'accepted') {
+    info.append(h('div', { className: 'hint', textContent: `The Delivery Partner collected your order ${formatDate(delivery.picked_up_at)}.` }));
+  }
   if (delivery.handover_otp) {
     info.append(h('div', { className: 'card' },
       h('strong', { textContent: `Handover OTP: ${delivery.handover_otp}` }),
@@ -6538,7 +6554,7 @@ async function courierOffers(box) {
 }
 
 function courierCancelPanel(request, reload) {
-  if (request.option !== 'instant' || request.route_id || request.status !== 'accepted' || request.started_at || request.attempt_count) return '';
+  if (request.option !== 'instant' || request.route_id || request.status !== 'accepted' || request.started_at || request.picked_up_at || request.attempt_count) return '';
   const message = h('div', { className: 'err' });
   return h('div', { className: 'card stack' },
     h('div', { className: 'hint', textContent: 'Cancelling also cancels the order and lowers your priority.' }),
@@ -6870,6 +6886,18 @@ function courierHandoverPanel(request, reload, openRoute) {
       request.started_at ? 'OTP sent to the customer again.' : 'Delivery started. The customer has been sent the OTP.',
     ),
   });
+  if (!request.started_at && !request.route_id && request.pickup_name && !request.picked_up_at) {
+    return h('div', {},
+      h('div', { className: 'card stack' },
+        h('strong', { textContent: `Pickup code: ${request.pickup_code || 'none'}` }),
+        h('div', { className: 'hint', textContent: `Show this code to the seller at ${request.pickup_name}. The delivery can start once they confirm it.` }),
+        h('button', {
+          type: 'button',
+          textContent: 'Get a new pickup code',
+          onclick: () => run(() => api('POST', `/me/courier/requests/${request.id}/pickup-code/renew`), 'New pickup code ready.'),
+        }),
+        message));
+  }
   if (!request.started_at) {
     return h('div', {},
       h('div', { className: 'card stack' },

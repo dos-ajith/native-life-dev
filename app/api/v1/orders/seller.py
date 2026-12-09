@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep
-from app.core.messages import OrderMessages
+from app.core.messages import DeliveryRequestMessages, OrderMessages
 from app.core.openapi_tags import ApiTag
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.order import (
@@ -12,6 +12,7 @@ from app.schemas.order import (
     OrderRead,
     OrderStatusCountsRead,
     OrderStatusUpdate,
+    PickupCodeConfirm,
     SellerOrderFilter,
     SellerOrderListQuery,
 )
@@ -64,6 +65,17 @@ def update_my_deal_order_status(
 ) -> SuccessResponse[OrderRead]:
     order = SellerOrderService(db).update_status(order_id, payload, current_user)
     return SuccessResponse(message=OrderMessages.STATUS_UPDATED, data=order)
+
+
+@router.post("/{order_id}/pickup", response_model=SuccessResponse[OrderRead])
+def confirm_my_deal_order_pickup(
+    order_id: UUID,
+    payload: PickupCodeConfirm,
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+) -> SuccessResponse[OrderRead]:
+    order = SellerOrderService(db).confirm_pickup(order_id, payload, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.PICKUP_CONFIRMED, data=order)
 
 
 @router.post("/{order_id}/cancel", response_model=SuccessResponse[OrderRead])

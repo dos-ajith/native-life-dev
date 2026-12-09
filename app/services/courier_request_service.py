@@ -19,6 +19,7 @@ from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
 from app.services.instant_delivery_search import InstantDeliverySearch
 from app.services.order_representative import representative_name, representative_phone
+from app.services.pickup_code import pickup_code, pickup_code_is_visible
 from app.services.stop_sequence import UNNUMBERED_LAST, StopNumber, StopSequencer
 
 ZERO = Decimal(0)
@@ -115,4 +116,10 @@ class CourierRequestService:
             pickup=(
                 GeoPoint(latitude=pickup.latitude, longitude=pickup.longitude) if pickup else None
             ),
+            pickup_code=(
+                pickup_code(request.id, request.pickup_code_version)
+                if pickup_code_is_visible(request)
+                else None
+            ),
+            picked_up_at=request.picked_up_at,
         )

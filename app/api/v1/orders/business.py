@@ -4,10 +4,16 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep
-from app.core.messages import OrderMessages
+from app.core.messages import DeliveryRequestMessages, OrderMessages
 from app.core.openapi_tags import ApiTag
 from app.plugins.deps import PluginRegistryDep
-from app.schemas.order import OrderCancel, OrderListQuery, OrderRead, OrderStatusUpdate
+from app.schemas.order import (
+    OrderCancel,
+    OrderListQuery,
+    OrderRead,
+    OrderStatusUpdate,
+    PickupCodeConfirm,
+)
 from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.services.business_order_service import BusinessOrderService
@@ -50,6 +56,18 @@ def update_business_order_status(
 ) -> SuccessResponse[OrderRead]:
     order = BusinessOrderService(db).update_status(business_id, order_id, payload, current_user)
     return SuccessResponse(message=OrderMessages.STATUS_UPDATED, data=order)
+
+
+@router.post("/{order_id}/pickup", response_model=SuccessResponse[OrderRead])
+def confirm_business_order_pickup(
+    business_id: UUID,
+    order_id: UUID,
+    payload: PickupCodeConfirm,
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+) -> SuccessResponse[OrderRead]:
+    order = BusinessOrderService(db).confirm_pickup(business_id, order_id, payload, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.PICKUP_CONFIRMED, data=order)
 
 
 @router.post("/{order_id}/cancel", response_model=SuccessResponse[OrderRead])

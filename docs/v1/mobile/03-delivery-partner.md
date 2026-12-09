@@ -247,3 +247,50 @@ Cancel now also works on a `confirmed` order in this state. Before, only `pendin
 | `delivery_fee_refund_due` | buyer | switched to self pickup after paying online |
 | `delivery_cancelled_refund_due` | buyer | cancelled after paying online |
 | `delivery_self_pickup_chosen` | seller | the buyer switched to self pickup |
+
+## DP-9: Pickup code
+
+Base `/api/v1`, Bearer token. Applies to instant deliveries a Delivery Partner accepted (deal and shop orders). Route deliveries do not change.
+
+### Flow
+
+1. The partner accepts the offer and goes to the pickup point. The courier request shows `pickup_code` (6 digits).
+2. The partner shows the code to the seller. The seller enters it in the app; the order becomes `shipped` and the buyer is notified.
+3. Only then can the partner start the delivery (`POST /me/courier/requests/{request_id}/start`, as before).
+
+### Delivery Partner
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/courier/requests`, `GET /me/courier/requests/{request_id}` | new `pickup_code` (string while the instant delivery is accepted and not yet collected, else `null`) and `picked_up_at` (time or `null`) |
+| `POST /me/courier/requests/{request_id}/pickup-code/renew` | **new.** No body. Gives a new code and clears the wrong-attempt count. Returns the courier request |
+| `POST /me/courier/requests/{request_id}/start` | for an instant delivery, refused until the seller confirmed the pickup |
+| `POST /me/courier/requests/{request_id}/cancel` | refused once the order was picked up |
+
+### Seller (individual seller and business)
+
+| Endpoint | Body | `data` |
+|---|---|---|
+| `POST /me/deal-orders/{order_id}/pickup` | `{"code": "123456"}` | order |
+| `POST /me/businesses/{business_id}/orders/{order_id}/pickup` | `{"code": "123456"}` | order |
+
+Show the code form on a `confirmed` order whose `delivery_option` is `instant`. For these orders `POST …/status` with `shipped` is now refused; remove the "Mark shipped" action. Five wrong codes lock the code until the partner renews it.
+
+### Buyer
+
+`GET /me/orders/{order_id}/delivery` has a new `picked_up_at`. Show "collected by the Delivery Partner" when it is set and `started_at` is `null`.
+
+### Errors
+
+| HTTP | Message | When |
+|---|---|---|
+| 422 | `The pickup code is not correct` | seller enters a wrong code |
+| 422 | `Too many wrong pickup codes; ask the Delivery Partner for a new code` | five wrong codes |
+| 422 | `This order is not waiting for a Delivery Partner to collect it` | confirm or renew when no accepted, uncollected instant delivery exists |
+| 422 | `Have the seller confirm your pickup code before starting the delivery` | partner starts too early |
+| 422 | `Enter the Delivery Partner's pickup code to hand this order over` | seller tries to mark such an order shipped |
+| 422 | `Only an instant delivery that has not been picked up can be cancelled` | partner cancel (text changed) |
+
+### Notification
+
+`GET /me/notifications` has a new `type`, `delivery_picked_up`, for the buyer, with `entity_type: delivery_request`: "Your order … was collected by the Delivery Partner".

@@ -5,6 +5,7 @@ from app.core.exceptions import BusinessRuleError
 from app.core.messages import OrderMessages
 from app.models.order import ORDER_TRANSITIONS, DeliveryOption, Order, OrderStatus
 from app.models.user import User
+from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.services.activity_log_service import ActivityLogService
 from app.services.earning_ledger import EarningLedger
 from app.services.instant_delivery_search import InstantDeliverySearch
@@ -20,6 +21,7 @@ class OrderFulfilment:
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
         self._instant_search = InstantDeliverySearch(db)
+        self._requests = DeliveryRequestRepository(db)
 
     def change_status(
         self, order: Order, target: OrderStatus, actor: User, via_delivery: bool = False
@@ -32,6 +34,8 @@ class OrderFulfilment:
             and order.delivery_option in COURIER_DELIVERY_OPTIONS
         ):
             raise BusinessRuleError(OrderMessages.DELIVERED_BY_COURIER)
+        if target == OrderStatus.SHIPPED and not via_delivery and self._awaits_pickup_code(order):
+            raise BusinessRuleError(OrderMessages.SHIPPED_BY_PICKUP_CODE)
         current = order.status
         if target not in ORDER_TRANSITIONS[current]:
             raise BusinessRuleError(
@@ -52,3 +56,9 @@ class OrderFulfilment:
         if target == OrderStatus.CONFIRMED:
             self._instant_search.start_for_order(order, actor)
         return order
+
+    def _awaits_pickup_code(self, order: Order) -> bool:
+        if order.delivery_option != DeliveryOption.INSTANT:
+            return False
+        latest = self._requests.latest_for_order(order.id)
+        return latest is not None and latest.is_partner_matched

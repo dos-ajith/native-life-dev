@@ -590,6 +590,7 @@ class DeliveryRequestService:
                 and request.escalated_at is not None
             ),
             rider_location=rider,
+            picked_up_at=request.picked_up_at,
             started_at=request.started_at,
             delivered_at=request.delivered_at,
             handover_otp=(

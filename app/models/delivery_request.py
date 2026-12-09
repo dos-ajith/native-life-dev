@@ -85,6 +85,13 @@ class DeliveryRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     handover_otp_attempts: Mapped[int] = mapped_column(
         SmallInteger(), default=0, server_default=text("0")
     )
+    picked_up_at: Mapped[datetime | None] = mapped_column(default=None)
+    pickup_code_version: Mapped[int] = mapped_column(
+        SmallInteger(), default=0, server_default=text("0")
+    )
+    pickup_code_attempts: Mapped[int] = mapped_column(
+        SmallInteger(), default=0, server_default=text("0")
+    )
     proof_image_path: Mapped[str | None] = mapped_column(String(PROOF_PATH_LENGTH), default=None)
     delivered_by_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None

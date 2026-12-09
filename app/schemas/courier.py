@@ -87,6 +87,8 @@ class CourierRequestRead(BaseReadSchema):
     pickup_name: str | None = None
     pickup_address: str | None = None
     pickup: GeoPoint | None = None
+    pickup_code: str | None = None
+    picked_up_at: datetime | None = None
 
 
 class CourierOfferRead(BaseReadSchema):

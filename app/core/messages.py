@@ -499,6 +499,7 @@ class OrderMessages:
     CANCELLED = "Order cancelled"
     NOT_FOUND = "Order not found"
     USE_CANCEL = "Use the cancel endpoint to cancel an order"
+    SHIPPED_BY_PICKUP_CODE = "Enter the Delivery Partner's pickup code to hand this order over"
     DELIVERED_BY_COURIER = (
         "Delivered orders are completed by the delivery person with an OTP and a photo"
     )
@@ -663,11 +664,17 @@ class DeliveryRequestMessages:
     OFFER_ACCEPTED = "Delivery accepted"
     OFFER_REJECTED = "Delivery rejected"
     PARTNER_CANCELLED = "Delivery and order cancelled"
-    CANNOT_CANCEL = "Only an instant delivery you have not started can be cancelled"
+    CANNOT_CANCEL = "Only an instant delivery that has not been picked up can be cancelled"
     JOB_IN_PROGRESS = "Finish your current job before accepting another"
     SELF_PICKUP_CHOSEN = "Order changed to self pickup"
     NOT_UNSERVED = "This choice is available only after nobody accepted the delivery"
     SELF_PICKUP_UNAVAILABLE = "Self pickup is not available for this order"
+    PICKUP_CONFIRMED = "Pickup confirmed"
+    PICKUP_CODE_RENEWED = "Pickup code renewed"
+    PICKUP_NOT_AWAITING = "This order is not waiting for a Delivery Partner to collect it"
+    PICKUP_CODE_INVALID = "The pickup code is not correct"
+    PICKUP_CODE_LOCKED = "Too many wrong pickup codes; ask the Delivery Partner for a new code"
+    PICKUP_REQUIRED = "Have the seller confirm your pickup code before starting the delivery"
     MAX_ATTEMPTS_INVALID = "{key} must be a whole number from {minimum} to {maximum}"
 
 
@@ -916,6 +923,7 @@ class NotificationMessages:
         "The buyer of order {order_number} will collect it themselves instead of delivery"
     )
     DELIVERY_CANCELLATION_ESCALATED = "A Delivery Partner cancelled order {order_number}"
+    DELIVERY_PICKED_UP = "Your order {order_number} was collected by the Delivery Partner"
     DELIVERY_STARTED = (
         "Your order {order_number} is out for delivery. Your handover OTP is {handover_otp}. "
         "Share it with the delivery person only when you have your parcel"

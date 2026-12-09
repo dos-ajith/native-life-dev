@@ -69,6 +69,8 @@ class DeliveryHandoverService:
         if order.status not in STARTABLE_ORDER_STATUSES:
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_NOT_CONFIRMED)
         ensure_paid_if_online(order)
+        if request.is_partner_matched and request.picked_up_at is None:
+            raise BusinessRuleError(DeliveryRequestMessages.PICKUP_REQUIRED)
         if otp_is_active(request, now):
             self._resend(request, order, actor, now)
             return
@@ -76,7 +78,7 @@ class DeliveryHandoverService:
         request.handover_otp_version += 1
         request.handover_otp_attempts = 0
         if order.status == OrderStatus.CONFIRMED:
-            self._fulfilment.change_status(order, OrderStatus.SHIPPED, actor)
+            self._fulfilment.change_status(order, OrderStatus.SHIPPED, actor, via_delivery=True)
         else:
             self._db.commit()
         self._activity_logs.log(

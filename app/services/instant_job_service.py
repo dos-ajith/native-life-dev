@@ -112,6 +112,7 @@ class InstantJobService:
             request.is_partner_matched
             and request.status == DeliveryRequestStatus.ACCEPTED
             and request.started_at is None
+            and request.picked_up_at is None
             and request.attempt_count == 0
             and order.status in CANCELLABLE_ORDER_STATUSES
         )

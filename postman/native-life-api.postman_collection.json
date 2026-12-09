@@ -13244,6 +13244,41 @@
                   }
                 },
                 {
+                  "name": "Confirm business pickup",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/businesses/{{business_id}}/orders/{{order_id}}/pickup",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "businesses",
+                        "{{business_id}}",
+                        "orders",
+                        "{{order_id}}",
+                        "pickup"
+                      ]
+                    },
+                    "description": "Enter the code the Delivery Partner shows. Only for an instant order a Delivery Partner accepted and has not collected; the order becomes shipped and the buyer is notified. Five wrong codes lock it until the partner renews the code.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"code\": \"123456\"\n}"
+                    }
+                  }
+                },
+                {
                   "name": "Cancel business order",
                   "request": {
                     "method": "POST",
@@ -13421,6 +13456,39 @@
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"status\": \"confirmed\"\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "Confirm pickup",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/deal-orders/{{order_id}}/pickup",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "deal-orders",
+                        "{{order_id}}",
+                        "pickup"
+                      ]
+                    },
+                    "description": "Enter the code the Delivery Partner shows. Only for an instant order a Delivery Partner accepted and has not collected; the order becomes shipped and the buyer is notified. Five wrong codes lock it until the partner renews the code.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"code\": \"123456\"\n}"
                     }
                   }
                 },
@@ -15655,7 +15723,7 @@
                         "start"
                       ]
                     },
-                    "description": "Delivery team member, on a request of one of your routes. The seller must have confirmed the order and the delivery day must have come. Marks the order shipped, creates a 6-digit handover OTP and sends the customer a `delivery_started` notification whose text contains the OTP (it is also on their order delivery screen). You never receive the OTP: ask the customer for it at the door. Calling it again while the OTP is valid resends the same OTP to the customer as a new notification (422 if you resend within 30 seconds); it does not change the OTP or reset the wrong-attempt counter. Once the OTP expired or was locked by wrong guesses, calling it issues a new OTP. The route must be started first (Start route); otherwise 422 'Start the route first'."
+                    "description": "Delivery team member, on a request of one of your routes. The seller must have confirmed the order and the delivery day must have come. For an instant delivery a Delivery Partner accepted, the seller must first confirm your pickup code (`pickup_code` on the courier request); otherwise 422. Marks the order shipped, creates a 6-digit handover OTP and sends the customer a `delivery_started` notification whose text contains the OTP (it is also on their order delivery screen). You never receive the OTP: ask the customer for it at the door. Calling it again while the OTP is valid resends the same OTP to the customer as a new notification (422 if you resend within 30 seconds); it does not change the OTP or reset the wrong-attempt counter. Once the OTP expired or was locked by wrong guesses, calling it issues a new OTP. The route must be started first (Start route); otherwise 422 'Start the route first'."
                   }
                 },
                 {
@@ -16018,6 +16086,34 @@
                       ]
                     },
                     "description": "Cancels the order too. Only before the delivery is started."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Renew pickup code",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/requests/{{delivery_request_id}}/pickup-code/renew",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "requests",
+                        "{{delivery_request_id}}",
+                        "pickup-code",
+                        "renew"
+                      ]
+                    },
+                    "description": "Gives a new pickup code and resets the wrong-attempt count. Only while the instant delivery is accepted and not yet collected. The current code is `pickup_code` on the courier request."
                   },
                   "response": []
                 }

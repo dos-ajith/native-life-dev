@@ -164,6 +164,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_ORDER_PLACED: NotificationMessages.DEAL_ORDER_PLACED,
     NotificationType.DELIVERY_REQUESTED: NotificationMessages.DELIVERY_REQUESTED,
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
+    NotificationType.DELIVERY_PICKED_UP: NotificationMessages.DELIVERY_PICKED_UP,
     NotificationType.DELIVERY_STARTED: NotificationMessages.DELIVERY_STARTED,
     NotificationType.DELIVERY_DELIVERED: NotificationMessages.DELIVERY_DELIVERED,
     NotificationType.ORDER_REPRESENTATIVE_NAMED: NotificationMessages.ORDER_REPRESENTATIVE_NAMED,

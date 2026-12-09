@@ -10,9 +10,10 @@ from app.models.order import BUSINESS_CANCELLABLE_STATUSES, Order, OrderStatus
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
 from app.repositories.order_repository import OrderRepository
-from app.schemas.order import OrderCancel, OrderRead, OrderStatusUpdate
+from app.schemas.order import OrderCancel, OrderRead, OrderStatusUpdate, PickupCodeConfirm
 from app.schemas.pagination import PaginationParams
 from app.services.business_service import BusinessService
+from app.services.instant_pickup_service import InstantPickupService
 from app.services.order_cancellation import OrderCancellation
 from app.services.order_fulfilment import OrderFulfilment
 from app.services.order_payment_service import is_released
@@ -25,6 +26,7 @@ class BusinessOrderService:
         self._businesses = BusinessService(db)
         self._cancellation = OrderCancellation(db, registry)
         self._fulfilment = OrderFulfilment(db)
+        self._pickup = InstantPickupService(db)
 
     def list_orders(
         self,
@@ -48,6 +50,14 @@ class BusinessOrderService:
         self._order_of(business, order_id)
         order = self._locked_order(order_id)
         return OrderRead.from_order(self._fulfilment.change_status(order, payload.status, actor))
+
+    def confirm_pickup(
+        self, business_id: UUID, order_id: UUID, payload: PickupCodeConfirm, actor: User
+    ) -> OrderRead:
+        business = self._modifiable_business(business_id, actor)
+        self._order_of(business, order_id)
+        order = self._locked_order(order_id)
+        return OrderRead.from_order(self._pickup.confirm(order, payload.code, actor))
 
     def cancel(
         self, business_id: UUID, order_id: UUID, payload: OrderCancel, actor: User

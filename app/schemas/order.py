@@ -9,6 +9,7 @@ from app.models.order import DeliveryOption, OrderStatus, OrderType, PaymentMeth
 from app.schemas.base import BaseReadSchema
 from app.schemas.payment import OrderPaymentRead
 from app.schemas.validators import NonBlankStr
+from app.services.pickup_code import PICKUP_CODE_LENGTH
 
 if TYPE_CHECKING:
     from app.models.deal import Deal
@@ -22,6 +23,10 @@ OrderSearch = Annotated[NonBlankStr, Field(max_length=ORDER_SEARCH_MAX_LENGTH)]
 
 class OrderStatusUpdate(BaseModel):
     status: OrderStatus
+
+
+class PickupCodeConfirm(BaseModel):
+    code: str = Field(pattern=rf"^[0-9]{{{PICKUP_CODE_LENGTH}}}$")
 
 
 class OrderCancel(BaseModel):

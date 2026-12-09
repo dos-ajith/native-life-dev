@@ -13,10 +13,12 @@ from app.schemas.order import (
     OrderRead,
     OrderStatusCountsRead,
     OrderStatusUpdate,
+    PickupCodeConfirm,
     SellerOrderFilter,
     SellerOrderListQuery,
 )
 from app.schemas.pagination import PaginationParams
+from app.services.instant_pickup_service import InstantPickupService
 from app.services.order_cancellation import OrderCancellation
 from app.services.order_fulfilment import OrderFulfilment
 
@@ -26,6 +28,7 @@ class SellerOrderService:
         self._orders = OrderRepository(db)
         self._cancellation = OrderCancellation(db, registry)
         self._fulfilment = OrderFulfilment(db)
+        self._pickup = InstantPickupService(db)
 
     def list_orders(
         self, query: SellerOrderListQuery, params: PaginationParams, actor: User
@@ -48,6 +51,10 @@ class SellerOrderService:
     def update_status(self, order_id: UUID, payload: OrderStatusUpdate, actor: User) -> OrderRead:
         order = self._order_of(order_id, actor, for_update=True)
         return OrderRead.from_order(self._fulfilment.change_status(order, payload.status, actor))
+
+    def confirm_pickup(self, order_id: UUID, payload: PickupCodeConfirm, actor: User) -> OrderRead:
+        order = self._order_of(order_id, actor, for_update=True)
+        return OrderRead.from_order(self._pickup.confirm(order, payload.code, actor))
 
     def cancel(self, order_id: UUID, payload: OrderCancel, actor: User) -> OrderRead:
         order = self._order_of(order_id, actor, for_update=True)

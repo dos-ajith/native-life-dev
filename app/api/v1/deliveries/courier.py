@@ -45,6 +45,7 @@ from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_route_run_service import DeliveryRouteRunService
 from app.services.handover_otp import HANDOVER_OTP_LENGTH
 from app.services.instant_job_service import InstantJobService
+from app.services.instant_pickup_service import InstantPickupService
 from app.services.route_stops_service import RouteStopsService
 
 OTP_PATTERN = rf"^[0-9]{{{HANDOVER_OTP_LENGTH}}}$"
@@ -234,6 +235,18 @@ def cancel_my_delivery(
     InstantJobService(db, registry).cancel(request_id, current_user)
     request = CourierRequestService(db).get_for(request_id, current_user)
     return SuccessResponse(message=DeliveryRequestMessages.PARTNER_CANCELLED, data=request)
+
+
+@router.post(
+    "/requests/{request_id}/pickup-code/renew",
+    response_model=SuccessResponse[CourierRequestRead],
+)
+def renew_my_pickup_code(
+    request_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[CourierRequestRead]:
+    InstantPickupService(db).renew(request_id, current_user)
+    request = CourierRequestService(db).get_for(request_id, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.PICKUP_CODE_RENEWED, data=request)
 
 
 @router.get("/cash", response_model=SuccessResponse[CashCollectedRead])
