@@ -10,6 +10,7 @@ from app.models.order import Order
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
+from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
 from app.repositories.order_repository import OrderRepository
 from app.schemas.delivery_request import DeliveryStopRead
 from app.schemas.delivery_route import GeoPoint
@@ -22,6 +23,7 @@ from app.services.stop_sequence import StopNumber, StopPosition, StopSequencer, 
 class RouteStopsService:
     def __init__(self, db: Session) -> None:
         self._routes = DeliveryRouteRepository(db)
+        self._runs = DeliveryRouteRunRepository(db)
         self._requests = DeliveryRequestRepository(db)
         self._orders = OrderRepository(db)
         self._sequencer = StopSequencer(db)
@@ -46,7 +48,7 @@ class RouteStopsService:
         self, route_id: UUID, delivery_date: date | None, actor: User
     ) -> list[DeliveryStopRead]:
         route = self._routes.get_by_id(route_id)
-        if route is None or route.courier_id != actor.id:
+        if route is None or self._runs.assigned_to(route_id, actor.id) is None:
             raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
         return self._day_stops(route_id, delivery_date or deal_clock_now().date())
 

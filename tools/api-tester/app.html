@@ -6110,7 +6110,9 @@ function routeCard(route, reload) {
     h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
     h('div', { className: 'meta', textContent: `Start: ${routePointText(route.start_label, route.start_point)}` }),
     h('div', { className: 'meta', textContent: `End: ${routePointText(route.end_label, route.end_point)}` }),
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: `${runStatusText(route.run)}${route.run && route.run.partner ? ` · ${route.run.partner.name}${route.run.partner.phone ? ` (${route.run.partner.phone})` : ''}` : ''}` }),
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
+      route.run && route.run.status === 'unassigned' ? h('button', { type: 'button', textContent: 'Offer the run again', onclick: () => run(() => api('POST', `/me/delivery-routes/${route.id}/run/retry`)) }) : '',
       h('button', { type: 'button', textContent: 'Preview', onclick: () => routePreviewScreen(route) }),
       h('button', {
         type: 'button',
@@ -6366,12 +6368,21 @@ function startLocationSharing(routeId) {
   }, (error) => setTrackingStatus(`Location error: ${error.message}`, true), { enableHighAccuracy: true, maximumAge: 0 });
 }
 
+function runStatusText(run) {
+  if (!run) return 'No run';
+  if (run.status === 'running') return `Running since ${formatDate(run.started_at)}`;
+  if (run.status === 'assigned') return `Run ${run.run_date} accepted, not started`;
+  if (run.status === 'offering') return `Run ${run.run_date}: offered to a Delivery Partner`;
+  if (run.status === 'unassigned') return `Run ${run.run_date}: nobody accepted`;
+  return `Run ${run.run_date}: ${run.status}`;
+}
+
 function courierRouteCard(route, onBack) {
   return h('div', { className: 'card' },
     h('strong', { textContent: route.name }),
     h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
-    h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type}) · ${route.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' }),
-    h('div', { className: 'meta', style: 'font-weight:600', textContent: route.active_run ? `Running since ${formatDate(route.active_run.started_at)}` : 'Not running' }),
+    h('div', { className: 'meta', textContent: route.active_run && route.active_run.vehicle ? `Vehicle: ${route.active_run.vehicle.name} (${route.active_run.vehicle.vehicle_type})` : 'No vehicle' }),
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: runStatusText(route.active_run) }),
     h('button', { type: 'button', textContent: 'Details', style: 'margin-top:8px', onclick: () => courierRouteScreen(route.id, onBack) }));
 }
 
@@ -6480,7 +6491,22 @@ async function courierAvailability(box) {
 async function courierOffers(box) {
   const reload = () => courierOffers(box);
   const res = await api('GET', '/me/courier/offers');
-  const message = h('div', { className: 'err', textContent: res.ok ? '' : errorText(res) });
+  const runRes = await api('GET', '/me/courier/run-offers');
+  const message = h('div', { className: 'err', textContent: res.ok && runRes.ok ? '' : errorText(res.ok ? runRes : res) });
+  const answerRun = async (offer, action) => {
+    message.textContent = '';
+    const done = await api('POST', `/me/courier/run-offers/${offer.run_id}/${action}`);
+    if (!done.ok) message.textContent = errorText(done);
+    else if (action === 'accept') courierRouteScreen(offer.route_id, () => courierScreen(), done.message);
+    else reload();
+  };
+  const runCards = (runRes.ok ? runRes.data : []).map((offer) => h('div', { className: 'card stack' },
+    h('strong', { textContent: `Route run: ${offer.route_name} · ${offer.stop_count} stop${offer.stop_count === 1 ? '' : 's'} · ${offer.run_date}` }),
+    h('div', { className: 'meta', textContent: `${offer.village_name} · start ${offer.start.latitude}, ${offer.start.longitude}` }),
+    h('div', { className: 'hint', textContent: `Answer before ${formatDate(offer.expires_at)}` }),
+    h('div', { className: 'row' },
+      h('button', { className: 'primary', type: 'button', textContent: 'Accept run', onclick: () => answerRun(offer, 'accept') }),
+      h('button', { type: 'button', textContent: 'Reject run', onclick: () => answerRun(offer, 'reject') }))));
   const answer = async (offer, action) => {
     message.textContent = '';
     const done = await api('POST', `/me/courier/offers/${offer.request_id}/${action}`);
@@ -6499,7 +6525,8 @@ async function courierOffers(box) {
       h('button', { type: 'button', textContent: 'Reject', onclick: () => answer(offer, 'reject') }))));
   box.replaceChildren(
     h('div', { className: 'row', style: 'margin:12px 0 4px' }, h('h3', { textContent: 'Offers', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Check offers', onclick: reload }))),
-    ...(cards.length ? cards : [h('div', { className: 'hint', textContent: 'No delivery offers right now.' })]),
+    ...runCards,
+    ...(cards.length || runCards.length ? cards : [h('div', { className: 'hint', textContent: 'No delivery offers right now.' })]),
     message);
 }
 
@@ -6657,12 +6684,12 @@ function courierRunPanel(route, reload) {
     onDone();
     reload(res.message);
   };
-  if (!route.active_run) {
+  if (!route.active_run || route.active_run.status !== 'running') {
     const start = h('button', { className: 'primary', type: 'button', textContent: 'Start route' });
     start.onclick = () => call(start, () => api('POST', `/me/courier/routes/${route.id}/start`), () => startLocationSharing(route.id));
     return h('div', { className: 'card stack' },
       h('strong', { textContent: 'Route not running' }),
-      h('div', { className: 'hint', textContent: 'Start the route when you leave with the parcels. Until it is running you cannot start, complete or fail any stop on it. Needs an active vehicle set by your promoter and at least one accepted stop today. Starting also turns on location sharing.' }),
+      h('div', { className: 'hint', textContent: 'Start the route when you leave with the parcels. Until it is running you cannot start, complete or fail any stop on it. Needs the run you accepted for today and at least one accepted stop. Starting also turns on location sharing.' }),
       start,
       message);
   }
@@ -6696,8 +6723,7 @@ async function courierRouteScreen(routeId, onBack = () => courierRoutesScreen(),
       h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
       h('div', { className: 'meta', textContent: `Start: ${routePointText(route.start_label, route.start_point)}` }),
       h('div', { className: 'meta', textContent: `End: ${routePointText(route.end_label, route.end_point)}` }),
-      h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type}) · ${route.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' }),
-      h('div', { className: 'meta', textContent: route.courier ? `Courier: ${route.courier.name}` : '' })),
+      h('div', { className: 'meta', textContent: route.active_run && route.active_run.vehicle ? `Vehicle: ${route.active_run.vehicle.name} (${route.active_run.vehicle.vehicle_type}) · ${route.active_run.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' })),
     notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
     courierRunPanel(route, (message) => courierRouteScreen(routeId, onBack, message)));
   const day = h('input', { type: 'date', value: todayIso() });

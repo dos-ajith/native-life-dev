@@ -132,7 +132,7 @@ class DeliveryTrackingService:
             )
         run = self._runs.running_for_route(route_id)
         if run is None or run.courier_id is None:
-            if route.courier_id != actor_id:
+            if self._runs.assigned_to(route_id, actor_id) is None:
                 raise LocationRejectedError(
                     LocationErrorCode.NOT_YOUR_ROUTE, LiveLocationMessages.NOT_YOUR_ROUTE
                 )

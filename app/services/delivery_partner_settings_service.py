@@ -18,6 +18,7 @@ from app.services.publication_settings_service import (
 PARTNER_SERVICE_RADIUS_KM_SETTING_KEY = "partner_service_radius_km"
 PARTNER_OFFER_TIMEOUT_MINUTES_SETTING_KEY = "partner_offer_timeout_minutes"
 PARTNER_AUTO_OFFLINE_MINUTES_SETTING_KEY = "partner_auto_offline_minutes"
+PARTNER_RUN_OFFER_LEAD_MINUTES_SETTING_KEY = "partner_run_offer_lead_minutes"
 PARTNER_RATE_PER_KM_SETTING_KEY = "partner_rate_per_km"
 PARTNER_CASH_LIMIT_SETTING_KEY = "partner_cash_in_hand_limit"
 PARTNER_RANKING_WEIGHTS_SETTING_KEY = "partner_ranking_weights"
@@ -26,6 +27,7 @@ WHOLE_NUMBER_BOUNDS = {
     PARTNER_SERVICE_RADIUS_KM_SETTING_KEY: (1, 500),
     PARTNER_OFFER_TIMEOUT_MINUTES_SETTING_KEY: (1, 1440),
     PARTNER_AUTO_OFFLINE_MINUTES_SETTING_KEY: (1, 1440),
+    PARTNER_RUN_OFFER_LEAD_MINUTES_SETTING_KEY: (1, 1440),
 }
 MAX_AMOUNTS = {
     PARTNER_RATE_PER_KM_SETTING_KEY: Decimal(1000),
@@ -37,6 +39,7 @@ DEFAULT_PARTNER_SETTINGS = {
     PARTNER_SERVICE_RADIUS_KM_SETTING_KEY: "10",
     PARTNER_OFFER_TIMEOUT_MINUTES_SETTING_KEY: "2",
     PARTNER_AUTO_OFFLINE_MINUTES_SETTING_KEY: "5",
+    PARTNER_RUN_OFFER_LEAD_MINUTES_SETTING_KEY: "60",
     PARTNER_RATE_PER_KM_SETTING_KEY: "0",
     PARTNER_CASH_LIMIT_SETTING_KEY: "0",
     PARTNER_RANKING_WEIGHTS_SETTING_KEY: serialize_ranking_weights(
@@ -50,6 +53,7 @@ class DeliveryPartnerSettings:
     service_radius_km: int
     offer_timeout_minutes: int
     auto_offline_minutes: int
+    run_offer_lead_minutes: int
     rate_per_km: Decimal
     cash_in_hand_limit: Decimal
     ranking_weights: RankingWeights
@@ -81,6 +85,9 @@ class DeliveryPartnerSettingsService:
             service_radius_km=self._whole_number(PARTNER_SERVICE_RADIUS_KM_SETTING_KEY),
             offer_timeout_minutes=self._whole_number(PARTNER_OFFER_TIMEOUT_MINUTES_SETTING_KEY),
             auto_offline_minutes=self._whole_number(PARTNER_AUTO_OFFLINE_MINUTES_SETTING_KEY),
+            run_offer_lead_minutes=self._whole_number(
+                PARTNER_RUN_OFFER_LEAD_MINUTES_SETTING_KEY
+            ),
             rate_per_km=self._amount(PARTNER_RATE_PER_KM_SETTING_KEY),
             cash_in_hand_limit=self._amount(PARTNER_CASH_LIMIT_SETTING_KEY),
             ranking_weights=parse_ranking_weights(

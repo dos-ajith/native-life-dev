@@ -224,6 +224,10 @@
     {
       "key": "role_id",
       "value": ""
+    },
+    {
+      "key": "route_run_id",
+      "value": ""
     }
   ],
   "item": [
@@ -14645,6 +14649,33 @@
                     },
                     "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Refused (409) while the route is running or still has open deliveries (requested, accepted or awaiting payment); switch it off to stop new orders and delete it once they are done."
                   }
+                },
+                {
+                  "name": "Offer the run again",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/delivery-routes/{{delivery_route_id}}/run/retry",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "delivery-routes",
+                        "{{delivery_route_id}}",
+                        "run",
+                        "retry"
+                      ]
+                    },
+                    "description": "Verified Promoter, own route. Only while today's run is unassigned (nobody accepted); starts the search for a Delivery Partner again. 409 otherwise."
+                  },
+                  "response": []
                 }
               ]
             },
@@ -16005,6 +16036,85 @@
                       ]
                     },
                     "description": "Moves the offer to the next Delivery Partner."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "My run offers",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/run-offers",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "run-offers"
+                      ]
+                    },
+                    "description": "Delivery Partner. Route runs offered to you now (one at a time), with the route, run date, stop count and `expires_at`."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Accept run offer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/run-offers/{{route_run_id}}/accept",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "run-offers",
+                        "{{route_run_id}}",
+                        "accept"
+                      ]
+                    },
+                    "description": "Assigns the run to you with the vehicle you are online with. 409 'This request is no longer open' or 'Finish your current job before accepting another'; 422 when you have no vehicle online."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Reject run offer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/run-offers/{{route_run_id}}/reject",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "run-offers",
+                        "{{route_run_id}}",
+                        "reject"
+                      ]
+                    },
+                    "description": "Moves the run to the next Delivery Partner; when nobody is left the Promoter is told and can retry."
                   },
                   "response": []
                 },

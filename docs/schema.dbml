@@ -143,9 +143,19 @@ Enum delivery_failure_reason {
   other
 }
 
+Enum route_run_status {
+  offering
+  unassigned
+  assigned
+  running
+  finished
+  expired
+}
+
 Enum offer_kind {
   deal_publication
   instant_delivery
+  route_run
 }
 
 Enum offer_status {
@@ -340,6 +350,9 @@ Enum notification_type {
   "delivery_stop_rescheduled"
   "delivery_cash_received"
   "delivery_offered"
+  "delivery_run_offered"
+  "delivery_run_accepted"
+  "delivery_run_not_accepted"
   "delivery_partner_cancelled"
   "delivery_partner_cancelled_refund_due"
   "delivery_no_partner_escalated"
@@ -1329,8 +1342,9 @@ Table delivery_route_runs {
   route_id uuid [not null]
   courier_id uuid
   vehicle_id uuid
+  status route_run_status [not null]
   run_date date [not null]
-  started_at timestamp [not null]
+  started_at timestamp
   finished_at timestamp
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]

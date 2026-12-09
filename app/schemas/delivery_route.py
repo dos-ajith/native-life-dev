@@ -6,7 +6,6 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from app.models.delivery_route import ROUTE_LABEL_LENGTH, ROUTE_NAME_LENGTH
 from app.schemas.base import BaseReadSchema
-from app.schemas.delivery_vehicle import DeliveryVehicleRead
 from app.schemas.post import Latitude, Longitude
 from app.schemas.validators import NonBlankStr
 
@@ -69,11 +68,6 @@ class DeliveryRouteVillageRead(BaseReadSchema):
     name: str
 
 
-class DeliveryRouteCourierRead(BaseModel):
-    id: UUID
-    name: str
-
-
 class DeliveryRouteRead(BaseReadSchema):
     id: UUID
     name: str
@@ -84,9 +78,6 @@ class DeliveryRouteRead(BaseReadSchema):
     end_label: str | None
     path: list[GeoPoint] | None
     coverage_radius_m: int
-    vehicle: DeliveryVehicleRead | None
-    courier_id: UUID | None
-    courier: DeliveryRouteCourierRead | None
     is_active: bool
     created_at: datetime
     updated_at: datetime
@@ -107,20 +98,6 @@ class DeliveryRouteRead(BaseReadSchema):
                 else None
             ),
             coverage_radius_m=route.coverage_radius_m,
-            vehicle=(
-                DeliveryVehicleRead.model_validate(route.vehicle)
-                if route.vehicle is not None
-                else None
-            ),
-            courier_id=route.courier_id,
-            courier=(
-                DeliveryRouteCourierRead(
-                    id=route.courier.id,
-                    name=f"{route.courier.first_name} {route.courier.last_name}",
-                )
-                if route.courier is not None
-                else None
-            ),
             is_active=route.is_active,
             created_at=route.created_at,
             updated_at=route.updated_at,

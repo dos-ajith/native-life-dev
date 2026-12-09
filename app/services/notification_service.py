@@ -193,6 +193,9 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_STOP_ADDED: NotificationMessages.DELIVERY_STOP_ADDED,
     NotificationType.DELIVERY_INSTANT_STOP_ADDED: NotificationMessages.DELIVERY_INSTANT_STOP_ADDED,
     NotificationType.DELIVERY_STOP_CANCELLED: NotificationMessages.DELIVERY_STOP_CANCELLED,
+    NotificationType.DELIVERY_RUN_OFFERED: NotificationMessages.DELIVERY_RUN_OFFERED,
+    NotificationType.DELIVERY_RUN_ACCEPTED: NotificationMessages.DELIVERY_RUN_ACCEPTED,
+    NotificationType.DELIVERY_RUN_NOT_ACCEPTED: NotificationMessages.DELIVERY_RUN_NOT_ACCEPTED,
     NotificationType.DELIVERY_ROUTE_ASSIGNED: NotificationMessages.DELIVERY_ROUTE_ASSIGNED,
     NotificationType.DELIVERY_ROUTE_UNASSIGNED: NotificationMessages.DELIVERY_ROUTE_UNASSIGNED,
     NotificationType.DELIVERY_STOP_RESCHEDULED: NotificationMessages.DELIVERY_STOP_RESCHEDULED,
@@ -946,7 +949,7 @@ class NotificationService:
     def notify_route_courier_change(
         self,
         recipient_id: UUID,
-        actor_id: UUID,
+        actor_id: UUID | None,
         type_: NotificationType,
         route_id: UUID,
         route_name: str,

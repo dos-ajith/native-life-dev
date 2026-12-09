@@ -111,7 +111,7 @@ class DeliveryVehicleService:
     def delete(self, vehicle_id: UUID, actor: User) -> None:
         vehicle = self.get_owned(vehicle_id, actor)
         ensure_vehicle_not_in_use(self._db, vehicle_id, actor.id)
-        if self._vehicles.is_used_by_route(vehicle_id):
+        if self._vehicles.is_used_by_open_run(vehicle_id):
             raise ConflictError(DeliveryVehicleMessages.IN_USE)
         storage_paths = [document.storage_path for document in vehicle.documents]
         self._vehicles.delete(vehicle)

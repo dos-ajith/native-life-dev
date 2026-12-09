@@ -4,13 +4,14 @@ from fastapi import APIRouter, status
 
 from app.api.deps import DbSessionDep
 from app.api.v1.deliveries.permissions import VerifiedPromoterDep
-from app.core.messages import DeliveryRouteMessages
+from app.core.messages import DeliveryRouteMessages, DeliveryRouteRunMessages
 from app.core.openapi_tags import ApiTag
 from app.schemas.delivery_route import DeliveryRouteCreate, DeliveryRouteRead, DeliveryRouteUpdate
 from app.schemas.promoter_route import PromoterRouteRead
 from app.schemas.response import SuccessResponse
 from app.services.delivery_route_service import DeliveryRouteService
 from app.services.promoter_route_status_service import PromoterRouteStatusService
+from app.services.route_run_offer_service import RouteRunOfferService
 
 router = APIRouter(prefix="/me/delivery-routes", tags=[ApiTag.DELIVERY_ROUTES])
 
@@ -62,3 +63,12 @@ def delete_my_route(
 ) -> SuccessResponse[None]:
     DeliveryRouteService(db).delete(route_id, current_user)
     return SuccessResponse(message=DeliveryRouteMessages.DELETED, data=None)
+
+
+@router.post("/{route_id}/run/retry", response_model=SuccessResponse[PromoterRouteRead])
+def retry_my_route_run(
+    route_id: UUID, db: DbSessionDep, current_user: VerifiedPromoterDep
+) -> SuccessResponse[PromoterRouteRead]:
+    RouteRunOfferService(db).retry(route_id, current_user)
+    route = PromoterRouteStatusService(db).get_owned(route_id, current_user)
+    return SuccessResponse(message=DeliveryRouteRunMessages.RETRY_STARTED, data=route)

@@ -20,6 +20,7 @@ from app.repositories.deal_invitation_repository import DealInvitationRepository
 from app.repositories.delivery_attempt_repository import DeliveryAttemptRepository
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
+from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
 from app.repositories.delivery_settings_repository import DeliverySettingsRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.partner_availability_repository import PartnerAvailabilityRepository
@@ -78,6 +79,7 @@ class DeliveryRequestService:
         self._db = db
         self._requests = DeliveryRequestRepository(db)
         self._routes = DeliveryRouteRepository(db)
+        self._runs = DeliveryRouteRunRepository(db)
         self._settings = DeliverySettingsRepository(db)
         self._orders = OrderRepository(db)
         self._attempts = DeliveryAttemptRepository(db)
@@ -298,6 +300,12 @@ class DeliveryRequestService:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         return order
 
+    def _run_partner(self, request: DeliveryRequest) -> User | None:
+        if request.route_id is None:
+            return None
+        courier_id = self._runs.courier_on(request.route_id, request.delivery_date)
+        return self._users.get_by_id_including_deleted(courier_id) if courier_id else None
+
     def _read(
         self, request: DeliveryRequest, with_rider: bool = False, show_otp: bool = False
     ) -> DeliveryRequestRead:
@@ -369,7 +377,7 @@ class DeliveryRequestService:
             ),
             promoter_id=request.promoter_id,
             promoter_name=_person_name(promoter),
-            delivery_partner_name=_person_name(courier),
+            delivery_partner_name=_person_name(courier or self._run_partner(request)),
             customer_name=order.customer_name,
             shipping_address=order.shipping_address,
             destination=_destination(order),

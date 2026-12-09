@@ -21,8 +21,10 @@ from app.schemas.courier import (
     CourierRequestListQuery,
     CourierRequestRead,
     CourierRouteRead,
+    CourierRunOfferRead,
     CourierSummaryQuery,
     CourierSummaryRead,
+    RouteRunRead,
 )
 from app.schemas.delivery_cash import (
     CashCollectedQuery,
@@ -46,6 +48,7 @@ from app.services.delivery_route_run_service import DeliveryRouteRunService
 from app.services.handover_otp import HANDOVER_OTP_LENGTH
 from app.services.instant_job_service import InstantJobService
 from app.services.instant_pickup_service import InstantPickupService
+from app.services.route_run_offer_service import RouteRunOfferService
 from app.services.route_stops_service import RouteStopsService
 
 OTP_PATTERN = rf"^[0-9]{{{HANDOVER_OTP_LENGTH}}}$"
@@ -313,3 +316,31 @@ def get_my_attempt_photo(
 ) -> FileResponse:
     path = DeliveryProofService(db).attempt_photo_for_courier(request_id, attempt_id, current_user)
     return FileResponse(path, media_type=mimetypes.guess_type(path)[0])
+
+
+@router.get("/run-offers", response_model=SuccessResponse[list[CourierRunOfferRead]])
+def list_my_run_offers(
+    db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[list[CourierRunOfferRead]]:
+    return SuccessResponse(
+        message=DeliveryRouteRunMessages.OFFERS_RETRIEVED,
+        data=RouteRunOfferService(db).list_offers(current_user),
+    )
+
+
+@router.post("/run-offers/{run_id}/accept", response_model=SuccessResponse[RouteRunRead])
+def accept_my_run_offer(
+    run_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[RouteRunRead]:
+    run = RouteRunOfferService(db).accept(run_id, current_user)
+    return SuccessResponse(
+        message=DeliveryRouteRunMessages.OFFER_ACCEPTED, data=RouteRunRead.of(run)
+    )
+
+
+@router.post("/run-offers/{run_id}/reject", response_model=SuccessResponse[None])
+def reject_my_run_offer(
+    run_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[None]:
+    RouteRunOfferService(db).reject(run_id, current_user)
+    return SuccessResponse(message=DeliveryRouteRunMessages.OFFER_REJECTED, data=None)

@@ -1,13 +1,12 @@
 from uuid import UUID
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.messages import DeliveryRouteMessages, DeliveryRouteRunMessages
 from app.models.delivery_route import DeliveryRoute
-from app.models.delivery_route_run import DeliveryRouteRun
+from app.models.delivery_route_run import DeliveryRouteRun, RouteRunStatus
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
@@ -36,43 +35,36 @@ class DeliveryRouteRunService:
         self._activity_logs = ActivityLogService(db)
 
     def start(self, route_id: UUID, actor: User) -> DeliveryRouteRun:
-        route = self._assigned_route(route_id, actor)
-        if route.vehicle is None:
-            raise BusinessRuleError(DeliveryRouteRunMessages.VEHICLE_REQUIRED)
-        if not route.vehicle.is_active:
-            raise BusinessRuleError(DeliveryRouteRunMessages.VEHICLE_INACTIVE)
-        if self._runs.running_for_route(route.id) is not None:
+        route = self._route(route_id)
+        run = self._runs.assigned_to(route.id, actor.id)
+        if run is None:
+            raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
+        if run.status == RouteRunStatus.RUNNING:
             raise ConflictError(DeliveryRouteRunMessages.ALREADY_RUNNING)
-        if self._runs.running_for_courier(actor.id) is not None:
-            raise ConflictError(DeliveryRouteRunMessages.ANOTHER_RUNNING)
         now = deal_clock_now()
+        if run.run_date != now.date():
+            raise BusinessRuleError(DeliveryRouteRunMessages.NOT_RUN_DATE)
+        if run.vehicle is None or not run.vehicle.is_active:
+            raise BusinessRuleError(DeliveryRouteRunMessages.VEHICLE_INACTIVE)
         if not self._requests.list_accepted_stops(route.id, now.date()):
             raise BusinessRuleError(DeliveryRouteRunMessages.NO_OPEN_STOPS)
-        try:
-            run = self._runs.add(
-                DeliveryRouteRun(
-                    route_id=route.id,
-                    courier_id=actor.id,
-                    vehicle_id=route.vehicle_id,
-                    run_date=now.date(),
-                    started_at=now,
-                )
-            )
-            self._db.commit()
-        except IntegrityError:
-            self._db.rollback()
-            raise ConflictError(DeliveryRouteRunMessages.ANOTHER_RUNNING) from None
+        run.status = RouteRunStatus.RUNNING
+        run.started_at = now
+        self._db.commit()
         self._log(actor, ActivityAction.DELIVERY_ROUTE_RUN_STARTED, run)
         return run
 
     def finish(self, route_id: UUID, actor: User) -> DeliveryRouteRun:
-        route = self._assigned_route(route_id, actor)
+        route = self._route(route_id)
+        if self._runs.assigned_to(route.id, actor.id) is None:
+            raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
         run = self._runs.running_for_route(route.id, for_update=True)
         if run is None:
             raise BusinessRuleError(DeliveryRouteRunMessages.NOT_RUNNING)
         now = deal_clock_now()
         if self._requests.list_accepted_stops(route.id, now.date()):
             raise BusinessRuleError(DeliveryRouteRunMessages.OPEN_STOPS_LEFT)
+        run.status = RouteRunStatus.FINISHED
         run.finished_at = now
         route.current_location = None
         route.location_updated_at = None
@@ -84,9 +76,9 @@ class DeliveryRouteRunService:
     def running_for(self, route_id: UUID) -> DeliveryRouteRun | None:
         return self._runs.running_for_route(route_id)
 
-    def _assigned_route(self, route_id: UUID, actor: User) -> DeliveryRoute:
+    def _route(self, route_id: UUID) -> DeliveryRoute:
         route = self._routes.get_by_id(route_id)
-        if route is None or route.courier_id != actor.id:
+        if route is None:
             raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
         return route
 

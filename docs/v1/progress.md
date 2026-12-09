@@ -4,9 +4,9 @@ Last updated: 2026-12-09
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 29 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 3, Delivery Partner. **Done:** 30 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** DP-13, route run offers.
+**Next:** DP-14, run flow. It needs Q2 answered first.
 
 ## By role
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 12 | In progress |
+| 3 | Delivery Partner | 18 | 13 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -63,7 +63,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-10 | Failed instant delivery | Done |
 | DP-11 | Route with start and end only | Done |
 | DP-12 | Automatic stops | Done |
-| DP-13 | Route run offers | Not started |
+| DP-13 | Route run offers | Done |
 | DP-14 | Run flow | Not started |
 | DP-15 | Distance in km | Not started |
 | DP-16 | Pay per km | Not started |
@@ -126,6 +126,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - Before releasing, REL-1 (Sign in with Apple) must be done.
 - DP-9 needs migration `f6c1a8d3b5e7` on each server. Sellers can no longer mark an instant partner order shipped by hand; they enter the partner's pickup code.
 - DP-12 needs `python -m scripts.seed` on each server: it deletes the `delivery_response_minutes` and `delivery_claim_minutes` settings. No migration; the unused `escalated_at`, `passed_over_promoter_id` and `held_notify_promoter_ids` columns on `delivery_requests` stay. Route requests still waiting when it is released expire on their old deadline and the buyer re-requests.
+- DP-13 needs migration `d5e1b8c3a7f9` and `python -m scripts.seed` on each server (new setting `partner_run_offer_lead_minutes`, 60 minutes). The every-minute `scripts.process_offer_timeouts` job now also creates and offers each day's run, so the cron line is required. Promoter and courier route responses lose `vehicle`, `courier_id` and `courier` (they are on `run` now); the unused `courier_id` and `vehicle_id` columns on `delivery_routes` stay until DP-18.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -175,3 +176,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-09 | DP-11 done: Q4 answered; a route is created and edited with a name, start and end only. `coverage_radius_m` is optional with a 5000 m default and `path` stays optional; `courier_id` and `vehicle_id` are gone from create and update, and the route-assigned alerts are no longer sent. Tested and run through the flow tester; no migration. Unit and integration runs have the same failing names as before DP-11, and 3 more passes. The `courier_id` and `vehicle_id` columns and `notify_route_courier_change` stay for DP-13 and DP-14 to replace. |
 | 2026-12-09 | DP-12 done: Q5 answered (keep start-to-end order); a route order's delivery request is created already accepted for the route owner and joins the next run, also after online payment; Promoter accept and reject endpoints, escalation to other Promoters and the two delivery timeout settings are removed; the Promoter list is read-only. Tested and run through the flow tester; no migration. Unit and integration runs have the same 63 failing names as before DP-12 (stale deal tests excluded, as for DP-1). DP-13 must assign the Delivery Partner to the run; until then an accepted route request has no `courier_id`. |
 | 2026-12-09 | Role management module (outside the role steps; overlaps NA-3 and SA-3): Q43 to Q46 answered; admins list, search and filter users and upgrade or downgrade a role directly (`/admin/role-management/users`), the user is notified (`role_upgraded`, `role_downgraded`), and four `role_management.*` permissions let any role run it. Tested and run through the flow tester; migration `c1d7e3a9f5b2` (two notification types) applied to the local database and checked against `schema.dbml`. The Super Admin partner downgrade does not pay out; the final payout waits for DP-17. |
+| 2026-12-09 | DP-13 done: Q6 answered; the every-minute job creates the day's run `partner_run_offer_lead_minutes` before the Promoter's route start time (working days, route has accepted stops) and offers it to one ranked partner at a time (`route_run` offers, a pending run offer counts as busy). `GET /me/courier/run-offers`, accept and reject assign the run, with the vehicle the partner is online with; courier routes, stops, tracking, start and finish now read the run, not `route.courier_id`; the Promoter sees `run` with the partner and can retry with `POST /me/delivery-routes/{id}/run/retry` when nobody accepted; an unstarted run from an earlier day expires. Tested and run through the flow tester in a browser; migration `d5e1b8c3a7f9` applied to the local database and checked against `schema.dbml`, seed run. Unit and integration runs have the same failing names as before DP-13 (stale deal tests excluded, as for DP-1), and 9 more passes. DP-14 must settle Q2; start and finish already work from the assigned run. DP-15 and DP-16 can read the route length from the run's route; nobody is paid per run yet. |

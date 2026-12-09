@@ -403,3 +403,85 @@ Removed: `This delivery request is no longer open` and `Choose one of your route
 ### Notifications
 
 Promoters no longer get `delivery_requested` for new route orders. Requests placed before this change that were still waiting expire on their old deadline; the buyer gets `delivery_expired` and can re-request.
+
+## DP-13: Route run offers
+
+Base `/api/v1`, Bearer token. A route's run for a day is now offered to Delivery Partners one at a time, a set number of minutes before the Promoter's route start time (a Super Admin setting). The partner who accepts is assigned to that run only. A route no longer has a courier or vehicle.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/courier/run-offers` | **new.** Partner. The run offered to you now, or `[]` |
+| `POST /me/courier/run-offers/{run_id}/accept` | **new.** No body. Assigns the run to you with the vehicle you are online with. Returns the run |
+| `POST /me/courier/run-offers/{run_id}/reject` | **new.** No body. The offer moves to the next partner. Returns `data: null` |
+| `GET /me/courier/routes`, `GET /me/courier/routes/{route_id}` | only routes where you hold an open run (accepted or running). `active_run` is set for both, so check `active_run.status` |
+| `POST /me/courier/routes/{route_id}/start` | needs the accepted run for today; the vehicle is the one you accepted with |
+| `GET /me/courier/summary` | `routes` lists only your open runs; a route's `vehicle` is the run's vehicle |
+| `GET /me/delivery-routes`, `GET /me/delivery-routes/{route_id}` (Promoter) | new `run` object. `state` stays `not_started` until the partner starts |
+| `POST /me/delivery-routes/{route_id}/run/retry` | **new.** Promoter. No body. Offers today's run again after nobody accepted. Returns the route |
+| All route responses (Promoter, courier) | `vehicle`, `courier_id` and `courier` are **removed** from the route object; read them from `run` |
+| `GET /me/orders/{order_id}/delivery` (buyer) | for a route order, `delivery_partner_name` is the partner assigned to that day's run, `null` until one accepts |
+
+Run offer, from `GET /me/courier/run-offers`:
+
+```json
+{
+  "run_id": "uuid",
+  "route_id": "uuid",
+  "route_name": "Morning run",
+  "village_name": "Kowdiar",
+  "run_date": "2026-12-10",
+  "start": { "latitude": 8.5, "longitude": 76.9 },
+  "end": { "latitude": 8.55, "longitude": 76.9 },
+  "stop_count": 3,
+  "offered_at": "...",
+  "expires_at": "..."
+}
+```
+
+Run, from accept and from `run` and `active_run` on routes:
+
+```json
+{
+  "id": "uuid",
+  "route_id": "uuid",
+  "run_date": "2026-12-10",
+  "status": "assigned",
+  "started_at": null,
+  "finished_at": null,
+  "vehicle": { "id": "uuid", "vehicle_type": "bike" },
+  "partner": { "id": "uuid", "name": "Asha K", "phone": "+91..." }
+}
+```
+
+`status` is `offering`, `unassigned` (nobody accepted), `assigned`, `running`, `finished` or `expired`. The partner sees only `assigned` and `running`. `vehicle` is the full vehicle object, shortened here. `started_at` is `null` until the run starts.
+
+### What the app should do
+
+- Partner: show the run offer with a countdown to `expires_at` and Accept and Reject. Refresh it on the `delivery_run_offered` notification and when the app returns to the foreground. The partner must be online, with location updates running, to be offered a run.
+- After accepting, open the route and show Start route. Starting is allowed on `run_date` only.
+- A partner holding a pending run offer gets no instant offer, and the other way round.
+- Promoter: on each route show the run state and `run.partner` (name, phone). When `run.status` is `unassigned`, show "Offer the run again" calling the retry endpoint.
+- Stop using the route's `vehicle`, `courier_id` and `courier`.
+
+### Errors
+
+| HTTP | Message |
+|---|---|
+| 409 | `This request is no longer open` (accept or reject after the offer moved on or expired) |
+| 409 | `Finish your current job before accepting another` |
+| 422 | `Go online with a verified vehicle before accepting a run` |
+| 404 | `Route not found` (start a route you hold no run for) |
+| 422 | `This run is not scheduled for today` (start) |
+| 422 | `The vehicle for this run is switched off` (start) |
+| 404 | `Run not found` (retry on a route that is not yours) |
+| 409 | `Only a run that nobody accepted can be offered again` (retry) |
+
+### Notifications
+
+| `type` | To | Meaning |
+|---|---|---|
+| `delivery_run_offered` | partner | a run is offered; `route_name` in the metadata, entity is the route |
+| `delivery_run_accepted` | Promoter | a partner accepted today's run |
+| `delivery_run_not_accepted` | Promoter | nobody accepted; offer it again |

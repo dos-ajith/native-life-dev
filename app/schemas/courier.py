@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.core.messages import DeliveryTeamMessages
 from app.models.delivery_request import DeliveryRequestStatus
+from app.models.delivery_route_run import DeliveryRouteRun, RouteRunStatus
 from app.models.order import DeliveryOption, PaymentMethod
 from app.schemas.base import BaseReadSchema
 from app.schemas.date_range import DateRange
@@ -166,13 +167,57 @@ class CourierSummaryRead(BaseModel):
     routes: list[CourierRouteSummaryRead]
 
 
+class RunPartnerRead(BaseModel):
+    id: UUID
+    name: str
+    phone: str | None
+
+
 class RouteRunRead(BaseReadSchema):
     id: UUID
     route_id: UUID
     run_date: date
-    started_at: datetime
+    status: RouteRunStatus
+    started_at: datetime | None
     finished_at: datetime | None
     vehicle: DeliveryVehicleRead | None
+    partner: RunPartnerRead | None
+
+    @classmethod
+    def of(cls, run: "DeliveryRouteRun") -> "RouteRunRead":
+        return cls(
+            id=run.id,
+            route_id=run.route_id,
+            run_date=run.run_date,
+            status=run.status,
+            started_at=run.started_at,
+            finished_at=run.finished_at,
+            vehicle=(
+                DeliveryVehicleRead.model_validate(run.vehicle) if run.vehicle is not None else None
+            ),
+            partner=(
+                RunPartnerRead(
+                    id=run.courier.id,
+                    name=f"{run.courier.first_name} {run.courier.last_name}",
+                    phone=run.courier.phone,
+                )
+                if run.courier is not None
+                else None
+            ),
+        )
+
+
+class CourierRunOfferRead(BaseReadSchema):
+    run_id: UUID
+    route_id: UUID
+    route_name: str
+    village_name: str
+    run_date: date
+    start: GeoPoint
+    end: GeoPoint
+    stop_count: int
+    offered_at: datetime
+    expires_at: datetime
 
 
 class CourierRouteRead(DeliveryRouteRead):

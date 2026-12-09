@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, func, select
+from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.delivery_attempt import DeliveryAttempt
@@ -14,6 +14,7 @@ from app.models.delivery_request import (
     DeliveryRequestStatus,
 )
 from app.models.delivery_route import DeliveryRoute, coverage_path
+from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.order import DeliveryOption, Order
 from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 
@@ -162,7 +163,14 @@ class DeliveryRequestRepository:
         return self._db.scalars(query).first()
 
     def _courier_requests(self, courier_id: UUID) -> Select[Any]:
-        return select(DeliveryRequest).where(DeliveryRequest.courier_id == courier_id)
+        on_assigned_run = exists().where(
+            DeliveryRouteRun.courier_id == courier_id,
+            DeliveryRouteRun.route_id == DeliveryRequest.route_id,
+            DeliveryRouteRun.run_date == DeliveryRequest.delivery_date,
+        )
+        return select(DeliveryRequest).where(
+            or_(DeliveryRequest.courier_id == courier_id, on_assigned_run)
+        )
 
     def count_open_on_route(self, route_id: UUID) -> int:
         return (

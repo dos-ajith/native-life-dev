@@ -8,7 +8,7 @@ from app.core.exceptions import NotFoundError
 from app.core.messages import DeliveryRequestMessages
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
 from app.models.delivery_route import DeliveryRoute
-from app.models.delivery_route_run import DeliveryRouteRun
+from app.models.delivery_route_run import DeliveryRouteRun, RouteRunStatus
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
@@ -63,8 +63,8 @@ class CourierSummaryService:
         cash = self._cash.collected_by_courier(actor, period)
         start, end = period.bounds()
         attempted = self._requests.count_rescheduled_attempts_by_courier(actor.id, start, end)
-        assigned = self._routes.list_by_courier(actor.id)
-        runs = self._runs.running_for_routes([route.id for route in assigned])
+        assigned = self._runs.routes_of_courier(actor.id)
+        runs = self._runs.open_for_routes([route.id for route in assigned])
         routes = [
             summary
             for route in assigned
@@ -106,11 +106,13 @@ class CourierSummaryService:
             route_id=route.id,
             name=route.name,
             vehicle=(
-                DeliveryVehicleRead.model_validate(route.vehicle)
-                if route.vehicle is not None
+                DeliveryVehicleRead.model_validate(run.vehicle)
+                if run is not None and run.vehicle is not None
                 else None
             ),
-            state=route_state(stops, running=run is not None),
+            state=route_state(
+                stops, running=run is not None and run.status == RouteRunStatus.RUNNING
+            ),
             run_started_at=run.started_at if run is not None else None,
             total_stops=len(stops),
             delivered=delivered,

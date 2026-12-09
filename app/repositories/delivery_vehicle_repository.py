@@ -4,7 +4,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import RoleSlug
-from app.models.delivery_route import DeliveryRoute
+from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.delivery_vehicle import DeliveryVehicle, VehicleVerificationStatus
 from app.models.role import Role
 from app.models.user import User
@@ -86,10 +86,15 @@ class DeliveryVehicleRepository:
             )
         )
 
-    def is_used_by_route(self, vehicle_id: UUID) -> bool:
+    def is_used_by_open_run(self, vehicle_id: UUID) -> bool:
         return (
             self._db.scalar(
-                select(DeliveryRoute.id).where(DeliveryRoute.vehicle_id == vehicle_id).limit(1)
+                select(DeliveryRouteRun.id)
+                .where(
+                    DeliveryRouteRun.vehicle_id == vehicle_id,
+                    DeliveryRouteRun.finished_at.is_(None),
+                )
+                .limit(1)
             )
             is not None
         )

@@ -11,6 +11,7 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 class OfferKind(enum.StrEnum):
     DEAL_PUBLICATION = "deal_publication"
     INSTANT_DELIVERY = "instant_delivery"
+    ROUTE_RUN = "route_run"
 
 
 class OfferStatus(enum.StrEnum):

@@ -51,7 +51,7 @@ def _on_a_job() -> ColumnElement[bool]:
 def _has_a_pending_delivery_offer() -> ColumnElement[bool]:
     return exists().where(
         Offer.candidate_id == PartnerAvailability.user_id,
-        Offer.kind == OfferKind.INSTANT_DELIVERY,
+        Offer.kind.in_((OfferKind.INSTANT_DELIVERY, OfferKind.ROUTE_RUN)),
         Offer.status == OfferStatus.PENDING,
     )
 
