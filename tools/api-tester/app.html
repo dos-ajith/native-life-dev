@@ -5250,17 +5250,19 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
   } else if (!receiving && order.representative_name && delivery.started_at && delivery.status === 'accepted') {
     info.append(h('div', { className: 'hint', textContent: `Out for delivery. ${order.representative_name} has the handover OTP.` }));
   }
-  if (!receiving && delivery.option === 'instant' && delivery.status === 'expired') {
+  if (!receiving && ['expired', 'rejected'].includes(delivery.status) && ['pending', 'confirmed'].includes(order.status) && order.delivery_option !== 'self_pickup') {
     const failure = h('div', { className: 'err' });
-    info.append(h('button', {
-      type: 'button',
-      textContent: 'Request delivery again',
-      onclick: async () => {
-        const again = await api('POST', `/me/orders/${order.id}/delivery/re-request`, { json: {} });
-        if (again.ok) orderDeliveryScreen(order, onBack);
-        else failure.textContent = errorText(again);
-      },
-    }), failure);
+    const choose = (textContent, run, changesOrder = true) => h('button', { type: 'button', textContent, onclick: async () => {
+      const res = await run();
+      if (res.ok) (changesOrder ? onBack() : orderDeliveryScreen(order, onBack));
+      else failure.textContent = errorText(res);
+    } });
+    info.append(h('div', { className: 'card stack' },
+      h('strong', { textContent: 'Nobody is delivering this order. Choose what to do.' }),
+      delivery.option === 'instant' ? choose('Request delivery again', () => api('POST', `/me/orders/${order.id}/delivery/re-request`, { json: {} }), false) : '',
+      choose('Collect it myself (self pickup)', () => api('POST', `/me/orders/${order.id}/delivery/self-pickup`)),
+      choose('Cancel the order', () => (window.confirm(`Cancel ${order.order_number}?`) ? api('POST', `/me/orders/${order.id}/cancel`, { json: {} }) : Promise.resolve({ ok: false, status: 0, message: 'Not cancelled', errors: [] }))),
+      failure));
   }
   if (!receiving) info.append(attemptsCard(delivery.attempts, (attemptId) => `/me/orders/${order.id}/delivery/attempts/${attemptId}/photo`));
   if (delivery.status === 'delivered') {

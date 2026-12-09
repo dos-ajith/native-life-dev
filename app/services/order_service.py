@@ -10,6 +10,7 @@ from app.plugins.registry import PluginRegistry
 from app.repositories.order_repository import OrderRepository
 from app.schemas.order import OrderCancel, OrderRead
 from app.schemas.pagination import PaginationParams
+from app.services.delivery_choice_service import CHOICE_ORDER_STATUSES, DeliveryChoiceService
 from app.services.order_cancellation import OrderCancellation
 
 
@@ -17,6 +18,7 @@ class OrderService:
     def __init__(self, db: Session, registry: PluginRegistry | None = None) -> None:
         self._orders = OrderRepository(db)
         self._cancellation = OrderCancellation(db, registry)
+        self._choices = DeliveryChoiceService(db)
 
     def list_mine(
         self, actor: User, status: OrderStatus | None, params: PaginationParams
@@ -32,9 +34,11 @@ class OrderService:
         order = self._orders.get(order_id, for_update=True)
         if order is None:
             raise NotFoundError(OrderMessages.NOT_FOUND)
-        cancelled = self._cancellation.cancel(
-            order, actor, payload.reason, CUSTOMER_CANCELLABLE_STATUSES
-        )
+        unserved = self._choices.unserved_request(order)
+        statuses = CUSTOMER_CANCELLABLE_STATUSES if unserved is None else CHOICE_ORDER_STATUSES
+        cancelled = self._cancellation.cancel(order, actor, payload.reason, statuses)
+        if unserved is not None:
+            self._choices.notify_cancelled(cancelled, unserved)
         return OrderRead.from_order(cancelled)
 
     def _own_order(self, order_id: UUID, actor: User) -> Order:

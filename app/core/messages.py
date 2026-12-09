@@ -665,6 +665,9 @@ class DeliveryRequestMessages:
     PARTNER_CANCELLED = "Delivery and order cancelled"
     CANNOT_CANCEL = "Only an instant delivery you have not started can be cancelled"
     JOB_IN_PROGRESS = "Finish your current job before accepting another"
+    SELF_PICKUP_CHOSEN = "Order changed to self pickup"
+    NOT_UNSERVED = "This choice is available only after nobody accepted the delivery"
+    SELF_PICKUP_UNAVAILABLE = "Self pickup is not available for this order"
     MAX_ATTEMPTS_INVALID = "{key} must be a whole number from {minimum} to {maximum}"
 
 
@@ -902,6 +905,16 @@ class NotificationMessages:
         "A refund of {amount} is due"
     )
     DELIVERY_NO_PARTNER_ESCALATED = "No Delivery Partner accepted order {order_number}"
+    DELIVERY_CANCELLED_REFUND_DUE = (
+        "You cancelled order {order_number}. Your online payment of {amount} will be refunded"
+    )
+    DELIVERY_FEE_REFUND_DUE = (
+        "Your order {order_number} is now self pickup. The delivery fee of {amount} "
+        "will be refunded"
+    )
+    DELIVERY_SELF_PICKUP_CHOSEN = (
+        "The buyer of order {order_number} will collect it themselves instead of delivery"
+    )
     DELIVERY_CANCELLATION_ESCALATED = "A Delivery Partner cancelled order {order_number}"
     DELIVERY_STARTED = (
         "Your order {order_number} is out for delivery. Your handover OTP is {handover_otp}. "

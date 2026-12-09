@@ -15107,11 +15107,37 @@
                         "re-request"
                       ]
                     },
-                    "description": "Only after the promoter declined or the request expired. Route delivery needs a new `route_id`; instant is offered again. The delivery fee and order total are recalculated.",
+                    "description": "Only after the promoter declined or the request expired. Route delivery needs a new `route_id`; instant is searched again at the same fee, so send `{}`. Route fee and order total are recalculated.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"route_id\": \"{{delivery_route_id}}\"\n}"
                     }
+                  }
+                },
+                {
+                  "name": "Choose self pickup",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/orders/{{order_id}}/delivery/self-pickup",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "orders",
+                        "{{order_id}}",
+                        "delivery",
+                        "self-pickup"
+                      ]
+                    },
+                    "description": "Only when the latest delivery request was declined or expired and the deal or shop offers self pickup. Removes the delivery fee from the order total; an online-paid fee is refunded. To cancel instead, use the order cancel request: it now also works on a confirmed order nobody delivers."
                   }
                 },
                 {

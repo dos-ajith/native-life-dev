@@ -106,6 +106,13 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_CANCELLATION_ESCALATED: (
         NotificationMessages.DELIVERY_CANCELLATION_ESCALATED
     ),
+    NotificationType.DELIVERY_CANCELLED_REFUND_DUE: (
+        NotificationMessages.DELIVERY_CANCELLED_REFUND_DUE
+    ),
+    NotificationType.DELIVERY_FEE_REFUND_DUE: NotificationMessages.DELIVERY_FEE_REFUND_DUE,
+    NotificationType.DELIVERY_SELF_PICKUP_CHOSEN: (
+        NotificationMessages.DELIVERY_SELF_PICKUP_CHOSEN
+    ),
     NotificationType.DELIVERY_PARTNER_AUTO_OFFLINE: (
         NotificationMessages.DELIVERY_PARTNER_AUTO_OFFLINE
     ),

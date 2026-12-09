@@ -2,10 +2,17 @@ from app.models.order import Order, PaymentMethod
 from app.models.payment_status import PaymentStatus
 
 
+def is_paid_online(order: Order) -> bool:
+    payment = order.payment
+    return (
+        order.payment_method == PaymentMethod.ONLINE
+        and payment is not None
+        and payment.status == PaymentStatus.PAID
+    )
+
+
 def refund_amount_due(order: Order) -> str | None:
     payment = order.payment
-    if order.payment_method != PaymentMethod.ONLINE or payment is None:
-        return None
-    if payment.status != PaymentStatus.PAID:
+    if payment is None or not is_paid_online(order):
         return None
     return f"{payment.total_amount} {payment.currency}"

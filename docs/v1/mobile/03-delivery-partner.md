@@ -204,3 +204,46 @@ All have `entity_type: delivery_request` and the delivery request id, like the o
 | `delivery_no_partner_escalated`, `delivery_cancellation_escalated` | Native Admin or Super Admin | nobody accepted, or the partner cancelled |
 
 The texts for "delivery accepted" and "delivery expired" no longer mention a Promoter.
+
+## DP-8: Buyer choices when nobody is left
+
+Base `/api/v1`, Bearer token. Buyer only.
+
+### When to show the choices
+
+The order delivery (`GET /me/orders/{order_id}/delivery`) has status `rejected` or `expired`, and the order status is `pending` or `confirmed`, and `delivery_option` is not `self_pickup`. Instant delivery ends as `expired` when no partner is left; route delivery can also end as `rejected`.
+
+| Choice | Endpoint | `data` |
+|---|---|---|
+| Ask again (instant only; for route, choose another route as before) | `POST /me/orders/{order_id}/delivery/re-request` with `{}` | delivery |
+| Collect it yourself | `POST /me/orders/{order_id}/delivery/self-pickup`, no body | order |
+| Cancel the order | `POST /me/orders/{order_id}/cancel` (existing) | order |
+
+### Self pickup
+
+- The order now has `delivery_option: self_pickup`, `delivery_fee: 0` and a `total_amount` lowered by the old fee. The shipping fields are `null`. For a deal order, `pickup_location`, `pickup_latitude` and `pickup_longitude` are filled.
+- Show the amount to pay or collect from `total_amount`. From here it is an ordinary self pickup order.
+- The seller is notified. If the order was paid online, the buyer is told the delivery fee will be refunded; the rest of the payment stands.
+
+### Cancel
+
+Cancel now also works on a `confirmed` order in this state. Before, only `pending` orders could be cancelled. If the order was paid online, the buyer is told the full amount will be refunded.
+
+### Errors
+
+| Code | `message` | When |
+|---|---|---|
+| 422 | `This choice is available only after nobody accepted the delivery` | self pickup |
+| 422 | `Self pickup is not available for this order` | self pickup, when the deal or shop does not offer it |
+| 404 | `Order not found` | self pickup on an order that is not yours |
+| 422 | `An order with status '…' cannot be cancelled` | cancel while a delivery is still possible |
+
+### Notifications
+
+`entity_type: delivery_request` and the delivery request id, like the other delivery notifications.
+
+| `type` | Who | When |
+|---|---|---|
+| `delivery_fee_refund_due` | buyer | switched to self pickup after paying online |
+| `delivery_cancelled_refund_due` | buyer | cancelled after paying online |
+| `delivery_self_pickup_chosen` | seller | the buyer switched to self pickup |

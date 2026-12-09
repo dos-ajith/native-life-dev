@@ -348,7 +348,10 @@ class DeliveryRequestService:
             raise NotFoundError(DeliveryRequestMessages.NO_DELIVERY)
         if previous.status not in {DeliveryRequestStatus.REJECTED, DeliveryRequestStatus.EXPIRED}:
             raise BusinessRuleError(DeliveryRequestMessages.NOT_RETRYABLE)
-        if order.status not in RESCHEDULABLE_ORDER_STATUSES:
+        if (
+            order.status not in RESCHEDULABLE_ORDER_STATUSES
+            or order.delivery_option == DeliveryOption.SELF_PICKUP
+        ):
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_CLOSED)
         if previous.option == DeliveryOption.INSTANT:
             return self._search_again(order, actor)

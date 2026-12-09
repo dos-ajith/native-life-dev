@@ -20,7 +20,9 @@ from app.schemas.delivery_request import (
     NearMissRouteListQuery,
     NearMissRouteRead,
 )
+from app.schemas.order import OrderRead
 from app.schemas.response import SuccessResponse
+from app.services.delivery_choice_service import DeliveryChoiceService
 from app.services.delivery_proof_service import DeliveryProofService
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.eligible_route_service import EligibleRouteService
@@ -95,6 +97,16 @@ def re_request_my_order_delivery(
 ) -> SuccessResponse[DeliveryRequestRead]:
     delivery = DeliveryRequestService(db).re_request(order_id, payload, current_user)
     return SuccessResponse(message=DeliveryRequestMessages.RE_REQUESTED, data=delivery)
+
+
+@router.post(
+    "/me/orders/{order_id}/delivery/self-pickup", response_model=SuccessResponse[OrderRead]
+)
+def choose_self_pickup_for_my_order(
+    order_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[OrderRead]:
+    order = DeliveryChoiceService(db).switch_to_self_pickup(order_id, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.SELF_PICKUP_CHOSEN, data=order)
 
 
 @router.get("/me/orders/{order_id}/delivery/proof")
