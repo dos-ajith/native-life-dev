@@ -21,6 +21,14 @@ from app.models.user_settings_enums import VisibilityLevel
 from app.schemas.pagination import PaginationParams
 
 
+def _active_member_conditions(viewer_id: UUID) -> list[ColumnElement[bool]]:
+    return [
+        User.deleted_at.is_(None),
+        User.status == UserStatus.ACTIVE,
+        User.id != viewer_id,
+    ]
+
+
 @dataclass(frozen=True)
 class UserDiscoveryRow:
     id: UUID
@@ -206,6 +214,14 @@ class UserRepository:
             .order_by(User.first_name, User.last_name)
         ).all()
 
+    def count_active_members(self, viewer_id: UUID) -> int:
+        return (
+            self._db.scalar(
+                select(func.count()).select_from(User).where(*_active_member_conditions(viewer_id))
+            )
+            or 0
+        )
+
     def list_discoverable(
         self,
         viewer_id: UUID,
@@ -213,11 +229,7 @@ class UserRepository:
         params: PaginationParams,
         exclude_following: bool = False,
     ) -> tuple[Sequence[UserDiscoveryRow], int]:
-        conditions = [
-            User.deleted_at.is_(None),
-            User.status == UserStatus.ACTIVE,
-            User.id != viewer_id,
-        ]
+        conditions = _active_member_conditions(viewer_id)
         if exclude_following:
             conditions.append(~_follows(viewer_id, User.id))
         if search:

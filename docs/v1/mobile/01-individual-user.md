@@ -166,3 +166,15 @@ Errors at checkout: 422 `You cannot name yourself as the representative`; 404 `R
 | Representative opens a delivery | show `handover_otp` and track `rider_location` and `delivery.location.updated` events |
 | Self pickup | the representative is notified and sees the pickup point; the pickup OTP comes later (BIZ-8) |
 | Courier stop / request has `representative_name` | show "Hand over to … · phone"; they have the OTP |
+
+## Connects member count
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/connects` | `data.mem_count`: all active members except you, including people you already follow. `data.total` still counts only people you have not followed yet |
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Connects / community screen | show `mem_count` as the member count; keep using `total` and `pages` for paging the list |

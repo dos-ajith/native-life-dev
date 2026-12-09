@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from app.models.user import User, UserGender, UserStatus, UserType
 from app.schemas.account_role import AccountRoleRead, PublicAccountRoleRead
 from app.schemas.base import BaseReadSchema
+from app.schemas.pagination import Page, PaginationParams
 from app.schemas.role import RoleSummary
 from app.schemas.user_follow import FollowRelationship
 from app.schemas.validators import AlphanumericStr, PastDate
@@ -81,6 +82,21 @@ class UserDiscoveryRead(BaseModel):
     is_following: bool
     follow_status: FollowRelationship
     shares_native_place: bool
+
+
+class ConnectsPage(Page[UserDiscoveryRead]):
+    mem_count: int
+
+    @classmethod
+    def build(
+        cls,
+        items: list[UserDiscoveryRead],
+        total: int,
+        mem_count: int,
+        params: PaginationParams,
+    ) -> Self:
+        page = Page[UserDiscoveryRead].create(items=items, total=total, params=params)
+        return cls(**page.model_dump(), mem_count=mem_count)
 
 
 class UserProfileRead(BaseModel):

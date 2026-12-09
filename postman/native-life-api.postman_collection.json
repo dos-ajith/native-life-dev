@@ -6362,7 +6362,7 @@
                         }
                       ]
                     },
-                    "description": "Paginated active users the authenticated user does not follow yet. Users sharing a native village come first (`shares_native_place`), then alphabetical. Each row carries `follow_status` (none/pending/accepted); follow via `POST /users/{user_id}/follow`."
+                    "description": "Paginated active users the authenticated user does not follow yet. Users sharing a native village come first (`shares_native_place`), then alphabetical. Each row carries `follow_status` (none/pending/accepted); follow via `POST /users/{user_id}/follow`. `data.total` counts only people still to connect with; `data.mem_count` is all active members (excluding you), including ones you already follow."
                   }
                 },
                 {

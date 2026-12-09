@@ -28,6 +28,7 @@ from app.repositories.user_repository import UserDiscoveryRow, UserProfileRow, U
 from app.repositories.user_role_assignment_repository import UserRoleAssignmentRepository
 from app.schemas.pagination import PaginationParams
 from app.schemas.user import (
+    ConnectsPage,
     UserCreate,
     UserDiscoveryRead,
     UserProfileRead,
@@ -300,11 +301,14 @@ class UserService:
         rows, total = self._users.list_discoverable(viewer.id, search and search.strip(), params)
         return [self._to_discovery_read(row) for row in rows], total
 
-    def list_connects(
-        self, viewer: User, params: PaginationParams
-    ) -> tuple[Sequence[UserDiscoveryRead], int]:
+    def list_connects(self, viewer: User, params: PaginationParams) -> ConnectsPage:
         rows, total = self._users.list_discoverable(viewer.id, None, params, exclude_following=True)
-        return [self._to_discovery_read(row) for row in rows], total
+        return ConnectsPage.build(
+            items=[self._to_discovery_read(row) for row in rows],
+            total=total,
+            mem_count=self._users.count_active_members(viewer.id),
+            params=params,
+        )
 
     def get_profile(self, viewer: User, user_id: UUID) -> UserProfileRead:
         access = ProfileAccessService(self._db)
