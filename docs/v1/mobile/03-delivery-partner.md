@@ -36,6 +36,8 @@ Base `/api/v1`, Bearer token, approved Delivery Partner only. A partner can keep
 
 `bike`, `auto`, `van` and `truck` need `registration_number` and all three documents. `bicycle` needs neither. Each motor vehicle takes its own licence upload.
 
+A `bicycle` is verified automatically when it is created (`verification_status` is `verified` at once); there is nothing to submit or approve, and `POST …/submit` returns `409`. A motor vehicle must be submitted and approved by a Native Admin before it can go online; until then `PUT /me/courier/availability` returns `422` "Only a verified vehicle can be used to go online".
+
 ### Endpoints
 
 | Endpoint | Change |

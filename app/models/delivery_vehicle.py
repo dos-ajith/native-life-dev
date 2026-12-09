@@ -87,6 +87,10 @@ class DeliveryVehicle(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         return next((item for item in self.documents if item.document_type == kind), None)
 
     def require_new_review(self) -> None:
+        if not self.is_motor_vehicle:
+            self.verification_status = VehicleVerificationStatus.VERIFIED
+            self.rejection_reason = None
+            return
         if self.verification_status in (
             VehicleVerificationStatus.PENDING,
             VehicleVerificationStatus.VERIFIED,

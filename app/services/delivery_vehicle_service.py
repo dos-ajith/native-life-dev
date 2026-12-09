@@ -72,7 +72,9 @@ class DeliveryVehicleService:
             raise BusinessRuleError(DeliveryVehicleMessages.NOT_COURIERS)
 
     def create(self, payload: DeliveryVehicleCreate, actor: User) -> DeliveryVehicle:
-        vehicle = self._vehicles.add(DeliveryVehicle(user_id=actor.id, **payload.model_dump()))
+        vehicle = DeliveryVehicle(user_id=actor.id, **payload.model_dump())
+        vehicle.require_new_review()
+        self._vehicles.add(vehicle)
         self._vehicles.commit()
         self._activity_logs.log(
             actor=actor,

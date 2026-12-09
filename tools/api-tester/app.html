@@ -5841,7 +5841,7 @@ function vehicleVerification(vehicle, run) {
         type: 'button',
         textContent: 'Save number',
         onclick: () => run(() => api('PATCH', `/me/delivery-vehicles/${vehicle.id}`, { json: { registration_number: number.value } })),
-      }))) : h('div', { className: 'hint', textContent: 'A bicycle needs no documents.' }),
+      }))) : h('div', { className: 'hint', textContent: 'A bicycle needs no documents or approval.' }),
     ...(motor ? VEHICLE_DOCUMENTS.map((kind) => vehicleDocumentRow(vehicle, kind, run)) : []),
     canSubmit ? h('button', {
       className: 'primary',
