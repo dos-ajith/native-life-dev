@@ -5611,7 +5611,7 @@ function dealInvitationsScreen(onBack = () => homeScreen('profile')) {
   screenOf(backBar('Deal invitations', onBack), list);
   load();
 }
-const DEFAULT_COVERAGE_RADIUS_M = 3000;
+const DEFAULT_COVERAGE_RADIUS_M = 5000;
 
 const COORDINATE_DECIMALS = 6;
 const MAP_HEIGHT_PX = 340;
@@ -6053,15 +6053,6 @@ async function teamVehiclesScreen() {
     h('div', { className: 'meta', textContent: `${vehicle.vehicle_type} · ${vehicle.is_active ? 'active' : 'inactive'} · owner ${vehicle.courier_name}` }))));
 }
 
-function fillVehicleSelect(select, vehicles, courierId, selectedId, current = null) {
-  const offered = vehicles.filter((item) => item.is_active && (!courierId || item.courier_id === courierId));
-  const options = [h('option', { value: '', textContent: 'No vehicle' })];
-  if (current && !offered.some((item) => item.id === current.id)) options.push(h('option', { value: current.id, textContent: `${current.name} (current)` }));
-  offered.forEach((item) => options.push(h('option', { value: item.id, textContent: `${item.name} (${item.vehicle_type}) · ${item.courier_name}` })));
-  select.replaceChildren(...options);
-  if (selectedId && options.some((option) => option.value === selectedId)) select.value = selectedId;
-}
-
 function routePreviewScreen(route, onBack = myRoutesScreen, deliveryDate = '') {
   const container = h('div', { style: `height:${MAP_HEIGHT_PX}px;margin:8px 0` });
   const status = h('div', { className: 'hint', textContent: 'Loading road path…' });
@@ -6127,14 +6118,8 @@ function routePreviewScreen(route, onBack = myRoutesScreen, deliveryDate = '') {
   }).catch(() => { status.textContent = 'Could not load the road path. Showing start, end, coverage and stops.'; });
 }
 
-function routeCard(route, reload, team = [], vehicles = []) {
+function routeCard(route, reload) {
   const message = h('div', { className: 'err' });
-  const courier = h('select', {},
-    h('option', { value: '', textContent: 'No courier' }),
-    team.map((member) => h('option', { value: member.id, textContent: `${member.first_name} ${member.last_name}`, selected: member.id === route.courier_id })));
-  const vehicle = h('select', {});
-  fillVehicleSelect(vehicle, vehicles, route.courier_id, route.vehicle?.id ?? null, route.vehicle);
-  courier.onchange = () => fillVehicleSelect(vehicle, vehicles, courier.value, null);
   const run = async (request) => {
     message.textContent = '';
     const res = await request();
@@ -6146,15 +6131,6 @@ function routeCard(route, reload, team = [], vehicles = []) {
     h('div', { className: 'meta', textContent: `${route.village.name} · ${route.is_active ? 'active' : 'inactive'} · radius ${route.coverage_radius_m} m` }),
     h('div', { className: 'meta', textContent: `Start: ${routePointText(route.start_label, route.start_point)}` }),
     h('div', { className: 'meta', textContent: `End: ${routePointText(route.end_label, route.end_point)}` }),
-    h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type}) · ${route.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' }),
-    h('div', { className: 'meta', textContent: route.courier ? `Courier: ${route.courier.name}` : 'Courier: unassigned' }),
-    h('div', { className: 'row', style: 'margin-top:8px' }, courier, vehicle),
-    h('button', {
-      type: 'button',
-      textContent: 'Save courier and vehicle',
-      style: 'margin-top:6px',
-      onclick: () => run(() => api('PATCH', `/me/delivery-routes/${route.id}`, { json: { courier_id: courier.value || null, vehicle_id: vehicle.value || null } })),
-    }),
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
       h('button', { type: 'button', textContent: 'Preview', onclick: () => routePreviewScreen(route) }),
       h('button', {
@@ -6181,12 +6157,8 @@ async function myRoutesScreen() {
       list.append(h('div', { className: 'err', textContent: errorText(res) }));
       return;
     }
-    const teamRes = await api('GET', '/delivery-team');
-    const team = teamRes.ok ? teamRes.data : [];
-    const vehiclesRes = await api('GET', '/delivery-team/vehicles');
-    const vehicles = vehiclesRes.ok ? vehiclesRes.data : [];
     if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'No routes yet. Create your first route.' }));
-    res.data.forEach((route) => list.append(routeCard(route, load, team, vehicles)));
+    res.data.forEach((route) => list.append(routeCard(route, load)));
   };
   screenOf(
     backBar('My delivery routes', () => homeScreen('profile')),
@@ -6197,9 +6169,7 @@ async function myRoutesScreen() {
 
 async function routeCreateScreen() {
   const name = h('input', { type: 'text', placeholder: 'e.g. Morning Kazhakkoottam run', required: true });
-  const radius = h('input', { type: 'number', min: 100, max: 20000, value: DEFAULT_COVERAGE_RADIUS_M, required: true });
-  const vehicle = h('select', {}, h('option', { value: '', textContent: 'No vehicle' }));
-  const courier = h('select', {}, h('option', { value: '', textContent: 'No courier' }));
+  const radius = h('input', { type: 'number', min: 100, max: 20000, value: DEFAULT_COVERAGE_RADIUS_M });
   let map = null;
   const labels = {};
   const syncMap = () => {
@@ -6222,9 +6192,8 @@ async function routeCreateScreen() {
     labels.start.el,
     end.el,
     labels.end.el,
-    h('div', {}, h('label', { textContent: 'Coverage radius in metres * (100–20000)' }), radius),
-    h('div', {}, h('label', { textContent: 'Courier from my team (optional)' }), courier),
-    h('div', {}, h('label', { textContent: 'Vehicle from my team (optional, the courier\'s own)' }), vehicle),
+    h('div', {}, h('label', { textContent: `Coverage radius in metres (optional, 100–20000, default ${DEFAULT_COVERAGE_RADIUS_M})` }), radius),
+    h('div', { className: 'hint', textContent: 'A Delivery Partner is offered each run when it is due; you do not assign one.' }),
     button,
     error);
   el.onsubmit = async (event) => {
@@ -6239,9 +6208,7 @@ async function routeCreateScreen() {
         start_label: labels.start.value(),
         end_label: labels.end.value(),
         path: map.chosenPath(),
-        coverage_radius_m: Number(radius.value),
-        vehicle_id: vehicle.value || null,
-        courier_id: courier.value || null,
+        coverage_radius_m: radius.value ? Number(radius.value) : undefined,
       },
     });
     button.disabled = false;
@@ -6253,12 +6220,6 @@ async function routeCreateScreen() {
   };
   screenOf(backBar('Create route', myRoutesScreen), el);
   map.show();
-  const vehicles = await api('GET', '/delivery-team/vehicles');
-  const teamVehicles = vehicles.ok ? vehicles.data : [];
-  fillVehicleSelect(vehicle, teamVehicles, '', null);
-  courier.onchange = () => fillVehicleSelect(vehicle, teamVehicles, courier.value, null);
-  const team = await api('GET', '/delivery-team');
-  if (team.ok) team.data.forEach((member) => courier.append(h('option', { value: member.id, textContent: `${member.first_name} ${member.last_name}` })));
 }
 
 const DELIVERY_PARTNER_ROLE_SLUG = 'delivery-partner';

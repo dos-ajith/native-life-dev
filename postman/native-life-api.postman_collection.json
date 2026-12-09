@@ -14555,10 +14555,10 @@
                         "delivery-routes"
                       ]
                     },
-                    "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Needs a primary native place; the route is created in that village. `coverage_radius_m` is 100 to 20000. `vehicle_id` is optional (see `List team vehicles`). `path` is an optional road path (2 to 5000 points); when present, coverage is measured along it instead of the straight start-to-end line. Changing start or end without sending a new `path` clears the saved path. `courier_id` is optional: a delivery team member on your own team (404 otherwise); a route can stay unassigned. `vehicle_id` must be an active vehicle owned by your own delivery team, and when the route has a `courier_id` it must be that courier's vehicle (422 otherwise). `start_label` and `end_label` are optional place names (up to 150 characters) so people can recognise the start and end points; they are returned on every route response.",
+                    "description": "Verified Promoter only; Business, Club, Delivery Partner, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Needs a primary native place; the route is created in that village. A route needs only `name`, `start_point` and `end_point`. `coverage_radius_m` is optional, 100 to 20000, and defaults to 5000. `path` is an optional road path (2 to 5000 points); when present, coverage is measured along it instead of the straight start-to-end line. Changing start or end without sending a new `path` clears the saved path. Courier and vehicle are no longer set on a route: Delivery Partners are offered each run (a later task), so `courier_id` and `vehicle_id` are ignored if sent. `start_label` and `end_label` are optional place names (up to 150 characters); they are returned on every route response.",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"name\": \"Morning route\",\n  \"start_point\": {\n    \"latitude\": 9.9312,\n    \"longitude\": 76.2673\n  },\n  \"start_label\": \"Kazhakkoottam junction\",\n  \"end_label\": \"Technopark gate\",\n  \"end_point\": {\n    \"latitude\": 9.9816,\n    \"longitude\": 76.2999\n  },\n  \"path\": [\n    {\"latitude\": 9.9312, \"longitude\": 76.2673},\n    {\"latitude\": 9.9816, \"longitude\": 76.2999}\n  ],\n  \"coverage_radius_m\": 1500,\n  \"vehicle_id\": \"{{delivery_vehicle_id}}\",\n  \"courier_id\": \"{{delivery_courier_id}}\",\n  \"is_active\": true\n}"
+                      "raw": "{\n  \"name\": \"Morning route\",\n  \"start_point\": {\n    \"latitude\": 9.9312,\n    \"longitude\": 76.2673\n  },\n  \"start_label\": \"Kazhakkoottam junction\",\n  \"end_label\": \"Technopark gate\",\n  \"end_point\": {\n    \"latitude\": 9.9816,\n    \"longitude\": 76.2999\n  },\n  \"is_active\": true\n}"
                     }
                   }
                 },
@@ -14611,10 +14611,10 @@
                         "{{delivery_route_id}}"
                       ]
                     },
-                    "description": "Verified Promoter only; Business, Club, delivery team, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Send only the fields to change; `vehicle_id: null` removes the vehicle. `courier_id` and `vehicle_id` are re-checked only when they change, and a new courier needs a matching vehicle in the same request (or `vehicle_id: null`); send `null` to unassign. Responses include `courier` (id, name) and `vehicle`. Send `start_label` / `end_label` to rename a point, or `null` to clear it. Changing `courier_id` moves the route's open (accepted) stops from today onward to the new courier; delivered and failed stops stay with whoever worked them. Both couriers get an alert. Refused (409) while the route is running.",
+                    "description": "Verified Promoter only; Business, Club, Delivery Partner, Native Admin and Super Admin get 403. Scoped to the caller's own routes. Send only the fields to change. Send `start_label` / `end_label` to rename a point, or `null` to clear it. `courier_id` and `vehicle_id` are no longer accepted and are ignored if sent. Deactivating (`is_active: false`) is refused (409) while the route is running.",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"name\": \"Evening route\",\n  \"coverage_radius_m\": 2000,\n  \"start_label\": \"Kazhakkoottam junction\",\n  \"end_label\": null,\n  \"courier_id\": \"{{delivery_courier_id}}\",\n  \"is_active\": true\n}"
+                      "raw": "{\n  \"name\": \"Evening route\",\n  \"coverage_radius_m\": 2000,\n  \"start_label\": \"Kazhakkoottam junction\",\n  \"end_label\": null,\n  \"is_active\": true\n}"
                     }
                   }
                 },

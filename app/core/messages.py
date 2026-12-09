@@ -695,10 +695,7 @@ class DeliveryRouteRunMessages:
     NOT_RUNNING = "This route is not running"
     OPEN_STOPS_LEFT = "Deliver or mark every stop as failed before finishing the route"
     START_ROUTE_FIRST = "Start the route first"
-    LOCKED_WHILE_RUNNING = (
-        "This route is running; wait until the courier finishes it to change the courier, "
-        "vehicle or status"
-    )
+    LOCKED_WHILE_RUNNING = "This route is running; wait until the courier finishes it to change it"
 
 
 class CartMessages:

@@ -339,3 +339,39 @@ Base `/api/v1`, Bearer token, Delivery Partner. Applies to instant deliveries a 
 ### Notification
 
 `GET /me/notifications` has a new `type`, `delivery_parcel_returned`, for the seller, with `entity_type: delivery_request` and the delivery request id: "The Delivery Partner brought order … back to the pickup point". The buyer gets the existing `delivery_failed` or `delivery_failed_refund_due`.
+
+## DP-11: Route with start and end only
+
+Base `/api/v1`, Bearer token, verified Promoter. A route is now just a name and two map points. Delivery Partners are no longer chosen for a route: they are offered each run (later tasks).
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /me/delivery-routes` | `courier_id` and `vehicle_id` removed (ignored if sent). `coverage_radius_m` is now optional: 100 to 20000, default `5000` when omitted. `path` stays optional |
+| `PATCH /me/delivery-routes/{route_id}` | `courier_id` and `vehicle_id` removed (ignored if sent) |
+| `GET /me/delivery-routes`, `GET /me/delivery-routes/{route_id}`, `GET /me/courier/routes` | unchanged shape; `courier`, `courier_id` and `vehicle` stay in the response but are `null` for new routes. Do not show them |
+
+Minimum create body:
+
+```json
+{
+  "name": "Morning route",
+  "start_point": { "latitude": 9.9312, "longitude": 76.2673 },
+  "end_point": { "latitude": 9.9816, "longitude": 76.2999 }
+}
+```
+
+### What the app should do
+
+- Remove the courier and vehicle pickers from the route form and the "Save courier and vehicle" action from the route card.
+- Make the radius field optional; leave it empty to use the default. Show the saved `coverage_radius_m` as before.
+- Routes that already had a courier keep it until the run offers task is released; new routes have none.
+
+### Errors
+
+No new errors. Deactivating or deleting a running route is still refused (409); the text is now `This route is running; wait until the courier finishes it to change it`. Changing only the name, radius or labels is allowed while it runs.
+
+### Notifications
+
+The route-assigned and route-unassigned alerts are no longer sent, because a route has no courier to assign.

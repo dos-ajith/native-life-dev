@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 MIN_COVERAGE_RADIUS_M = 100
 MAX_COVERAGE_RADIUS_M = 20000
+DEFAULT_COVERAGE_RADIUS_M = 5000
 
 MIN_PATH_POINTS = 2
 MAX_PATH_POINTS = 5000
@@ -48,9 +49,7 @@ class DeliveryRouteCreate(BaseModel):
     start_label: RouteLabel | None = None
     end_label: RouteLabel | None = None
     path: RoutePath | None = None
-    coverage_radius_m: CoverageRadius
-    vehicle_id: UUID | None = None
-    courier_id: UUID | None = None
+    coverage_radius_m: CoverageRadius = DEFAULT_COVERAGE_RADIUS_M
     is_active: bool = True
 
 
@@ -62,8 +61,6 @@ class DeliveryRouteUpdate(BaseModel):
     end_label: RouteLabel | None = None
     path: RoutePath | None = None
     coverage_radius_m: CoverageRadius | None = None
-    vehicle_id: UUID | None = None
-    courier_id: UUID | None = None
     is_active: bool | None = None
 
 

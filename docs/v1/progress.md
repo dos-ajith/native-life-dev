@@ -4,9 +4,9 @@ Last updated: 2026-12-09
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 27 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 3, Delivery Partner. **Done:** 28 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** DP-11, route with start and end only.
+**Next:** DP-12, automatic stops.
 
 ## By role
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 10 | In progress |
+| 3 | Delivery Partner | 18 | 11 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -61,7 +61,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-8 | Buyer choices when nobody is left | Done |
 | DP-9 | Pickup code | Done |
 | DP-10 | Failed instant delivery | Done |
-| DP-11 | Route with start and end only | Not started |
+| DP-11 | Route with start and end only | Done |
 | DP-12 | Automatic stops | Not started |
 | DP-13 | Route run offers | Not started |
 | DP-14 | Run flow | Not started |
@@ -120,6 +120,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - Before releasing step 3, a Super Admin must set `partner_rate_per_km` and `partner_cash_in_hand_limit`; both start at 0, and a 0 limit blocks new instant offers for any partner with unpaid cash.
 - DP-7 needs migration `d7a2c9e5f1b3` on each server. Instant orders now go to Delivery Partners; older instant requests with a Promoter finish on the old flow, and the Promoter's `instant_fee` setting is no longer used.
 - DP-8 needs migration `e3b8d1f6a2c4` on each server. Refunds are still handled outside the API; the buyer gets a notification with the amount due.
+- DP-11 leaves existing route runs without a way to assign a courier or vehicle until DP-13 and DP-14; release step 3 as a whole.
 - DP-10 needs migration `a8e4c2f7d1b6` on each server.
 - Migration `b9f5d3a8e2c7` (partner pickup-confirmed notification type) is needed on each server after `a8e4c2f7d1b6`.
 - Before releasing, REL-1 (Sign in with Apple) must be done.
@@ -170,3 +171,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-09 | DP-9 done: Q40 answered (reuse shipped); the partner's courier request shows a 6-digit `pickup_code`, the seller or business confirms it (`POST …/pickup`), the order becomes shipped and the buyer is told; the partner can start only after that and cannot cancel after it; `POST /me/courier/requests/{id}/pickup-code/renew` after five wrong codes. Tested and run through the flow tester; migration `f6c1a8d3b5e7` applied to the local database and checked against `schema.dbml`. Unit and integration runs have the same failing names as before DP-9, and 14 more passes. DP-10 must treat a returned parcel as going back to the pickup point after pickup. |
 | 2026-12-09 | DP-10 done: Q41 and Q42 answered; on an accepted, picked-up instant delivery the first failed attempt is final (photo required, order cancelled, buyer told), the partner stays busy until `POST /me/courier/requests/{id}/return`, which notifies the seller. Tested and run through the flow tester; migration `a8e4c2f7d1b6` applied to the local database and checked against `schema.dbml`. Unit and integration runs have the same failing names as before DP-10, and 3 more passes. DP-16 must pay a returned failed instant trip (pickup to drop km); DP-17 must count dues for a failed COD instant order as none, since no cash was collected. |
 | 2026-12-09 | DP-9 follow-up after mobile review: the partner is notified when the seller confirms the pickup (`delivery_pickup_confirmed`, migration `b9f5d3a8e2c7` applied locally); the seller's orders show `pickup_awaiting`, `pickup_locked`, `pickup_attempts_left`; notifications carry `order_id`. Tested and checked in the flow tester; unit and integration runs have the same failing names, and 2 more passes. |
+| 2026-12-09 | DP-11 done: Q4 answered; a route is created and edited with a name, start and end only. `coverage_radius_m` is optional with a 5000 m default and `path` stays optional; `courier_id` and `vehicle_id` are gone from create and update, and the route-assigned alerts are no longer sent. Tested and run through the flow tester; no migration. Unit and integration runs have the same failing names as before DP-11, and 3 more passes. The `courier_id` and `vehicle_id` columns and `notify_route_courier_change` stay for DP-13 and DP-14 to replace. |
