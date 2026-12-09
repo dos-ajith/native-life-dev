@@ -37,11 +37,12 @@ class BusinessOrderService:
     ) -> tuple[list[OrderRead], int]:
         business = self._businesses.get_for_actor(business_id, actor)
         orders, total = self._orders.list_for_business(business.id, status, params)
-        return [OrderRead.from_order(order) for order in orders], total
+        reads = [OrderRead.from_order(order) for order in orders]
+        return self._pickup.annotate(reads), total
 
     def get(self, business_id: UUID, order_id: UUID, actor: User) -> OrderRead:
         business = self._businesses.get_for_actor(business_id, actor)
-        return OrderRead.from_order(self._order_of(business, order_id))
+        return self._pickup.annotate([OrderRead.from_order(self._order_of(business, order_id))])[0]
 
     def update_status(
         self, business_id: UUID, order_id: UUID, payload: OrderStatusUpdate, actor: User

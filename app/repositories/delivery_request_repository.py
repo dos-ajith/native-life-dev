@@ -79,6 +79,28 @@ class DeliveryRequestRepository:
         ).all()
         return [(row[0], row[1]) for row in rows]
 
+    def list_awaiting_pickup(self, order_ids: Collection[UUID]) -> list[DeliveryRequest]:
+        return list(
+            self._db.scalars(
+                select(DeliveryRequest).where(
+                    DeliveryRequest.order_id.in_(order_ids),
+                    DeliveryRequest.status == DeliveryRequestStatus.ACCEPTED,
+                    DeliveryRequest.promoter_id.is_(None),
+                    DeliveryRequest.route_id.is_(None),
+                    DeliveryRequest.escalated_at.is_(None),
+                    DeliveryRequest.picked_up_at.is_(None),
+                )
+            )
+        )
+
+    def order_ids_for(self, request_ids: Collection[UUID]) -> dict[UUID, UUID]:
+        rows = self._db.execute(
+            select(DeliveryRequest.id, DeliveryRequest.order_id).where(
+                DeliveryRequest.id.in_(request_ids)
+            )
+        )
+        return {request_id: order_id for request_id, order_id in rows}
+
     def latest_for_order(self, order_id: UUID) -> DeliveryRequest | None:
         return self._db.scalar(
             select(DeliveryRequest)

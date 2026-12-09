@@ -13271,7 +13271,7 @@
                         "pickup"
                       ]
                     },
-                    "description": "Enter the code the Delivery Partner shows. Only for an instant order a Delivery Partner accepted and has not collected; the order becomes shipped and the buyer is notified. Five wrong codes lock it until the partner renews the code.",
+                    "description": "Enter the code the Delivery Partner shows. Only for an instant order a Delivery Partner accepted and has not collected; the order becomes shipped and the buyer is notified. Five wrong codes lock it until the partner renews the code; the order shows `pickup_awaiting`, `pickup_locked` and `pickup_attempts_left` while it waits. The partner is notified (`delivery_pickup_confirmed`).",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"code\": \"123456\"\n}"
@@ -13485,7 +13485,7 @@
                         "pickup"
                       ]
                     },
-                    "description": "Enter the code the Delivery Partner shows. Only for an instant order a Delivery Partner accepted and has not collected; the order becomes shipped and the buyer is notified. Five wrong codes lock it until the partner renews the code.",
+                    "description": "Enter the code the Delivery Partner shows. Only for an instant order a Delivery Partner accepted and has not collected; the order becomes shipped and the buyer is notified. Five wrong codes lock it until the partner renews the code; the order shows `pickup_awaiting`, `pickup_locked` and `pickup_attempts_left` while it waits. The partner is notified (`delivery_pickup_confirmed`).",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"code\": \"123456\"\n}"
@@ -15795,7 +15795,7 @@
                         "fail"
                       ]
                     },
-                    "description": "Delivery team member. Multipart form: `reason` (customer_not_available, customer_unreachable, wrong_address, customer_refused, other), `note` (required for other) and optional `photo`. Re-schedules to the promoter's next working day until `delivery_max_attempts` (default 2) is reached; customer_refused or the last attempt fails the request and cancels the order. The route must be started first (Start route); otherwise 422 'Start the route first'.",
+                    "description": "Delivery team member. Multipart form: `reason` (customer_not_available, customer_unreachable, wrong_address, customer_refused, other), `note` (required for other) and optional `photo`. Re-schedules to the promoter's next working day until `delivery_max_attempts` (default 2) is reached; customer_refused or the last attempt fails the request and cancels the order. The route must be started first (Start route); otherwise 422 'Start the route first'. For an instant delivery a Delivery Partner accepted: the order must already be picked up, `photo` is required, and the first failed attempt is final (no retry day); then take the parcel back and call Return parcel to pickup point.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -16114,6 +16114,33 @@
                       ]
                     },
                     "description": "Gives a new pickup code and resets the wrong-attempt count. Only while the instant delivery is accepted and not yet collected. The current code is `pickup_code` on the courier request."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Return parcel to pickup point",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/requests/{{delivery_request_id}}/return",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "requests",
+                        "{{delivery_request_id}}",
+                        "return"
+                      ]
+                    },
+                    "description": "Partner only, after a failed instant delivery that was already picked up. Records that the parcel is back at the pickup point and tells the seller. Until then the partner counts as busy and gets no new offers (422 when there is nothing to return)."
                   },
                   "response": []
                 }

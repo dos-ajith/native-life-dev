@@ -669,6 +669,12 @@ class DeliveryRequestMessages:
     SELF_PICKUP_CHOSEN = "Order changed to self pickup"
     NOT_UNSERVED = "This choice is available only after nobody accepted the delivery"
     SELF_PICKUP_UNAVAILABLE = "Self pickup is not available for this order"
+    PARCEL_RETURNED = "Parcel return recorded"
+    RETURN_NOT_PENDING = "There is no parcel to return for this delivery"
+    FAIL_PHOTO_REQUIRED = "Add a photo of the failed delivery attempt"
+    FAIL_BEFORE_PICKUP = (
+        "Collect the order from the pickup point before reporting a failed delivery"
+    )
     PICKUP_CONFIRMED = "Pickup confirmed"
     PICKUP_CODE_RENEWED = "Pickup code renewed"
     PICKUP_NOT_AWAITING = "This order is not waiting for a Delivery Partner to collect it"
@@ -923,6 +929,12 @@ class NotificationMessages:
         "The buyer of order {order_number} will collect it themselves instead of delivery"
     )
     DELIVERY_CANCELLATION_ESCALATED = "A Delivery Partner cancelled order {order_number}"
+    DELIVERY_PARCEL_RETURNED = (
+        "The Delivery Partner brought order {order_number} back to the pickup point"
+    )
+    DELIVERY_PICKUP_CONFIRMED = (
+        "The seller confirmed the pickup of order {order_number}. You can start the delivery"
+    )
     DELIVERY_PICKED_UP = "Your order {order_number} was collected by the Delivery Partner"
     DELIVERY_STARTED = (
         "Your order {order_number} is out for delivery. Your handover OTP is {handover_otp}. "

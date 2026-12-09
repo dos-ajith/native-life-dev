@@ -36,7 +36,8 @@ class SellerOrderService:
         orders, total = self._orders.list_for_individual_seller(
             actor.id, query.status, query.deal_id, query.search, params
         )
-        return [OrderRead.from_order(order) for order in orders], total
+        reads = [OrderRead.from_order(order) for order in orders]
+        return self._pickup.annotate(reads), total
 
     def count_orders(self, query: SellerOrderFilter, actor: User) -> OrderStatusCountsRead:
         counts = self._orders.count_by_status_for_individual_seller(
@@ -46,7 +47,7 @@ class SellerOrderService:
         return OrderStatusCountsRead(total=sum(by_status.values()), by_status=by_status)
 
     def get(self, order_id: UUID, actor: User) -> OrderRead:
-        return OrderRead.from_order(self._order_of(order_id, actor))
+        return self._pickup.annotate([OrderRead.from_order(self._order_of(order_id, actor))])[0]
 
     def update_status(self, order_id: UUID, payload: OrderStatusUpdate, actor: User) -> OrderRead:
         order = self._order_of(order_id, actor, for_update=True)

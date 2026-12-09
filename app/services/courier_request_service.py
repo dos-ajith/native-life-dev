@@ -19,7 +19,11 @@ from app.schemas.delivery_attempt import DeliveryAttemptRead
 from app.schemas.delivery_route import GeoPoint
 from app.services.instant_delivery_search import InstantDeliverySearch
 from app.services.order_representative import representative_name, representative_phone
-from app.services.pickup_code import pickup_code, pickup_code_is_visible
+from app.services.pickup_code import (
+    parcel_is_awaiting_return,
+    pickup_code,
+    pickup_code_is_visible,
+)
 from app.services.stop_sequence import UNNUMBERED_LAST, StopNumber, StopSequencer
 
 ZERO = Decimal(0)
@@ -122,4 +126,6 @@ class CourierRequestService:
                 else None
             ),
             picked_up_at=request.picked_up_at,
+            return_pending=parcel_is_awaiting_return(request),
+            returned_at=request.returned_at,
         )

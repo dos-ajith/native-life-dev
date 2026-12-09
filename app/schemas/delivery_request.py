@@ -88,6 +88,7 @@ class DeliveryRequestRead(BaseReadSchema):
     open_for_claim: bool = False
     rider_location: RiderLocationRead | None = None
     picked_up_at: datetime | None = None
+    returned_at: datetime | None = None
     started_at: datetime | None = None
     delivered_at: datetime | None = None
     handover_otp: str | None = None

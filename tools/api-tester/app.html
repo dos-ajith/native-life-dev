@@ -3672,15 +3672,25 @@ function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
     }));
   }
   const awaitsPickup = order.delivery_option === 'instant' && order.status === 'confirmed';
+  const showPickupLock = (fresh) => {
+    pickupLock.className = fresh.pickup_locked ? 'err' : 'hint';
+    pickupLock.textContent = fresh.pickup_locked ? 'Too many wrong codes. Ask the Delivery Partner for a new code.' : (fresh.pickup_awaiting ? `${fresh.pickup_attempts_left} tries left.` : '');
+  };
+  const pickupLock = h('div', { className: 'hint' });
+  showPickupLock(order);
   const pickupCode = h('input', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: '6-digit code from the Delivery Partner' });
   const pickupForm = awaitsPickup ? h('form', { className: 'stack', style: 'margin-top:8px' },
     h('div', { className: 'hint', textContent: 'When a Delivery Partner collects this order, enter the code they show you.' }),
+    pickupLock,
     pickupCode,
     h('button', { className: 'primary', type: 'submit', textContent: 'Confirm pickup' })) : '';
   if (pickupForm) {
     pickupForm.onsubmit = (event) => {
       event.preventDefault();
-      run(() => api('POST', `${base}/${order.id}/pickup`, { json: { code: pickupCode.value.trim() } }));
+      run(() => api('POST', `${base}/${order.id}/pickup`, { json: { code: pickupCode.value.trim() } })).then(async () => {
+        const fresh = await api('GET', `${base}/${order.id}`);
+        if (fresh.ok) showPickupLock(fresh.data);
+      });
     };
   }
   if (SELLER_CANCELLABLE.includes(order.status)) {
@@ -6827,13 +6837,14 @@ function courierFailForm(request, reload) {
   const note = h('textarea', { placeholder: 'Note (required for Other)', maxLength: 500 });
   const photo = h('input', { type: 'file', accept: PROOF_IMAGE_TYPES });
   photo.setAttribute('capture', 'environment');
+  const instant = request.option === 'instant' && !request.route_id && !!request.pickup_name;
   const message = h('div', { className: 'err' });
   const submit = h('button', { type: 'submit', textContent: 'Record failed attempt' });
   const failForm = h('form', { className: 'stack' },
-    h('div', { className: 'hint', textContent: 'Use this when you cannot hand the parcel over. After the last allowed attempt (or a refusal) the delivery is marked failed and the order is cancelled.' }),
+    h('div', { className: 'hint', textContent: instant ? 'Use this when you cannot hand the parcel over. The delivery fails at once and the order is cancelled. Then take the parcel back to the pickup point and mark it returned.' : 'Use this when you cannot hand the parcel over. After the last allowed attempt (or a refusal) the delivery is marked failed and the order is cancelled.' }),
     h('div', {}, h('label', { textContent: 'Reason *' }), reason),
     h('div', {}, h('label', { textContent: 'Note' }), note),
-    h('div', {}, h('label', { textContent: 'Photo (optional)' }), photo),
+    h('div', {}, h('label', { textContent: instant ? 'Photo *' : 'Photo (optional)' }), photo),
     submit,
     message);
   failForm.onsubmit = async (event) => {
@@ -6841,6 +6852,10 @@ function courierFailForm(request, reload) {
     message.textContent = '';
     if (reason.value === 'other' && !note.value.trim()) {
       message.textContent = 'Add a note when the reason is Other.';
+      return;
+    }
+    if (instant && !photo.files.length) {
+      message.textContent = 'Take or choose a photo of the attempt.';
       return;
     }
     const body = formOf({ reason: reason.value, note: note.value.trim() });
@@ -6868,8 +6883,15 @@ function courierHandoverPanel(request, reload, openRoute) {
       request.cash_collected_amount != null ? h('div', { className: 'meta', textContent: `Cash collected: ${request.cash_collected_amount} ${request.currency}` }) : '',
       request.proof_available ? privateImage(`/me/courier/requests/${request.id}/proof`) : '');
   }
+  if (request.status === 'failed' && request.return_pending) {
+    return h('div', { className: 'card stack' },
+      h('strong', { textContent: 'Delivery failed. The order was cancelled.' }),
+      h('div', { className: 'hint', textContent: `Take the parcel back to ${request.pickup_name}, then mark it returned. You get no new offers until you do.` }),
+      h('button', { className: 'primary', type: 'button', textContent: 'Parcel returned to pickup point', onclick: () => run(() => api('POST', `/me/courier/requests/${request.id}/return`)) }),
+      message);
+  }
   if (request.status === 'failed') {
-    return h('div', { className: 'card' }, h('strong', { textContent: 'Delivery failed. The order was cancelled and the parcel goes back to the seller.' }));
+    return h('div', { className: 'card' }, h('strong', { textContent: request.returned_at ? 'Delivery failed. The parcel was returned to the pickup point.' : 'Delivery failed. The order was cancelled and the parcel goes back to the seller.' }));
   }
   if (request.status !== 'accepted') {
     return h('div', { className: 'hint', textContent: `Nothing to hand over while the request is ${request.status}.` });

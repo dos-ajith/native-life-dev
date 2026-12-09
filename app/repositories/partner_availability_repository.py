@@ -38,7 +38,14 @@ def _on_a_job() -> ColumnElement[bool]:
         DeliveryRequest.option == DeliveryOption.INSTANT,
         DeliveryRequest.status == DeliveryRequestStatus.ACCEPTED,
     )
-    return or_(running_route, instant_order)
+    parcel_to_return = exists().where(
+        DeliveryRequest.courier_id == PartnerAvailability.user_id,
+        DeliveryRequest.option == DeliveryOption.INSTANT,
+        DeliveryRequest.status == DeliveryRequestStatus.FAILED,
+        DeliveryRequest.picked_up_at.is_not(None),
+        DeliveryRequest.returned_at.is_(None),
+    )
+    return or_(running_route, instant_order, parcel_to_return)
 
 
 def _has_a_pending_delivery_offer() -> ColumnElement[bool]:

@@ -591,6 +591,7 @@ class DeliveryRequestService:
             ),
             rider_location=rider,
             picked_up_at=request.picked_up_at,
+            returned_at=request.returned_at,
             started_at=request.started_at,
             delivered_at=request.delivered_at,
             handover_otp=(

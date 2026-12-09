@@ -249,6 +249,18 @@ def renew_my_pickup_code(
     return SuccessResponse(message=DeliveryRequestMessages.PICKUP_CODE_RENEWED, data=request)
 
 
+@router.post(
+    "/requests/{request_id}/return",
+    response_model=SuccessResponse[CourierRequestRead],
+)
+def return_my_parcel(
+    request_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[CourierRequestRead]:
+    InstantPickupService(db).mark_returned(request_id, current_user)
+    request = CourierRequestService(db).get_for(request_id, current_user)
+    return SuccessResponse(message=DeliveryRequestMessages.PARCEL_RETURNED, data=request)
+
+
 @router.get("/cash", response_model=SuccessResponse[CashCollectedRead])
 def get_my_cash_collected(
     db: DbSessionDep,

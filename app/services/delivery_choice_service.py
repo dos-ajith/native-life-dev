@@ -15,10 +15,10 @@ from app.repositories.delivery_request_repository import DeliveryRequestReposito
 from app.repositories.order_repository import OrderRepository
 from app.schemas.order import OrderRead
 from app.services.activity_log_service import ActivityLogService
-from app.services.deal_order_notifier import seller_of
 from app.services.earning_ledger import EarningLedger
 from app.services.notification_service import NotificationService
 from app.services.order_refunds import is_paid_online
+from app.services.order_seller import seller_id_of
 from app.services.pickup_point import business_pickup
 
 ENTITY_TYPE = "order"
@@ -136,9 +136,4 @@ class DeliveryChoiceService:
             )
 
     def _seller_id(self, order: Order) -> UUID | None:
-        if order.deal is not None:
-            return seller_of(order.deal)
-        business = (
-            self._businesses.get_by_id(order.business_id) if order.business_id is not None else None
-        )
-        return business.owner_id if business is not None else None
+        return seller_id_of(order, self._businesses)

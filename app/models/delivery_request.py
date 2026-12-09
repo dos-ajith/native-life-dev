@@ -86,6 +86,7 @@ class DeliveryRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         SmallInteger(), default=0, server_default=text("0")
     )
     picked_up_at: Mapped[datetime | None] = mapped_column(default=None)
+    returned_at: Mapped[datetime | None] = mapped_column(default=None)
     pickup_code_version: Mapped[int] = mapped_column(
         SmallInteger(), default=0, server_default=text("0")
     )

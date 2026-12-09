@@ -8,15 +8,19 @@ from app.core.messages import DeliveryRequestMessages
 from app.core.timezone import naive_app_now
 from app.models.delivery_request import DeliveryRequest
 from app.models.notification import NotificationType
-from app.models.order import Order, OrderStatus
+from app.models.order import DeliveryOption, Order, OrderStatus
 from app.models.user import User
+from app.repositories.business_repository import BusinessRepository
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.order_repository import OrderRepository
+from app.schemas.order import OrderRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.notification_service import NotificationService
 from app.services.order_fulfilment import OrderFulfilment
+from app.services.order_seller import seller_id_of
 from app.services.pickup_code import (
     PICKUP_CODE_MAX_ATTEMPTS,
+    parcel_is_awaiting_return,
     pickup_code_is_visible,
     pickup_code_matches,
 )
@@ -29,6 +33,7 @@ class InstantPickupService:
         self._db = db
         self._requests = DeliveryRequestRepository(db)
         self._orders = OrderRepository(db)
+        self._businesses = BusinessRepository(db)
         self._fulfilment = OrderFulfilment(db)
         self._notifications = NotificationService(db)
         self._activity_logs = ActivityLogService(db)
@@ -57,7 +62,41 @@ class InstantPickupService:
             request.id,
             order.order_number,
         )
+        if request.courier_id is not None:
+            self._notifications.notify_delivery(
+                request.courier_id,
+                actor.id,
+                NotificationType.DELIVERY_PICKUP_CONFIRMED,
+                request.id,
+                order.order_number,
+            )
         return order
+
+    def annotate(self, reads: list[OrderRead]) -> list[OrderRead]:
+        candidates = [
+            read.id
+            for read in reads
+            if read.delivery_option == DeliveryOption.INSTANT
+            and read.status == OrderStatus.CONFIRMED
+        ]
+        if not candidates:
+            return reads
+        waiting = {
+            request.order_id: request for request in self._requests.list_awaiting_pickup(candidates)
+        }
+        return [self._with_progress(read, waiting.get(read.id)) for read in reads]
+
+    def _with_progress(self, read: OrderRead, request: DeliveryRequest | None) -> OrderRead:
+        if request is None:
+            return read
+        attempts_left = max(PICKUP_CODE_MAX_ATTEMPTS - request.pickup_code_attempts, 0)
+        return read.model_copy(
+            update={
+                "pickup_awaiting": True,
+                "pickup_locked": attempts_left == 0,
+                "pickup_attempts_left": attempts_left,
+            }
+        )
 
     def renew(self, request_id: UUID, actor: User) -> None:
         if self._requests.get_for_courier(request_id, actor.id) is None:
@@ -71,6 +110,27 @@ class InstantPickupService:
         request.pickup_code_attempts = 0
         self._db.commit()
         self._log(request, order, actor, ActivityAction.DELIVERY_PICKUP_CODE_RENEWED)
+
+    def mark_returned(self, request_id: UUID, actor: User) -> None:
+        if self._requests.get_for_courier(request_id, actor.id) is None:
+            raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
+        request = self._requests.get(request_id, for_update=True)
+        if request is None or not parcel_is_awaiting_return(request):
+            self._db.rollback()
+            raise BusinessRuleError(DeliveryRequestMessages.RETURN_NOT_PENDING)
+        order = self._order_of(request)
+        request.returned_at = naive_app_now()
+        self._db.commit()
+        self._log(request, order, actor, ActivityAction.DELIVERY_PARCEL_RETURNED)
+        seller_id = seller_id_of(order, self._businesses)
+        if seller_id is not None:
+            self._notifications.notify_delivery(
+                seller_id,
+                actor.id,
+                NotificationType.DELIVERY_PARCEL_RETURNED,
+                request.id,
+                order.order_number,
+            )
 
     def _awaiting_request(self, order: Order) -> DeliveryRequest:
         latest = self._requests.latest_for_order(order.id)

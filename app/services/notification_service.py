@@ -21,6 +21,7 @@ from app.models.user import User
 from app.models.user_notification_settings import UserNotificationSettings
 from app.realtime.events import RealtimeEvent, RealtimeEventType
 from app.realtime.publisher import RealtimePublisher, get_realtime_publisher
+from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.user_notification_settings_repository import (
     UserNotificationSettingsRepository,
@@ -165,6 +166,8 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_REQUESTED: NotificationMessages.DELIVERY_REQUESTED,
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
     NotificationType.DELIVERY_PICKED_UP: NotificationMessages.DELIVERY_PICKED_UP,
+    NotificationType.DELIVERY_PICKUP_CONFIRMED: NotificationMessages.DELIVERY_PICKUP_CONFIRMED,
+    NotificationType.DELIVERY_PARCEL_RETURNED: NotificationMessages.DELIVERY_PARCEL_RETURNED,
     NotificationType.DELIVERY_STARTED: NotificationMessages.DELIVERY_STARTED,
     NotificationType.DELIVERY_DELIVERED: NotificationMessages.DELIVERY_DELIVERED,
     NotificationType.ORDER_REPRESENTATIVE_NAMED: NotificationMessages.ORDER_REPRESENTATIVE_NAMED,
@@ -221,6 +224,7 @@ class NotificationService:
         self._notifications = NotificationRepository(db)
         self._settings = UserNotificationSettingsRepository(db)
         self._users = UserRepository(db)
+        self._delivery_requests = DeliveryRequestRepository(db)
 
     def notify_user_followed(self, follower: User, followed_id: UUID) -> None:
         self._create_if_enabled(
@@ -1089,7 +1093,8 @@ class NotificationService:
         notifications, total = self._notifications.list_for_recipient(
             recipient.id, params, unread_only
         )
-        return [self._to_read(notification) for notification in notifications], total
+        order_ids = self._order_ids(notifications)
+        return [self._to_read(notification, order_ids) for notification in notifications], total
 
     def get_unread_count(self, recipient: User) -> int:
         return self._notifications.count_unread(recipient.id)
@@ -1200,13 +1205,34 @@ class NotificationService:
             return settings
         return self._settings.add(UserNotificationSettings(user_id=user_id))
 
-    def _to_read(self, notification: Notification) -> NotificationRead:
+    def _order_ids(self, notifications: list[Notification]) -> dict[UUID, UUID]:
+        request_ids = {
+            notification.entity_id
+            for notification in notifications
+            if notification.entity_type == DELIVERY_ENTITY_TYPE and notification.entity_id
+        }
+        return self._delivery_requests.order_ids_for(request_ids) if request_ids else {}
+
+    def _order_id_of(
+        self, notification: Notification, order_ids: dict[UUID, UUID]
+    ) -> UUID | None:
+        if notification.entity_type == ORDER_ENTITY_TYPE:
+            return notification.entity_id
+        if notification.entity_id is None:
+            return None
+        return order_ids.get(notification.entity_id)
+
+    def _to_read(
+        self, notification: Notification, order_ids: dict[UUID, UUID] | None = None
+    ) -> NotificationRead:
+        known = order_ids if order_ids is not None else self._order_ids([notification])
         return NotificationRead(
             id=notification.id,
             type=notification.type,
             message=self._render_message(notification),
             entity_type=notification.entity_type,
             entity_id=notification.entity_id,
+            order_id=self._order_id_of(notification, known),
             is_read=notification.is_read,
             created_at=notification.created_at,
         )

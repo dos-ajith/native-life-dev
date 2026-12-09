@@ -82,6 +82,8 @@ class NotificationType(enum.StrEnum):
     DELIVERY_FEE_REFUND_DUE = "delivery_fee_refund_due"
     DELIVERY_SELF_PICKUP_CHOSEN = "delivery_self_pickup_chosen"
     DELIVERY_PICKED_UP = "delivery_picked_up"
+    DELIVERY_PICKUP_CONFIRMED = "delivery_pickup_confirmed"
+    DELIVERY_PARCEL_RETURNED = "delivery_parcel_returned"
     DELIVERY_STARTED_WITH_REPRESENTATIVE = "delivery_started_with_representative"
     REPRESENTED_DELIVERY_STARTED = "represented_delivery_started"
     REPRESENTED_DELIVERY_ATTEMPT_FAILED = "represented_delivery_attempt_failed"

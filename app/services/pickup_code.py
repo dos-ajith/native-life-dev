@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.core.config import get_settings
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
+from app.models.order import DeliveryOption
 
 PICKUP_CODE_LENGTH = 6
 PICKUP_CODE_MAX_ATTEMPTS = 5
@@ -28,4 +29,13 @@ def pickup_code_is_visible(request: DeliveryRequest) -> bool:
         request.is_partner_matched
         and request.status == DeliveryRequestStatus.ACCEPTED
         and request.picked_up_at is None
+    )
+
+
+def parcel_is_awaiting_return(request: DeliveryRequest) -> bool:
+    return (
+        request.option == DeliveryOption.INSTANT
+        and request.status == DeliveryRequestStatus.FAILED
+        and request.picked_up_at is not None
+        and request.returned_at is None
     )

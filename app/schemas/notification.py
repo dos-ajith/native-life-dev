@@ -13,6 +13,7 @@ class NotificationRead(BaseReadSchema):
     message: str
     entity_type: str | None
     entity_id: UUID | None
+    order_id: UUID | None = None
     is_read: bool
     created_at: datetime
 

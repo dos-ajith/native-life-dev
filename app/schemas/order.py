@@ -93,6 +93,9 @@ def _pickup_point(order: "Order") -> "Deal | None":
 
 class OrderRead(BaseReadSchema):
     id: UUID
+    pickup_awaiting: bool = False
+    pickup_locked: bool = False
+    pickup_attempts_left: int | None = None
     order_number: str
     order_type: OrderType
     deal_id: UUID | None

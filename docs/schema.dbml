@@ -348,6 +348,8 @@ Enum notification_type {
   "delivery_fee_refund_due"
   "delivery_self_pickup_chosen"
   "delivery_picked_up"
+  "delivery_pickup_confirmed"
+  "delivery_parcel_returned"
   "booking_refund_pending"
   "booking_refunded"
   "booking_refund_requested"
@@ -1427,6 +1429,7 @@ Table delivery_requests {
   cash_handover_id uuid
   courier_cancelled_at timestamp
   picked_up_at timestamp
+  returned_at timestamp
   pickup_code_version smallint [not null, default: `0`]
   pickup_code_attempts smallint [not null, default: `0`]
 

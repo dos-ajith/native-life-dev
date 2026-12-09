@@ -63,6 +63,8 @@ class DeliveryFailureService:
             raise BusinessRuleError(DeliveryRequestMessages.NOTE_REQUIRED)
         request = self._assigned_request(request_id, actor)
         order = self._order_of(request)
+        if request.is_partner_matched:
+            self._ensure_can_report_instant(request, attempt)
         now = deal_clock_now()
         if request.delivery_date > now.date():
             raise BusinessRuleError(DeliveryRequestMessages.TOO_EARLY)
@@ -76,7 +78,9 @@ class DeliveryFailureService:
             else None
         )
         request.attempt_count += 1
-        final = is_final_attempt(attempt.reason, request.attempt_count, self._policy.max_attempts())
+        final = request.is_partner_matched or is_final_attempt(
+            attempt.reason, request.attempt_count, self._policy.max_attempts()
+        )
         try:
             self._attempts.add(
                 DeliveryAttempt(
@@ -100,6 +104,12 @@ class DeliveryFailureService:
                 delete_private_document(photo_path)
             raise
         return final
+
+    def _ensure_can_report_instant(self, request: DeliveryRequest, attempt: FailedAttempt) -> None:
+        if request.picked_up_at is None:
+            raise BusinessRuleError(DeliveryRequestMessages.FAIL_BEFORE_PICKUP)
+        if attempt.photo is None:
+            raise BusinessRuleError(DeliveryRequestMessages.FAIL_PHOTO_REQUIRED)
 
     def _reschedule(self, request: DeliveryRequest, order: Order, today: date, actor: User) -> None:
         settings = (

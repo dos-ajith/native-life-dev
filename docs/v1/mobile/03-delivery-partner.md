@@ -294,3 +294,48 @@ Show the code form on a `confirmed` order whose `delivery_option` is `instant`. 
 ### Notification
 
 `GET /me/notifications` has a new `type`, `delivery_picked_up`, for the buyer, with `entity_type: delivery_request`: "Your order … was collected by the Delivery Partner".
+
+### Update: partner event, lock state, order id
+
+- **Partner notification.** When the seller confirms the pickup the partner gets `delivery_pickup_confirmed` (`entity_type: delivery_request`, the request id). It also arrives as the realtime `notification.created` event, so the partner screen needs no polling. Renewing the code sends no event: the partner's own call returns the updated request.
+- **Lock state on the seller's order.** Orders from `GET /me/deal-orders`, `GET /me/deal-orders/{order_id}`, `GET /me/businesses/{business_id}/orders` and `…/{order_id}` have new fields: `pickup_awaiting` (true while a partner is waiting to be confirmed), `pickup_locked` (true after five wrong codes) and `pickup_attempts_left` (5 down to 0, `null` when not awaiting). Show the lock before the seller tries; the partner's renew clears it.
+- **Order id on notifications.** Every item from `GET /me/notifications` (and the realtime `notification.created` event) has a new `order_id`: the order for order and delivery notifications, `null` for others. `entity_id` is unchanged (for delivery notifications it is the delivery request id). Open the buyer's order screen with `order_id`.
+- `pickup_code` is only on the courier request (`GET /me/courier/requests` and `…/{request_id}`), never on the offers list.
+
+## DP-10: Failed instant delivery
+
+Base `/api/v1`, Bearer token, Delivery Partner. Applies to instant deliveries a Delivery Partner accepted and the seller has confirmed as picked up (DP-9). Route stops do not change.
+
+### Flow
+
+1. The partner cannot hand the parcel over and calls `POST /me/courier/requests/{request_id}/fail` (multipart, as before) with `reason`, optional `note` and a **required** `photo`.
+2. The first failed attempt is final: the request becomes `failed`, the order is cancelled (a refund notice is sent if it was paid online) and the buyer is told. There is no retry day.
+3. The partner takes the parcel back to the pickup point and calls `POST /me/courier/requests/{request_id}/return` (no body). The seller is notified.
+4. Until step 3 the partner gets no new offers and cannot go on another job.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /me/courier/requests/{request_id}/fail` | for an instant delivery: `photo` required, final at once. Returns the courier request with `status: failed` |
+| `POST /me/courier/requests/{request_id}/return` | **new.** No body. Returns the courier request |
+| `GET /me/courier/requests`, `GET /me/courier/requests/{request_id}` | new `return_pending` (true while the parcel still has to go back) and `returned_at` |
+| `GET /me/orders/{order_id}/delivery` (buyer) | new `returned_at` |
+
+### Errors
+
+| HTTP | Message | When |
+|---|---|---|
+| 422 | `Add a photo of the failed delivery attempt` | fail without a photo |
+| 422 | `Collect the order from the pickup point before reporting a failed delivery` | fail before the seller confirmed the pickup (use cancel instead) |
+| 422 | `There is no parcel to return for this delivery` | return when nothing is waiting to go back, or it was already returned |
+| 404 | `Delivery request not found` | return on a request that is not yours |
+
+### What the app should do
+
+- On a `failed` request with `return_pending: true`, show "Take the parcel back to <pickup_name>" with a "Parcel returned" button.
+- Keep the photo field required on the failed-attempt form for instant deliveries.
+
+### Notification
+
+`GET /me/notifications` has a new `type`, `delivery_parcel_returned`, for the seller, with `entity_type: delivery_request` and the delivery request id: "The Delivery Partner brought order … back to the pickup point". The buyer gets the existing `delivery_failed` or `delivery_failed_refund_due`.
