@@ -319,6 +319,15 @@ class DeliveryRequestRepository:
             if courier_id is not None and total is not None
         }
 
+    def run_cash_in_hand(
+        self, route_id: UUID, run_date: date, courier_id: UUID
+    ) -> list[DeliveryRequest]:
+        return self._cash_in_hand(
+            DeliveryRequest.route_id == route_id,
+            DeliveryRequest.delivery_date == run_date,
+            DeliveryRequest.delivered_by_id == courier_id,
+        )
+
     def lock_cash_in_hand(self, promoter_id: UUID, courier_id: UUID) -> list[DeliveryRequest]:
         return self._cash_in_hand(
             DeliveryRequest.promoter_id == promoter_id,

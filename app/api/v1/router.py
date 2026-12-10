@@ -40,6 +40,7 @@ from app.api.v1.deals import orders as deal_order_routes
 from app.api.v1.deals import owner_review as deal_owner_review_routes
 from app.api.v1.deals import participation as deal_participation_routes
 from app.api.v1.deals import routes as deal_routes
+from app.api.v1.deliveries import admin_route_runs as delivery_route_run_admin_routes
 from app.api.v1.deliveries import admin_vehicles as delivery_vehicle_admin_routes
 from app.api.v1.deliveries import availability as delivery_availability_routes
 from app.api.v1.deliveries import courier as delivery_courier_routes
@@ -181,6 +182,7 @@ api_router.include_router(deal_delivery_routes.router)
 api_router.include_router(delivery_team_routes.router)
 api_router.include_router(delivery_vehicle_routes.router)
 api_router.include_router(delivery_vehicle_admin_routes.router)
+api_router.include_router(delivery_route_run_admin_routes.router)
 api_router.include_router(delivery_route_routes.router)
 api_router.include_router(delivery_request_routes.router)
 api_router.include_router(delivery_tracking_routes.router)

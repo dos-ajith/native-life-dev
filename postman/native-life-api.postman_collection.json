@@ -19874,6 +19874,74 @@
               ]
             },
             {
+              "name": "Route Runs Awaiting Cash",
+              "item": [
+                {
+                  "name": "List route runs awaiting cash",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-route-runs/awaiting-cash",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-route-runs",
+                        "awaiting-cash"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Finish route run without the cash receipt",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Promoter unavailable today\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-route-runs/:run_id/finish",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-route-runs",
+                        ":run_id",
+                        "finish"
+                      ],
+                      "variable": [
+                        {
+                          "key": "run_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
               "name": "Native Place Review",
               "item": [
                 {

@@ -66,6 +66,12 @@ class CourierService:
             raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
         return self._reads([route])[0]
 
+    def finished_route(self, route_id: UUID) -> CourierRouteRead:
+        route = self._routes.get_by_id(route_id)
+        if route is None:
+            raise NotFoundError(DeliveryRouteMessages.NOT_FOUND)
+        return courier_route_read(route, None)
+
     def _reads(self, routes: list[DeliveryRoute]) -> list[CourierRouteRead]:
         runs = self._runs.open_for_routes([route.id for route in routes])
         return [courier_route_read(route, runs.get(route.id)) for route in routes]

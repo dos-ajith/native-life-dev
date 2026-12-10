@@ -194,6 +194,9 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_INSTANT_STOP_ADDED: NotificationMessages.DELIVERY_INSTANT_STOP_ADDED,
     NotificationType.DELIVERY_STOP_CANCELLED: NotificationMessages.DELIVERY_STOP_CANCELLED,
     NotificationType.DELIVERY_RUN_OFFERED: NotificationMessages.DELIVERY_RUN_OFFERED,
+    NotificationType.DELIVERY_RUN_FINISHED_BY_ADMIN: (
+        NotificationMessages.DELIVERY_RUN_FINISHED_BY_ADMIN
+    ),
     NotificationType.DELIVERY_RUN_ACCEPTED: NotificationMessages.DELIVERY_RUN_ACCEPTED,
     NotificationType.DELIVERY_RUN_NOT_ACCEPTED: NotificationMessages.DELIVERY_RUN_NOT_ACCEPTED,
     NotificationType.DELIVERY_ROUTE_ASSIGNED: NotificationMessages.DELIVERY_ROUTE_ASSIGNED,

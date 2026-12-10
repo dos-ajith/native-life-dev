@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import Enum, ForeignKey, Index, text
+from sqlalchemy import Enum, ForeignKey, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -60,6 +60,10 @@ class DeliveryRouteRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     run_date: Mapped[date]
     started_at: Mapped[datetime | None] = mapped_column(default=None)
     finished_at: Mapped[datetime | None] = mapped_column(default=None)
+    finish_overridden_by_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None
+    )
+    finish_override_reason: Mapped[str | None] = mapped_column(Text(), default=None)
 
     vehicle: Mapped[DeliveryVehicle | None] = relationship()
     courier: Mapped["User | None"] = relationship(foreign_keys=[courier_id])

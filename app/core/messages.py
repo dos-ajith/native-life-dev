@@ -697,6 +697,12 @@ class DeliveryRouteRunMessages:
     ANOTHER_RUNNING = "Finish your other route before starting this one"
     NOT_RUNNING = "This route is not running"
     OPEN_STOPS_LEFT = "Deliver or mark every stop as failed before finishing the route"
+    CASH_NOT_HANDED_OVER = (
+        "Hand the cash collected on this run to the Promoter before finishing the route"
+    )
+    NO_CASH_WAITING = "This run has no cash waiting for the Promoter"
+    AWAITING_CASH_RETRIEVED = "Runs waiting for the Promoter's cash receipt retrieved"
+    FINISHED_BY_ADMIN = "Run finished"
     START_ROUTE_FIRST = "Start the route first"
     LOCKED_WHILE_RUNNING = "This route is running; wait until the courier finishes it to change it"
 
@@ -973,6 +979,9 @@ class NotificationMessages:
     DELIVERY_RUN_OFFERED = "New route run: {route_name}"
     DELIVERY_RUN_ACCEPTED = "A Delivery Partner accepted today's run of {route_name}"
     DELIVERY_RUN_NOT_ACCEPTED = "No Delivery Partner accepted today's run of {route_name}"
+    DELIVERY_RUN_FINISHED_BY_ADMIN = (
+        "An admin finished today's run of {route_name}; its cash is still to be handed over"
+    )
     DELIVERY_ROUTE_ASSIGNED = "You're now the courier of {route_name} ({stop_count} open stops)"
     DELIVERY_ROUTE_UNASSIGNED = "{route_name} was moved to another courier"
     DELIVERY_STOP_RESCHEDULED = (

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.messages import DeliveryRouteMessages, DeliveryRouteRunMessages
+from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route import DeliveryRoute
 from app.models.delivery_route_run import DeliveryRouteRun, RouteRunStatus
 from app.models.user import User
@@ -61,17 +62,29 @@ class DeliveryRouteRunService:
         run = self._runs.running_for_route(route.id, for_update=True)
         if run is None:
             raise BusinessRuleError(DeliveryRouteRunMessages.NOT_RUNNING)
-        now = deal_clock_now()
-        if self._requests.list_accepted_stops(route.id, now.date()):
+        self.ensure_no_open_stops(run)
+        if self.unreceived_cash(run):
+            raise BusinessRuleError(DeliveryRouteRunMessages.CASH_NOT_HANDED_OVER)
+        self.close(run, route)
+        self._log(actor, ActivityAction.DELIVERY_ROUTE_RUN_FINISHED, run)
+        return run
+
+    def ensure_no_open_stops(self, run: DeliveryRouteRun) -> None:
+        if self._requests.list_accepted_stops(run.route_id, run.run_date):
             raise BusinessRuleError(DeliveryRouteRunMessages.OPEN_STOPS_LEFT)
+
+    def unreceived_cash(self, run: DeliveryRouteRun) -> list[DeliveryRequest]:
+        if run.courier_id is None:
+            return []
+        return self._requests.run_cash_in_hand(run.route_id, run.run_date, run.courier_id)
+
+    def close(self, run: DeliveryRouteRun, route: DeliveryRoute) -> None:
         run.status = RouteRunStatus.FINISHED
-        run.finished_at = now
+        run.finished_at = deal_clock_now()
         route.current_location = None
         route.location_updated_at = None
         self._db.commit()
         self._store.forget(route.id)
-        self._log(actor, ActivityAction.DELIVERY_ROUTE_RUN_FINISHED, run)
-        return run
 
     def running_for(self, route_id: UUID) -> DeliveryRouteRun | None:
         return self._runs.running_for_route(route_id)

@@ -46,6 +46,15 @@ class DeliveryRouteRunRepository:
             stmt = stmt.with_for_update()
         return self._db.scalars(stmt).first()
 
+    def list_running(self) -> list[DeliveryRouteRun]:
+        return list(
+            self._db.scalars(
+                select(DeliveryRouteRun)
+                .where(DeliveryRouteRun.status == RouteRunStatus.RUNNING)
+                .order_by(DeliveryRouteRun.started_at)
+            )
+        )
+
     def running_for_courier(self, courier_id: UUID) -> DeliveryRouteRun | None:
         return self._db.scalars(
             select(DeliveryRouteRun).where(

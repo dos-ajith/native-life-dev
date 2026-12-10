@@ -182,6 +182,7 @@ class RouteRunRead(BaseReadSchema):
     finished_at: datetime | None
     vehicle: DeliveryVehicleRead | None
     partner: RunPartnerRead | None
+    finish_override_reason: str | None = None
 
     @classmethod
     def of(cls, run: "DeliveryRouteRun") -> "RouteRunRead":
@@ -192,6 +193,7 @@ class RouteRunRead(BaseReadSchema):
             status=run.status,
             started_at=run.started_at,
             finished_at=run.finished_at,
+            finish_override_reason=run.finish_override_reason,
             vehicle=(
                 DeliveryVehicleRead.model_validate(run.vehicle) if run.vehicle is not None else None
             ),

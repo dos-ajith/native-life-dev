@@ -170,6 +170,9 @@ upgrade one to a verified role, or downgrade back to Individual User. The four
   vehicles, only for users whose primary native place is the village they
   administer. Super Admin reviews all of them, including users with no primary
   native place. Both are notified of new requests and submitted vehicles.
+- The same permission and village scope let them list route runs whose Promoter
+  has not received the run's cash and finish such a run with a reason
+  (`/admin/delivery-route-runs`).
 - Courier endpoints need the approved role. Accounts a Promoter adds to their
   team are approved when created.
 

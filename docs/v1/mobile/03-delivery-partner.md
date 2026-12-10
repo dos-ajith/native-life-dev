@@ -484,7 +484,7 @@ Run, from accept and from `run` and `active_run` on routes:
 
 | `type` | To | Meaning |
 |---|---|---|
-| `delivery_run_offered` | partner | a run is offered; `route_name` in the metadata, entity is the route |
+| `delivery_run_offered` | partner | a run is offered; the route name is in `message`, `entity_id` is the route id. There is no `run_id`, so get it from `GET /me/courier/run-offers` |
 | `delivery_run_accepted` | Promoter | a partner accepted today's run |
 | `delivery_run_not_accepted` | Promoter | nobody accepted; offer it again |
 
@@ -503,3 +503,38 @@ Run, from accept and from `run` and `active_run` on routes:
 | Vehicle is not `verified` | show it as "Waiting for verification"; hide or disable the activate toggle |
 | Vehicle becomes `verified` | show the activate toggle; the partner turns it on, approval does not activate it |
 | After editing a verified motor vehicle | refresh the vehicle; it is `unsubmitted` and inactive until submitted and approved again |
+
+## DP-14: Run flow
+
+Base `/api/v1`, Bearer token. A run starts with the vehicle the partner accepted it with; the route has no vehicle of its own. Before the partner can finish a run, the route's Promoter must record that they received the cash on delivery collected on it. If the Promoter is unavailable, a Native Admin or Super Admin can finish the run instead; the cash then stays owed.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /me/courier/routes/{route_id}/finish` | `422` while cash collected on this run has not been received by the Promoter. Now returns `200` with the route and `active_run: null`; it returned `404` after a successful finish before |
+| `GET /me/courier/cash/in-hand` | unchanged; shows the cash the partner must hand over |
+| `GET /me/delivery-cash/in-hand` (Promoter) | unchanged; it includes the cash held by partners who ran the Promoter's routes |
+| `POST /me/delivery-cash/handovers` (Promoter) | unchanged body `{ "courier_id", "amount" }`; use it for a run partner to let them finish |
+| Run object (`run`, `active_run`) | new `finish_override_reason`: `null`, or the admin's reason when an admin finished the run |
+
+### Errors
+
+| HTTP | Message |
+|---|---|
+| 422 | `Hand the cash collected on this run to the Promoter before finishing the route` (finish) |
+
+### Notifications
+
+| `type` | To | Meaning |
+|---|---|---|
+| `delivery_run_finished_by_admin` | partner, Promoter | an admin finished today's run; its cash is still to be handed over. `entity_id` is the route id |
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Partner taps Finish and gets the cash error | show the amount from `GET /me/courier/cash/in-hand` and ask them to hand it to the Promoter |
+| Promoter opens a run whose partner holds cash | offer Receive, calling `POST /me/delivery-cash/handovers` with that partner and amount |
+| After finish | leave the route screen; a finished run's route is no longer in the partner's routes |
+| `finish_override_reason` is set | show "Finished by an admin" with the reason, and that the cash is still owed |

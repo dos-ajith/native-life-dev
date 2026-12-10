@@ -74,6 +74,7 @@ class NotificationType(enum.StrEnum):
     DELIVERY_RUN_OFFERED = "delivery_run_offered"
     DELIVERY_RUN_ACCEPTED = "delivery_run_accepted"
     DELIVERY_RUN_NOT_ACCEPTED = "delivery_run_not_accepted"
+    DELIVERY_RUN_FINISHED_BY_ADMIN = "delivery_run_finished_by_admin"
     DELIVERY_ROUTE_ASSIGNED = "delivery_route_assigned"
     DELIVERY_ROUTE_UNASSIGNED = "delivery_route_unassigned"
     DELIVERY_STOP_RESCHEDULED = "delivery_stop_rescheduled"

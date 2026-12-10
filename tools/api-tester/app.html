@@ -6375,6 +6375,7 @@ function runStatusText(run) {
   if (run.status === 'assigned') return `Run ${run.run_date} accepted, not started`;
   if (run.status === 'offering') return `Run ${run.run_date}: offered to a Delivery Partner`;
   if (run.status === 'unassigned') return `Run ${run.run_date}: nobody accepted`;
+  if (run.finish_override_reason) return `Run ${run.run_date}: finished by an admin (${run.finish_override_reason}); cash still to be handed over`;
   return `Run ${run.run_date}: ${run.status}`;
 }
 
@@ -6671,9 +6672,9 @@ function courierLocationPanel(route) {
     status);
 }
 
-function courierRunPanel(route, reload) {
+function courierRunPanel(route, reload, onFinished) {
   const message = h('div', { className: 'err' });
-  const call = async (button, request, onDone) => {
+  const call = async (button, request, onDone, after = reload) => {
     message.textContent = '';
     button.disabled = true;
     const res = await request();
@@ -6683,7 +6684,7 @@ function courierRunPanel(route, reload) {
       return;
     }
     onDone();
-    reload(res.message);
+    after(res.message);
   };
   if (!route.active_run || route.active_run.status !== 'running') {
     const start = h('button', { className: 'primary', type: 'button', textContent: 'Start route' });
@@ -6697,13 +6698,13 @@ function courierRunPanel(route, reload) {
   const finish = h('button', { type: 'button', textContent: 'Finish route' });
   finish.onclick = () => call(finish, () => api('POST', `/me/courier/routes/${route.id}/finish`), () => {
     if (courierTracking.routeId === route.id) stopLocationSharing();
-  });
+  }, onFinished);
   const run = route.active_run;
   return h('div', { className: 'card stack' },
     h('strong', { textContent: `Running since ${formatDate(run.started_at)}` }),
     h('div', { className: 'meta', textContent: `Run date ${run.run_date}${run.vehicle ? ` · ${run.vehicle.name} (${run.vehicle.vehicle_type})` : ''}` }),
     courierLocationPanel(route),
-    h('div', { className: 'hint', textContent: 'Finish the route once every stop is delivered or marked failed.' }),
+    h('div', { className: 'hint', textContent: 'Finish the route once every stop is delivered or marked failed and the Promoter has recorded receiving the cash you collected on this run.' }),
     finish,
     message);
 }
@@ -6726,7 +6727,7 @@ async function courierRouteScreen(routeId, onBack = () => courierRoutesScreen(),
       h('div', { className: 'meta', textContent: `End: ${routePointText(route.end_label, route.end_point)}` }),
       h('div', { className: 'meta', textContent: route.active_run && route.active_run.vehicle ? `Vehicle: ${route.active_run.vehicle.name} (${route.active_run.vehicle.vehicle_type}) · ${route.active_run.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle' })),
     notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
-    courierRunPanel(route, (message) => courierRouteScreen(routeId, onBack, message)));
+    courierRunPanel(route, (message) => courierRouteScreen(routeId, onBack, message), onBack));
   const day = h('input', { type: 'date', value: todayIso() });
   const stopsBox = h('div', {});
   box.append(
@@ -8604,6 +8605,16 @@ const ADMIN_SECTIONS = [
         actions: [
           approve(['delivery_partner.review'], (i) => `/admin/delivery-vehicles/${i.id}/approve`),
           reject(['delivery_partner.review'], (i) => `/admin/delivery-vehicles/${i.id}/reject`, 'rejection_reason'),
+        ],
+      },
+      {
+        label: 'Route runs awaiting cash',
+        view: ['delivery_partner.review'],
+        path: '/admin/delivery-route-runs/awaiting-cash',
+        title: (i) => `${i.route_name} · ${i.partner ? i.partner.name : 'no partner'}`,
+        subtitle: (i) => `${i.cash_in_hand} cash in hand · ${i.collection_count} orders · Promoter ${i.promoter.name}`,
+        actions: [
+          { ...reject(['delivery_partner.review'], (i) => `/admin/delivery-route-runs/${i.id}/finish`, 'reason'), label: 'Finish without cash' },
         ],
       },
       {

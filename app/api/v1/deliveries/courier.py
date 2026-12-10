@@ -127,7 +127,7 @@ def finish_my_route(
     DeliveryRouteRunService(db).finish(route_id, current_user)
     return SuccessResponse(
         message=DeliveryRouteRunMessages.FINISHED,
-        data=CourierService(db).get_route(route_id, current_user),
+        data=CourierService(db).finished_route(route_id),
     )
 
 
@@ -209,9 +209,7 @@ def list_my_delivery_offers(
     )
 
 
-@router.post(
-    "/offers/{request_id}/accept", response_model=SuccessResponse[CourierRequestRead]
-)
+@router.post("/offers/{request_id}/accept", response_model=SuccessResponse[CourierRequestRead])
 def accept_my_delivery_offer(
     request_id: UUID, db: DbSessionDep, current_user: DeliveryPartnerDep
 ) -> SuccessResponse[CourierRequestRead]:
