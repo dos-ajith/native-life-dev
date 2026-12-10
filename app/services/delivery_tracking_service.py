@@ -17,7 +17,6 @@ from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.spatial import point_from_coordinates
-from app.services.deal_expiry_service import deal_clock_now
 from app.services.live_location_store import (
     LiveLocationStore,
     LivePoint,
@@ -141,7 +140,7 @@ class DeliveryTrackingService:
             )
         orders = [
             order
-            for request in self._requests.list_accepted_stops(route_id, deal_clock_now().date())
+            for request in self._requests.list_accepted_stops(route_id, run.run_date)
             if (order := self._orders.get(request.order_id)) is not None
         ]
         recipients = tuple(
