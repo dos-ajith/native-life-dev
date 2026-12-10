@@ -231,3 +231,41 @@ Each has `errors: [{"field": "documents[<key>]", "code": "..."}]` so the app can
 | Show the role picker and Documents step | `GET /account-roles` | nothing extra |
 | Submit the chosen role | `PUT /users/me/account-role` | `role_id` and `documents[<key>]` files; check `formats`, `max_size_mb`, `max_files` and `required` before sending |
 | Re-upload after rejection | `PUT /users/me/account-role/verification/document` | only the `documents[<key>]` files being replaced |
+
+## Single-device sign-in
+
+An app account can be signed in on only one device at a time. Admin (web panel) accounts are not affected.
+
+### Endpoint changes
+
+| Endpoint | Change |
+|---|---|
+| `POST /auth/login` | new optional body field `force_login` (boolean, default `false`) |
+| `POST /auth/phone/verify-otp` | same `force_login` field. The same OTP works for the forced retry |
+| `POST /auth/google/sign-in` | same `force_login` field. The same `id_token` works for the retry |
+
+Registration, `POST /auth/refresh` and the link endpoints are unchanged.
+
+### New error (HTTP 409)
+
+| `code` | Message | When |
+|---|---|---|
+| `active_on_another_device` | `Your account is signed in on another device. Continue to sign in here and sign out the other device.` | sign-in while another device is still signed in and `force_login` is not `true` |
+
+Body: `{"success": false, "message": "...", "errors": [{"code": "active_on_another_device"}]}`.
+
+### What happens on `force_login: true`
+
+- Every other session of the account is ended: its access and refresh tokens stop working (`401`).
+- Every FCM device token of the account is deleted, so the old device gets no more pushes.
+- The old device's open WebSocket is closed with code `4401` and reason `Signed in on another device`.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Sign-in returns 409 `active_on_another_device` | show the message with Continue and Cancel | nothing |
+| User taps Continue | repeat the same sign-in call | the same body plus `"force_login": true` |
+| After signing in | `POST /me/devices` | register this device's FCM token again (the force step deleted the old ones) |
+| Old device gets `401` and refresh fails, or the WebSocket closes with reason `Signed in on another device` | clear local tokens and go to sign-in | tell the user they were signed out because the account was used on another device |
+| User signs out | `DELETE /me/devices` with this device's token, then `POST /auth/logout` | so the next sign-in elsewhere is not asked to confirm |

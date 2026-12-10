@@ -41,7 +41,7 @@ class PhoneAuthService:
     def send_otp(self, phone: str, ip_address: str | None) -> PhoneOtpIssued:
         return self._otp.send(phone, ip_address)
 
-    def verify_otp(self, phone: str, otp: str) -> PhoneSignIn:
+    def verify_otp(self, phone: str, otp: str, force_login: bool = False) -> PhoneSignIn:
         self._otp.verify(phone, otp)
         user = self._users.get_by_verified_phone(phone)
         if user is None:
@@ -51,7 +51,7 @@ class PhoneAuthService:
         if user.status != UserStatus.ACTIVE:
             self._db.commit()
             raise AuthorizationError(AuthMessages.ACCOUNT_INACTIVE)
-        return PhoneSignIn(user=user, session=self._sessions.issue(user))
+        return PhoneSignIn(user=user, session=self._sessions.sign_in(user, force_login))
 
     def register(self, details: RegistrationDetails) -> tuple[IssuedSession, User]:
         claims = parse_registration_token(

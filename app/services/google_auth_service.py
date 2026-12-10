@@ -48,14 +48,14 @@ class GoogleAuthService:
         self._sessions = SessionTokenService(db, settings)
         self._activity_logs = ActivityLogService(db)
 
-    def sign_in(self, id_token: str) -> GoogleSignIn:
+    def sign_in(self, id_token: str, force_login: bool = False) -> GoogleSignIn:
         google = self._verify(id_token)
         linked = self._identities.get(AuthProvider.GOOGLE, google.subject)
         if linked is not None:
             user = self._users.get_by_id(linked.user_id)
             if user is None or user.status != UserStatus.ACTIVE:
                 raise AuthorizationError(AuthMessages.ACCOUNT_INACTIVE)
-            return GoogleSignIn(user=user, session=self._sessions.issue(user))
+            return GoogleSignIn(user=user, session=self._sessions.sign_in(user, force_login))
         email = self._require_unclaimed_email(google)
         token = create_registration_token(
             RegistrationTokenType.GOOGLE,

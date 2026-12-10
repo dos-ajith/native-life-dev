@@ -43,12 +43,12 @@ class RealtimePublisher:
         except Exception:
             logger.exception("Failed to publish %s to user %s", event.type, user_id)
 
-    def disconnect_token(self, token_id: UUID) -> None:
+    def disconnect_token(
+        self, token_id: UUID, reason: str = RealtimeMessages.TOKEN_REVOKED
+    ) -> None:
         try:
             self._schedule(
-                lambda: self._manager.close_token(
-                    token_id, CloseCode.UNAUTHENTICATED, RealtimeMessages.TOKEN_REVOKED
-                ),
+                lambda: self._manager.close_token(token_id, CloseCode.UNAUTHENTICATED, reason),
                 f"disconnect token {token_id}",
             )
         except Exception:

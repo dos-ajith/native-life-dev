@@ -14,6 +14,7 @@ from app.schemas.auth import AuthenticatedResult, CompleteRegistrationRequest
 from app.schemas.google_auth import (
     GoogleIdTokenRequest,
     GoogleRegistrationRequiredResult,
+    GoogleSignInRequest,
     GoogleSignInResult,
     LinkedIdentityRead,
 )
@@ -26,12 +27,14 @@ router = APIRouter(prefix="/auth/google", tags=[ApiTag.AUTH_GOOGLE])
 
 @router.post("/sign-in", response_model=SuccessResponse[GoogleSignInResult])
 def sign_in(
-    payload: GoogleIdTokenRequest,
+    payload: GoogleSignInRequest,
     db: DbSessionDep,
     settings: SettingsDep,
     verifier: GoogleTokenVerifierDep,
 ) -> SuccessResponse[AuthenticatedResult | GoogleRegistrationRequiredResult]:
-    outcome = GoogleAuthService(db, settings, verifier).sign_in(payload.id_token)
+    outcome = GoogleAuthService(db, settings, verifier).sign_in(
+        payload.id_token, payload.force_login
+    )
     if outcome.session is not None and outcome.user is not None:
         return SuccessResponse(
             message=AuthMessages.LOGIN_SUCCESSFUL,

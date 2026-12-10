@@ -16,6 +16,10 @@ class GoogleIdTokenRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=MAX_OPAQUE_TOKEN_LENGTH)
 
 
+class GoogleSignInRequest(GoogleIdTokenRequest):
+    force_login: bool = False
+
+
 class GoogleRegistrationRequiredResult(RegistrationRequiredResult):
     email: str
     first_name: str | None

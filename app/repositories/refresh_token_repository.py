@@ -29,6 +29,20 @@ class RefreshTokenRepository:
             .values(revoked_at=app_now())
         )
 
+    def has_active_for_user(self, user_id: UUID) -> bool:
+        return (
+            self._db.scalar(
+                select(RefreshToken.id)
+                .where(
+                    RefreshToken.user_id == user_id,
+                    RefreshToken.revoked_at.is_(None),
+                    RefreshToken.expires_at > app_now(),
+                )
+                .limit(1)
+            )
+            is not None
+        )
+
     def revoke_all_for_user(self, user_id: UUID) -> list[UUID]:
         return list(
             self._db.scalars(

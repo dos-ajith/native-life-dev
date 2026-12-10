@@ -34,7 +34,9 @@ router = APIRouter(prefix="/auth", tags=[ApiTag.AUTH_EMAIL])
 def login(
     payload: LoginRequest, db: DbSessionDep, settings: SettingsDep
 ) -> SuccessResponse[TokenResponse]:
-    session, user = AuthService(db, settings).authenticate(payload.email, payload.password)
+    session, user = AuthService(db, settings).authenticate(
+        payload.email, payload.password, payload.force_login
+    )
     return SuccessResponse(
         message=AuthMessages.LOGIN_SUCCESSFUL, data=token_response(session, user, db)
     )

@@ -2,6 +2,10 @@ class AuthMessages:
     LOGIN_SUCCESSFUL = "Login successful"
     PROFILE_RETRIEVED = "User profile retrieved"
     LOGGED_OUT = "Logged out"
+    ACTIVE_ON_ANOTHER_DEVICE = (
+        "Your account is signed in on another device. "
+        "Continue to sign in here and sign out the other device."
+    )
     INVALID_CREDENTIALS = "Invalid email or password"
     ACCOUNT_INACTIVE = "Account is not active"
     EMAIL_NOT_VERIFIED = "Please verify your email before logging in"
@@ -1008,6 +1012,7 @@ class RealtimeMessages:
     INVALID_MESSAGE = "Invalid message"
     SERVER_SHUTDOWN = "Server shutting down"
     TOKEN_REVOKED = "Token revoked"
+    SIGNED_IN_ELSEWHERE = "Signed in on another device"
 
 
 class LiveLocationMessages:

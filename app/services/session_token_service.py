@@ -15,6 +15,7 @@ from app.models.user import User, UserStatus
 from app.repositories.active_token_repository import ActiveTokenRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.user_repository import UserRepository
+from app.services.single_device_service import SingleDeviceService
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,13 @@ class SessionTokenService:
         self._active_tokens = ActiveTokenRepository(db)
         self._refresh_tokens = RefreshTokenRepository(db)
         self._users = UserRepository(db)
+        self._single_device = SingleDeviceService(db)
+
+    def sign_in(self, user: User, force_login: bool) -> IssuedSession:
+        revoked = self._single_device.claim(user, force_login)
+        session = self.issue(user)
+        self._single_device.disconnect(revoked)
+        return session
 
     def issue(self, user: User) -> IssuedSession:
         access = create_access_token(user.id, self._settings)

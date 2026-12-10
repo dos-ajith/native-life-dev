@@ -48,6 +48,17 @@ class DeviceTokenRepository:
             )
         )
 
+    def delete_all_for_user(self, user_id: UUID) -> int:
+        return len(
+            list(
+                self._db.scalars(
+                    delete(DeviceToken)
+                    .where(DeviceToken.user_id == user_id)
+                    .returning(DeviceToken.id)
+                )
+            )
+        )
+
     def delete_by_tokens(self, tokens: Sequence[str]) -> None:
         if not tokens:
             return

@@ -26,7 +26,9 @@ class AuthService:
         self._active_tokens = ActiveTokenRepository(db)
         self._sessions = SessionTokenService(db, settings)
 
-    def authenticate(self, email: str, password: str) -> tuple[IssuedSession, User]:
+    def authenticate(
+        self, email: str, password: str, force_login: bool = False
+    ) -> tuple[IssuedSession, User]:
         user = self._users.get_by_email(email)
         if user is None or not verify_password(password, user.password_hash):
             raise AuthenticationError(AuthMessages.INVALID_CREDENTIALS)
@@ -34,7 +36,7 @@ class AuthService:
             raise AuthenticationError(AuthMessages.EMAIL_NOT_VERIFIED)
         if user.status != UserStatus.ACTIVE:
             raise AuthenticationError(AuthMessages.ACCOUNT_INACTIVE)
-        return self._sessions.issue(user), user
+        return self._sessions.sign_in(user, force_login), user
 
     def refresh(self, refresh_token: str) -> tuple[IssuedSession, User]:
         return self._sessions.rotate(refresh_token)

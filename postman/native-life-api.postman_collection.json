@@ -555,7 +555,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"email\": \"dev@nativelife.com\",\n  \"password\": \"Password123!\"\n}"
+                      "raw": "{\n  \"email\": \"dev@nativelife.com\",\n  \"password\": \"Password123!\",\n  \"force_login\": false\n}"
                     },
                     "url": {
                       "raw": "{{base_url}}/auth/login",
@@ -567,7 +567,7 @@
                         "login"
                       ]
                     },
-                    "description": "Authenticates with email and password, returns an access token (30 min) and a refresh token (rotated on every refresh).\n\n**Body**\n- `email` (string, required) — registered account email\n- `password` (string, required)"
+                    "description": "Authenticates with email and password, returns an access token (30 min) and a refresh token (rotated on every refresh).\n\n409 `active_on_another_device` (individual accounts only): the account is signed in on another device. Ask the user, then resend with `force_login: true` to sign out the other device and clear its push tokens.\n\n**Body**\n- `email` (string, required) — registered account email\n- `password` (string, required)\n- `force_login` (boolean, optional, default false)"
                   }
                 },
                 {
@@ -717,7 +717,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"otp\": \"123456\"\n}"
+                      "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"otp\": \"123456\",\n  \"force_login\": false\n}"
                     },
                     "url": {
                       "raw": "{{base_url}}/auth/phone/verify-otp",
@@ -730,7 +730,7 @@
                         "verify-otp"
                       ]
                     },
-                    "description": "Verifies the code. `data.status` is `authenticated` (tokens + user, for a verified number that belongs to an active account) or `registration_required` (`registration_token`, valid 15 min, for Register). 422 `otp_invalid` / `otp_attempts_exceeded`; 403 if the account is inactive.\n\n**Body**\n- `phone` (string, required)\n- `otp` (string, required)"
+                    "description": "Verifies the code. `data.status` is `authenticated` (tokens + user, for a verified number that belongs to an active account) or `registration_required` (`registration_token`, valid 15 min, for Register). 422 `otp_invalid` / `otp_attempts_exceeded`; 403 if the account is inactive.\n\n409 `active_on_another_device` (individual accounts only): the account is signed in on another device. Ask the user, then resend with `force_login: true` to sign out the other device and clear its push tokens. The same code works for the retry.\n\n**Body**\n- `phone` (string, required)\n- `otp` (string, required)\n- `force_login` (boolean, optional, default false)"
                   },
                   "event": [
                     {
@@ -879,7 +879,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"id_token\": \"{{google_id_token}}\"\n}"
+                      "raw": "{\n  \"id_token\": \"{{google_id_token}}\",\n  \"force_login\": false\n}"
                     },
                     "url": {
                       "raw": "{{base_url}}/auth/google/sign-in",
@@ -892,7 +892,7 @@
                         "sign-in"
                       ]
                     },
-                    "description": "Exchanges a Google ID token from the native Google Sign-In SDK. `data.status` is `authenticated` (identity already linked) or `registration_required` (`registration_token` plus `email`, `first_name`, `last_name` to prefill). 401 `google_token_invalid`; 422 `google_email_not_verified`; 409 `account_exists_sign_in_to_link` (email belongs to an existing account: sign in with it, then Link Google); 403 inactive account; 503 `google_unavailable`.\n\n**Body**\n- `id_token` (string, required)"
+                    "description": "Exchanges a Google ID token from the native Google Sign-In SDK. `data.status` is `authenticated` (identity already linked) or `registration_required` (`registration_token` plus `email`, `first_name`, `last_name` to prefill). 401 `google_token_invalid`; 422 `google_email_not_verified`; 409 `account_exists_sign_in_to_link` (email belongs to an existing account: sign in with it, then Link Google); 403 inactive account; 503 `google_unavailable`.\n\n409 `active_on_another_device` (individual accounts only): the account is signed in on another device. Ask the user, then resend with `force_login: true` to sign out the other device and clear its push tokens. The same ID token can be reused for the retry.\n\n**Body**\n- `id_token` (string, required)\n- `force_login` (boolean, optional, default false)"
                   },
                   "event": [
                     {

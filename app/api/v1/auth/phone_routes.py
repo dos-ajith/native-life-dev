@@ -60,7 +60,9 @@ def verify_otp(
     settings: SettingsDep,
     sms_provider: SmsProviderDep,
 ) -> SuccessResponse[AuthenticatedResult | PhoneRegistrationRequiredResult]:
-    outcome = PhoneAuthService(db, settings, sms_provider).verify_otp(payload.phone, payload.otp)
+    outcome = PhoneAuthService(db, settings, sms_provider).verify_otp(
+        payload.phone, payload.otp, payload.force_login
+    )
     if outcome.session is not None and outcome.user is not None:
         return SuccessResponse(
             message=AuthMessages.LOGIN_SUCCESSFUL,

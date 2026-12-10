@@ -22,6 +22,7 @@ class PhoneOtpSent(BaseModel):
 class PhoneOtpVerifyRequest(BaseModel):
     phone: MobileNumberStr
     otp: str = Field(pattern=OTP_PATTERN)
+    force_login: bool = False
 
 
 class PhoneRegistrationRequiredResult(RegistrationRequiredResult):

@@ -445,6 +445,14 @@ function verifyScreen(emailValue) {
   ));
 }
 
+async function signInHere(send) {
+  const res = await send(false);
+  const elsewhere = res.status === 409 && (res.errors || []).some((error) => error.code === 'active_on_another_device');
+  if (!elsewhere) return res;
+  if (!window.confirm(`${res.message}\n\nSign in here?`)) return { ok: false, status: 0, message: 'Stayed signed out here; the other device is still signed in.', errors: [] };
+  return send(true);
+}
+
 function loginScreen() {
   const email = field('Email', 'email', store.email);
   const password = field('Password', 'password');
@@ -452,7 +460,7 @@ function loginScreen() {
     [email, password],
     'Log in',
     async () => {
-      const res = await api('POST', '/auth/login', { auth: false, json: { email: email.input.value, password: password.input.value } });
+      const res = await signInHere((force_login) => api('POST', '/auth/login', { auth: false, json: { email: email.input.value, password: password.input.value, force_login } }));
       if (!res.ok) return errorText(res);
       store.email = email.input.value;
       saveTokens(res.data);
@@ -529,7 +537,7 @@ function phoneScreen(step, context = {}) {
       [otp],
       'Verify',
       async () => {
-        const res = await api('POST', '/auth/phone/verify-otp', { auth: false, json: { phone: context.phone, otp: otp.input.value } });
+        const res = await signInHere((force_login) => api('POST', '/auth/phone/verify-otp', { auth: false, json: { phone: context.phone, otp: otp.input.value, force_login } }));
         if (!res.ok) return errorText(res);
         if (res.data.access_token) {
           saveTokens(res.data);
