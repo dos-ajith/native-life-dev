@@ -57,6 +57,7 @@ class DeliveryPlan:
     window_start: time | None = None
     window_end: time | None = None
     expires_at: datetime | None = None
+    distance_km: Decimal | None = None
 
 
 def expected_delivery_fields(plan: DeliveryPlan) -> dict[str, Any]:
@@ -175,4 +176,5 @@ class DeliveryPlanService:
             promoter_id=promoter_id,
             delivery_date=now.date(),
             expires_at=now,
+            distance_km=quote.distance_km,
         )

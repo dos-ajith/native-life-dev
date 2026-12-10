@@ -10,6 +10,7 @@ from app.services.delivery_partner_settings_service import (
     AMOUNT_STEP,
     DeliveryPartnerSettingsService,
 )
+from app.services.distance import rounded_km
 from app.services.pickup_point import PickupPoint
 
 
@@ -35,6 +36,6 @@ class InstantQuoteService:
         )
         if distance > settings.service_radius_km:
             raise BusinessRuleError(DeliveryMessages.INSTANT_TOO_FAR)
-        distance_km = Decimal(str(distance)).quantize(AMOUNT_STEP, ROUND_HALF_UP)
+        distance_km = rounded_km(distance)
         fee = (distance_km * settings.rate_per_km).quantize(AMOUNT_STEP, ROUND_HALF_UP)
         return InstantQuote(distance_km=distance_km, fee=fee)

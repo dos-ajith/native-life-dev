@@ -1349,6 +1349,7 @@ Table delivery_route_runs {
   finished_at timestamp
   finish_overridden_by_id uuid
   finish_override_reason text
+  distance_km numeric(8,2)
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
@@ -1451,6 +1452,7 @@ Table delivery_requests {
   returned_at timestamp
   pickup_code_version smallint [not null, default: `0`]
   pickup_code_attempts smallint [not null, default: `0`]
+  distance_km numeric(8,2)
 
   indexes {
     order_id [name: "uq_delivery_requests_one_active_per_order", unique]

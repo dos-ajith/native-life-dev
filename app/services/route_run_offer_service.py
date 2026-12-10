@@ -18,6 +18,7 @@ from app.repositories.partner_availability_repository import PartnerAvailability
 from app.schemas.courier import CourierRunOfferRead
 from app.schemas.delivery_route import GeoPoint
 from app.services.activity_log_service import ActivityLogService
+from app.services.distance import rounded_km
 from app.services.notification_service import NotificationService
 from app.services.offer_service import OfferService
 from app.services.route_run_search import ENTITY_TYPE, KIND, RouteRunSearch
@@ -101,6 +102,7 @@ class RouteRunOfferService:
             start=GeoPoint(latitude=route.start_latitude, longitude=route.start_longitude),
             end=GeoPoint(latitude=route.end_latitude, longitude=route.end_longitude),
             stop_count=len(self._requests.list_accepted_stops(route.id, run.run_date)),
+            distance_km=rounded_km(self._routes.length_km(route.id)),
             offered_at=offer.offered_at,
             expires_at=offer.expires_at,
         )

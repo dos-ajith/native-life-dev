@@ -20,7 +20,7 @@ from app.repositories.partner_availability_repository import PartnerAvailability
 from app.schemas.courier import CourierOfferRead
 from app.schemas.delivery_route import GeoPoint
 from app.services.activity_log_service import ActivityLogService
-from app.services.delivery_partner_settings_service import AMOUNT_STEP
+from app.services.distance import rounded_km
 from app.services.escalation_service import EscalationService
 from app.services.instant_delivery_search import KIND, InstantDeliverySearch
 from app.services.notification_service import NotificationService
@@ -148,9 +148,13 @@ class InstantJobService:
         latitude, longitude = order.shipping_latitude, order.shipping_longitude
         if pickup is None or latitude is None or longitude is None:
             return None
-        distance = self._requests.distance_km(
-            (pickup.latitude, pickup.longitude), (latitude, longitude)
-        )
+        distance = request.distance_km
+        if distance is None:
+            distance = rounded_km(
+                self._requests.distance_km(
+                    (pickup.latitude, pickup.longitude), (latitude, longitude)
+                )
+            )
         return CourierOfferRead(
             request_id=request.id,
             order_number=order.order_number,
@@ -159,7 +163,7 @@ class InstantJobService:
             pickup=GeoPoint(latitude=pickup.latitude, longitude=pickup.longitude),
             shipping_address=order.shipping_address,
             destination=GeoPoint(latitude=latitude, longitude=longitude),
-            distance_km=Decimal(str(distance)).quantize(AMOUNT_STEP),
+            distance_km=distance,
             delivery_fee=order.delivery_fee,
             payment_method=order.payment_method,
             amount_to_collect=(
@@ -178,9 +182,7 @@ class InstantJobService:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         return order
 
-    def _log(
-        self, request: DeliveryRequest, order: Order, actor: User, action: str
-    ) -> None:
+    def _log(self, request: DeliveryRequest, order: Order, actor: User, action: str) -> None:
         self._activity_logs.log(
             actor=actor,
             action=action,

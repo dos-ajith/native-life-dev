@@ -109,6 +109,7 @@ class DeliveryRequestService:
             route_id=plan.route_id,
             promoter_id=None if plan.option == DeliveryOption.INSTANT else plan.promoter_id,
             expires_at=plan.expires_at,
+            distance_km=plan.distance_km,
         )
         if hold:
             request.status = DeliveryRequestStatus.AWAITING_PAYMENT
@@ -230,7 +231,7 @@ class DeliveryRequestService:
         ):
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_CLOSED)
         if previous.option == DeliveryOption.INSTANT:
-            return self._search_again(order, actor)
+            return self._search_again(order, previous, actor)
         plan = self._plans.plan(
             previous.option,
             DeliveryTarget.from_order(order),
@@ -264,13 +265,16 @@ class DeliveryRequestService:
             updated_at=availability.location_updated_at,
         )
 
-    def _search_again(self, order: Order, actor: User) -> DeliveryRequestRead:
+    def _search_again(
+        self, order: Order, previous: DeliveryRequest, actor: User
+    ) -> DeliveryRequestRead:
         now = deal_clock_now()
         plan = DeliveryPlan(
             option=DeliveryOption.INSTANT,
             fee=order.delivery_fee,
             delivery_date=now.date(),
             expires_at=now,
+            distance_km=previous.distance_km,
         )
         order.expected_delivery_date = now.date()
         request = self.create(order, plan)

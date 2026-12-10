@@ -1,12 +1,14 @@
 import enum
 from datetime import date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import Enum, ForeignKey, Index, Text, text
+from sqlalchemy import Enum, ForeignKey, Index, Numeric, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.delivery_request import DISTANCE_KM_PRECISION, DISTANCE_KM_SCALE
 from app.models.delivery_vehicle import DeliveryVehicle
 
 if TYPE_CHECKING:
@@ -64,6 +66,9 @@ class DeliveryRouteRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
     finish_override_reason: Mapped[str | None] = mapped_column(Text(), default=None)
+    distance_km: Mapped[Decimal | None] = mapped_column(
+        Numeric(DISTANCE_KM_PRECISION, DISTANCE_KM_SCALE), default=None
+    )
 
     vehicle: Mapped[DeliveryVehicle | None] = relationship()
     courier: Mapped["User | None"] = relationship(foreign_keys=[courier_id])

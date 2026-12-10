@@ -108,6 +108,7 @@ class CourierRequestService:
             amount_to_collect=amount_to_collect(order, request),
             currency=order.currency,
             cash_collected_amount=request.cash_collected_amount,
+            distance_km=request.distance_km,
             attempt_count=request.attempt_count,
             attempts=[
                 DeliveryAttemptRead.of(attempt)

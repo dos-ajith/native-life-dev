@@ -522,7 +522,11 @@ Base `/api/v1`, Bearer token. A run starts with the vehicle the partner accepted
 
 | HTTP | Message |
 |---|---|
+| 422 | `This route is not running` (finish; checked first) |
+| 422 | `Deliver or mark every stop as failed before finishing the route` (finish; checked before cash) |
 | 422 | `Hand the cash collected on this run to the Promoter before finishing the route` (finish) |
+
+All three are `422`; tell them apart by `message`.
 
 ### Notifications
 
@@ -538,3 +542,27 @@ Base `/api/v1`, Bearer token. A run starts with the vehicle the partner accepted
 | Promoter opens a run whose partner holds cash | offer Receive, calling `POST /me/delivery-cash/handovers` with that partner and amount |
 | After finish | leave the route screen; a finished run's route is no longer in the partner's routes |
 | `finish_override_reason` is set | show "Finished by an admin" with the reason, and that the cash is still owed |
+
+## DP-15: Distance in km
+
+Base `/api/v1`, Bearer token. Distances are in km with two decimals, sent as a string (for example `"3.40"`). A route run's distance is the route length from start to end. An instant delivery's distance is pickup to drop, fixed at checkout from the same figure that set the fee.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/courier/run-offers` | new `distance_km` on each offer: the route length now (never `null`) |
+| Run object (`run`, `active_run`) | new `distance_km`: the route length stored when the run started; `null` before it starts and for runs started before this change |
+| `GET /me/courier/requests`, `GET /me/courier/requests/{request_id}` | new `distance_km`: pickup to drop for instant deliveries; `null` for route stops and for requests made before this change |
+| `GET /me/courier/offers` | `distance_km` unchanged in shape; it is now the checkout figure, so it matches the fee |
+
+### Errors
+
+None new.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Showing a run offer, a run or an instant job | show `distance_km` with "km"; hide it when it is `null` |
+| Doing maths with it | parse the string as a decimal, not a float |

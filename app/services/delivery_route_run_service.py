@@ -14,6 +14,7 @@ from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_expiry_service import deal_clock_now
+from app.services.distance import rounded_km
 from app.services.live_location_store import LiveLocationStore, get_live_location_store
 
 ENTITY_TYPE = "delivery_route_run"
@@ -51,6 +52,7 @@ class DeliveryRouteRunService:
             raise BusinessRuleError(DeliveryRouteRunMessages.NO_OPEN_STOPS)
         run.status = RouteRunStatus.RUNNING
         run.started_at = now
+        run.distance_km = rounded_km(self._routes.length_km(route.id))
         self._db.commit()
         self._log(actor, ActivityAction.DELIVERY_ROUTE_RUN_STARTED, run)
         return run

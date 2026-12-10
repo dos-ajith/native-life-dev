@@ -90,6 +90,7 @@ class CourierRequestRead(BaseReadSchema):
     pickup: GeoPoint | None = None
     pickup_code: str | None = None
     picked_up_at: datetime | None = None
+    distance_km: Decimal | None = None
     return_pending: bool = False
     returned_at: datetime | None = None
 
@@ -183,6 +184,7 @@ class RouteRunRead(BaseReadSchema):
     vehicle: DeliveryVehicleRead | None
     partner: RunPartnerRead | None
     finish_override_reason: str | None = None
+    distance_km: Decimal | None = None
 
     @classmethod
     def of(cls, run: "DeliveryRouteRun") -> "RouteRunRead":
@@ -194,6 +196,7 @@ class RouteRunRead(BaseReadSchema):
             started_at=run.started_at,
             finished_at=run.finished_at,
             finish_override_reason=run.finish_override_reason,
+            distance_km=run.distance_km,
             vehicle=(
                 DeliveryVehicleRead.model_validate(run.vehicle) if run.vehicle is not None else None
             ),
@@ -218,6 +221,7 @@ class CourierRunOfferRead(BaseReadSchema):
     start: GeoPoint
     end: GeoPoint
     stop_count: int
+    distance_km: Decimal
     offered_at: datetime
     expires_at: datetime
 

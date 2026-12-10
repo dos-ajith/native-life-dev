@@ -6369,14 +6369,18 @@ function startLocationSharing(routeId) {
   }, (error) => setTrackingStatus(`Location error: ${error.message}`, true), { enableHighAccuracy: true, maximumAge: 0 });
 }
 
+function kmText(distanceKm) {
+  return distanceKm != null ? ` · ${distanceKm} km` : '';
+}
+
 function runStatusText(run) {
   if (!run) return 'No run';
-  if (run.status === 'running') return `Running since ${formatDate(run.started_at)}`;
+  if (run.status === 'running') return `Running since ${formatDate(run.started_at)}${kmText(run.distance_km)}`;
   if (run.status === 'assigned') return `Run ${run.run_date} accepted, not started`;
   if (run.status === 'offering') return `Run ${run.run_date}: offered to a Delivery Partner`;
   if (run.status === 'unassigned') return `Run ${run.run_date}: nobody accepted`;
   if (run.finish_override_reason) return `Run ${run.run_date}: finished by an admin (${run.finish_override_reason}); cash still to be handed over`;
-  return `Run ${run.run_date}: ${run.status}`;
+  return `Run ${run.run_date}: ${run.status}${kmText(run.distance_km)}`;
 }
 
 function courierRouteCard(route, onBack) {
@@ -6503,7 +6507,7 @@ async function courierOffers(box) {
     else reload();
   };
   const runCards = (runRes.ok ? runRes.data : []).map((offer) => h('div', { className: 'card stack' },
-    h('strong', { textContent: `Route run: ${offer.route_name} · ${offer.stop_count} stop${offer.stop_count === 1 ? '' : 's'} · ${offer.run_date}` }),
+    h('strong', { textContent: `Route run: ${offer.route_name} · ${offer.stop_count} stop${offer.stop_count === 1 ? '' : 's'} · ${offer.distance_km} km · ${offer.run_date}` }),
     h('div', { className: 'meta', textContent: `${offer.village_name} · start ${offer.start.latitude}, ${offer.start.longitude}` }),
     h('div', { className: 'hint', textContent: `Answer before ${formatDate(offer.expires_at)}` }),
     h('div', { className: 'row' },
@@ -6701,7 +6705,7 @@ function courierRunPanel(route, reload, onFinished) {
   }, onFinished);
   const run = route.active_run;
   return h('div', { className: 'card stack' },
-    h('strong', { textContent: `Running since ${formatDate(run.started_at)}` }),
+    h('strong', { textContent: `Running since ${formatDate(run.started_at)}${kmText(run.distance_km)}` }),
     h('div', { className: 'meta', textContent: `Run date ${run.run_date}${run.vehicle ? ` · ${run.vehicle.name} (${run.vehicle.vehicle_type})` : ''}` }),
     courierLocationPanel(route),
     h('div', { className: 'hint', textContent: 'Finish the route once every stop is delivered or marked failed and the Promoter has recorded receiving the cash you collected on this run.' }),
@@ -6944,7 +6948,7 @@ async function courierRequestScreen(requestId, notice = '', onBack = () => couri
   const openRoute = () => courierRouteScreen(request.route_id, reopen);
   box.append(h('div', { className: 'card' },
     h('strong', { textContent: `${request.stop_number ? `Stop ${request.stop_number}/${request.stop_count} · ` : ''}${request.order_number} · ${request.customer_name}` }),
-    h('div', { className: 'meta', textContent: `${request.status} · ${DELIVERY_OPTION_LABELS[request.option] || request.option} · ${request.delivery_date}` }),
+    h('div', { className: 'meta', textContent: `${request.status} · ${DELIVERY_OPTION_LABELS[request.option] || request.option} · ${request.delivery_date}${kmText(request.distance_km)}` }),
     courierAmountLine(request),
     h('div', { className: 'meta', textContent: request.route_name ? `Route: ${request.route_name}` : '' }),
     h('div', { className: 'meta', textContent: request.customer_phone ? `Customer phone: ${request.customer_phone}` : '' }),

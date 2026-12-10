@@ -11,6 +11,8 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.order import LINE_TOTAL_PRECISION, PRICE_SCALE, DeliveryOption
 
 PROOF_PATH_LENGTH = 512
+DISTANCE_KM_PRECISION = 8
+DISTANCE_KM_SCALE = 2
 
 
 class DeliveryRequestStatus(enum.StrEnum):
@@ -111,6 +113,9 @@ class DeliveryRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     cash_handover_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("delivery_cash_handovers.id", ondelete="SET NULL"), default=None
+    )
+    distance_km: Mapped[Decimal | None] = mapped_column(
+        Numeric(DISTANCE_KM_PRECISION, DISTANCE_KM_SCALE), default=None
     )
 
     @property

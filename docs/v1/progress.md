@@ -4,9 +4,9 @@ Last updated: 2026-12-10
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 31 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 3, Delivery Partner. **Done:** 32 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** DP-15, distance in km.
+**Next:** DP-16, pay per km.
 
 ## By role
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 14 | In progress |
+| 3 | Delivery Partner | 18 | 15 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -65,7 +65,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-12 | Automatic stops | Done |
 | DP-13 | Route run offers | Done |
 | DP-14 | Run flow | Done |
-| DP-15 | Distance in km | Not started |
+| DP-15 | Distance in km | Done |
 | DP-16 | Pay per km | Not started |
 | DP-17 | Dues and limits | Not started |
 | DP-18 | Remove the Delivery Team | Not started |
@@ -178,3 +178,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-09 | Role management module (outside the role steps; overlaps NA-3 and SA-3): Q43 to Q46 answered; admins list, search and filter users and upgrade or downgrade a role directly (`/admin/role-management/users`), the user is notified (`role_upgraded`, `role_downgraded`), and four `role_management.*` permissions let any role run it. Tested and run through the flow tester; migration `c1d7e3a9f5b2` (two notification types) applied to the local database and checked against `schema.dbml`. The Super Admin partner downgrade does not pay out; the final payout waits for DP-17. |
 | 2026-12-09 | DP-13 done: Q6 answered; the every-minute job creates the day's run `partner_run_offer_lead_minutes` before the Promoter's route start time (working days, route has accepted stops) and offers it to one ranked partner at a time (`route_run` offers, a pending run offer counts as busy). `GET /me/courier/run-offers`, accept and reject assign the run, with the vehicle the partner is online with; courier routes, stops, tracking, start and finish now read the run, not `route.courier_id`; the Promoter sees `run` with the partner and can retry with `POST /me/delivery-routes/{id}/run/retry` when nobody accepted; an unstarted run from an earlier day expires. Tested and run through the flow tester in a browser; migration `d5e1b8c3a7f9` applied to the local database and checked against `schema.dbml`, seed run. Unit and integration runs have the same failing names as before DP-13 (stale deal tests excluded, as for DP-1), and 9 more passes. DP-14 must settle Q2; start and finish already work from the assigned run. DP-15 and DP-16 can read the route length from the run's route; nobody is paid per run yet. |
 | 2026-12-10 | DP-14 done: Q2 answered (enforce, with an admin override). A partner cannot finish a run while COD cash collected on it (route, run date, delivered by them) is not received by the route's Promoter through the existing `POST /me/delivery-cash/handovers`. A Native Admin of the partner's village or a Super Admin (`delivery_partner.review`) lists such runs with `GET /admin/delivery-route-runs/awaiting-cash` and finishes one with `POST /admin/delivery-route-runs/{run_id}/finish` and a reason; the cash stays owed, the partner and Promoter get `delivery_run_finished_by_admin`, and the run shows `finish_override_reason`. Start already uses the run's vehicle since DP-13. Also fixed: a successful finish returned 404 because the response re-read the route through the open-run check. Migration `f3b9d2e7a4c1` applied to the local database and checked against `schema.dbml`. Tested and run through the flow tester in a browser; the full run has no new failing names (the 20 new names since PR-10 fail the same way at HEAD). `delivery_routes.courier_id` and `vehicle_id` are now unused and left for DP-18 to drop. |
+| 2026-12-10 | DP-15 done: an instant delivery request stores `distance_km` (pickup to drop) from the checkout quote that set the fee, and a re-request copies it; a route run stores the route length (start to end, or the path) when it starts. `distance_km` is on run offers (live route length), the run object and the partner's request list and detail; instant offers now show the stored figure. Migration `a4c8e1f6b2d9` applied to the local database and checked against `schema.dbml`. Tested and run through the flow tester in a browser; the full run has the same failing names as after DP-14. Requests and runs from before DP-15 have `distance_km` null and are not backfilled; DP-16 must handle that when paying per km. |

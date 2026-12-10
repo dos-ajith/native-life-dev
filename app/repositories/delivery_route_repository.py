@@ -8,7 +8,7 @@ from app.models.delivery_route import DeliveryRoute, coverage_path
 from app.models.delivery_settings import DeliverySettings
 from app.models.gis_village import GisVillage
 from app.models.user_has_role import user_has_roles
-from app.repositories.spatial import as_geography, point_from_coordinates
+from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 
 
 def _with_relations() -> list[ExecutableOption]:
@@ -36,6 +36,14 @@ class DeliveryRouteRepository:
             .order_by(DeliveryRoute.created_at)
         )
         return list(self._db.scalars(stmt))
+
+    def length_km(self, route_id: UUID) -> float:
+        meters = self._db.scalar(
+            select(func.ST_Length(as_geography(coverage_path()))).where(
+                DeliveryRoute.id == route_id
+            )
+        )
+        return float(meters or 0) / METERS_PER_KM
 
     def list_by_courier(self, courier_id: UUID) -> list[DeliveryRoute]:
         stmt = (
