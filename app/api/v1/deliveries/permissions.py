@@ -6,7 +6,7 @@ from app.api.deps import CurrentActiveUserDep
 from app.core.exceptions import AuthorizationError
 from app.core.messages import DeliveryMessages, DeliveryTeamMessages
 from app.models.user import User
-from app.services.promoter_team_scope import is_delivery_partner, is_verified_promoter
+from app.services.role_checks import is_delivery_partner, is_verified_promoter
 
 
 def require_verified_promoter(user: CurrentActiveUserDep) -> User:

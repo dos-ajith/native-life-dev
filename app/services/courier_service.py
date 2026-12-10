@@ -12,7 +12,6 @@ from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepos
 from app.repositories.user_repository import UserRepository
 from app.schemas.courier import (
     CourierProfileRead,
-    CourierPromoterRead,
     CourierRouteRead,
     RouteRunRead,
 )
@@ -35,7 +34,6 @@ class CourierService:
         self._runs = DeliveryRouteRunRepository(db)
 
     def profile(self, actor: User) -> CourierProfileRead:
-        promoter = self._users.get_by_id(actor.promoter_id) if actor.promoter_id else None
         open_runs = self._runs.open_for_courier(actor.id)
         vehicle = next((run.vehicle for run in open_runs if run.vehicle is not None), None)
         return CourierProfileRead(
@@ -44,17 +42,7 @@ class CourierService:
             last_name=actor.last_name,
             email=actor.email,
             phone=actor.phone,
-            promoter=(
-                CourierPromoterRead(
-                    id=promoter.id,
-                    name=f"{promoter.first_name} {promoter.last_name}",
-                    phone=promoter.phone,
-                )
-                if promoter is not None
-                else None
-            ),
             vehicle=DeliveryVehicleRead.model_validate(vehicle) if vehicle is not None else None,
-            courier_pay_per_delivery=actor.courier_pay_per_delivery,
         )
 
     def list_routes(self, actor: User) -> list[CourierRouteRead]:

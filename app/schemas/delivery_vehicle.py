@@ -68,8 +68,3 @@ class DeliveryVehicleReviewRead(OwnDeliveryVehicleRead):
 
 class DeliveryVehicleReject(BaseModel):
     rejection_reason: RejectionReason
-
-
-class TeamVehicleRead(DeliveryVehicleRead):
-    courier_id: UUID | None = None
-    courier_name: str | None = None

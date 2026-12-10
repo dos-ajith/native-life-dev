@@ -51,7 +51,6 @@ class ApiTag:
     BOOKINGS = "1.7 Orders · My Bookings"
     BUSINESS_BOOKINGS = "1.7 Orders · Business Bookings"
     PAYMENTS = "1.7 Orders · Payments"
-    DELIVERY_TEAM = "1.8 Delivery · Team"
     DELIVERY_VEHICLES = "1.8 Delivery · Vehicles"
     DELIVERY_ROUTES = "1.8 Delivery · Routes"
     DELIVERY_REQUESTS = "1.8 Delivery · Requests & Stops"

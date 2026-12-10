@@ -1,16 +1,14 @@
 import enum
 from datetime import date, datetime
-from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, Numeric, String, text
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.permissions import VERIFIED_ACCOUNT_ROLE_SLUGS
 from app.core.timezone import app_now
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
-from app.models.delivery_settings import FEE_PRECISION, FEE_SCALE
 from app.models.user_has_role import UserRoleAssignment, user_has_roles
 from app.utils.age import is_adult_on
 
@@ -99,12 +97,6 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     deleted_at: Mapped[datetime | None] = mapped_column(default=None)
     last_seen_at: Mapped[datetime | None] = mapped_column(default=None)
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    promoter_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), default=None
-    )
-    courier_pay_per_delivery: Mapped[Decimal | None] = mapped_column(
-        Numeric(FEE_PRECISION, FEE_SCALE), default=None
-    )
 
     roles: Mapped[list["Role"]] = relationship(secondary=user_has_roles, back_populates="users")
     role_assignments: Mapped[list[UserRoleAssignment]] = relationship(

@@ -541,17 +541,8 @@ class DeliveryMessages:
 
 
 class DeliveryTeamMessages:
-    CREATED = "Delivery team member added"
-    LIST_RETRIEVED = "Delivery team retrieved"
-    PROMOTERS_RETRIEVED = "Promoters retrieved"
-    PROMOTER_REQUIRED = "Choose a Promoter for this delivery team member"
-    PROMOTER_INVALID = "Choose a verified Promoter"
-    MEMBER_NOT_FOUND = "Delivery team member not found"
-    NOT_ALLOWED = "Only a verified Promoter can add members to their own delivery team"
-    ROLE_MISSING = "Delivery Partner role is not configured"
     COURIER_ONLY = "Only an approved Delivery Partner can use this"
-    PROFILE_RETRIEVED = "Delivery team profile retrieved"
-    PAY_UPDATED = "Courier pay per delivery updated"
+    PROFILE_RETRIEVED = "Delivery Partner profile retrieved"
     ROUTES_RETRIEVED = "Assigned routes retrieved"
     ROUTE_RETRIEVED = "Assigned route retrieved"
     SUMMARY_RETRIEVED = "Delivery summary retrieved"
@@ -572,8 +563,6 @@ class DeliveryVehicleMessages:
     INACTIVE = "This vehicle is deactivated; choose an active vehicle"
     NOT_VERIFIED_FOR_ACTIVATION = "A vehicle can be activated only after it is verified"
     IN_USE = "This vehicle is used by a route; deactivate it instead of deleting it"
-    NOT_COURIERS = "This vehicle does not belong to the route's courier"
-    TEAM_LIST_RETRIEVED = "Team vehicles retrieved"
     DOCUMENT_SAVED = "Vehicle document saved"
     DOCUMENT_NOT_FOUND = "Vehicle document not found"
     DOCUMENT_CONFLICT = "This document was just uploaded; reload the vehicle and try again"

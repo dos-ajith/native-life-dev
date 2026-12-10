@@ -47,7 +47,6 @@ from app.api.v1.deliveries import courier as delivery_courier_routes
 from app.api.v1.deliveries import customer as delivery_customer_routes
 from app.api.v1.deliveries import requests as delivery_request_routes
 from app.api.v1.deliveries import routes as delivery_route_routes
-from app.api.v1.deliveries import team as delivery_team_routes
 from app.api.v1.deliveries import tracking as delivery_tracking_routes
 from app.api.v1.deliveries import vehicles as delivery_vehicle_routes
 from app.api.v1.earnings import routes as earning_routes
@@ -179,7 +178,6 @@ api_router.include_router(deal_acceptance_routes.me_router)
 api_router.include_router(deal_acceptance_routes.accepted_router)
 api_router.include_router(promoter_location_routes.router)
 api_router.include_router(deal_delivery_routes.router)
-api_router.include_router(delivery_team_routes.router)
 api_router.include_router(delivery_vehicle_routes.router)
 api_router.include_router(delivery_vehicle_admin_routes.router)
 api_router.include_router(delivery_route_run_admin_routes.router)

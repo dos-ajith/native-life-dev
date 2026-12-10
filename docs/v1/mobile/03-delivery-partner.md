@@ -626,3 +626,27 @@ Sellers: on an instant cash order delivered by a partner, the seller's `/me/earn
 | Partner taps Pay | `POST /me/dues/pay`, open `payment_url`; on return refresh the statement (it updates after the payment webhook) |
 | `pending_payment` is not `null` | offer to reopen its `payment_url` instead of creating a new one |
 | Showing amounts | parse the strings as decimals |
+
+## DP-18: Remove the Delivery Team
+
+Base `/api/v1`, Bearer token. Promoters no longer have a delivery team. A Delivery Partner signs up through the role upgrade, adds their own vehicle and is matched by the platform. Delete any team screens in the app.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /delivery-team`, `GET /delivery-team`, `PUT /delivery-team/{member_id}/pay`, `GET /delivery-team/promoters`, `GET /delivery-team/vehicles` | **removed** (404) |
+| `GET /me/courier/profile` | `promoter` and `courier_pay_per_delivery` removed. `vehicle` is the vehicle on the partner's open run, or `null` |
+| `GET /delivery/eligible-routes`, `/delivery/eligible-routes/nearby`, `/delivery/eligible-routes/near-misses` | `vehicle_type` and `vehicle_name` removed (they were always `null` since routes stopped having a vehicle) |
+
+### Errors
+
+None new.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Promoter menus | remove "My delivery team", "Team vehicles" and courier pay screens |
+| Partner profile | stop reading `promoter` and `courier_pay_per_delivery`; show partner pay from the statement (`GET /me/courier/statement`) |
+| Buyer route options | stop reading `vehicle_type` and `vehicle_name` |

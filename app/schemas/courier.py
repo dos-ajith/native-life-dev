@@ -17,21 +17,13 @@ from app.schemas.delivery_route import DeliveryRouteRead, GeoPoint
 from app.schemas.delivery_vehicle import DeliveryVehicleRead
 
 
-class CourierPromoterRead(BaseModel):
-    id: UUID
-    name: str
-    phone: str | None
-
-
 class CourierProfileRead(BaseModel):
     id: UUID
     first_name: str
     last_name: str
     email: str | None
     phone: str | None
-    promoter: CourierPromoterRead | None
     vehicle: DeliveryVehicleRead | None
-    courier_pay_per_delivery: Decimal | None
 
 
 class CourierDateFilter(BaseModel):

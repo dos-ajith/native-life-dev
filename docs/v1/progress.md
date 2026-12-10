@@ -68,7 +68,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-15 | Distance in km | Done |
 | DP-16 | Pay per km | Done |
 | DP-17 | Dues and limits | Done |
-| DP-18 | Remove the Delivery Team | Not started |
+| DP-18 | Remove the Delivery Team | In progress |
 
 ## Step 4: [Business / Service Provider](04-business/tasks.md)
 

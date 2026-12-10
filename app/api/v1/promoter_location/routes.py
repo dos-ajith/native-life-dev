@@ -10,7 +10,7 @@ from app.models.user import User
 from app.schemas.promoter_location import PromoterLocationRead, PromoterLocationSave
 from app.schemas.response import SuccessResponse
 from app.services.promoter_location_service import PromoterLocationService
-from app.services.promoter_team_scope import is_verified_promoter
+from app.services.role_checks import is_verified_promoter
 
 router = APIRouter(prefix="/me/promoter-location", tags=[ApiTag.PROMOTER_LOCATION])
 

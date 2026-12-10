@@ -5996,7 +5996,7 @@ async function teamCashScreen(notice = '') {
   const handoverRange = dateRangeFilter(loadHandovers);
   courierFilter.onchange = loadHandovers;
   screenOf(
-    backBar('Team cash & handovers', () => homeScreen('profile')),
+    backBar('Route cash & handovers', () => homeScreen('profile')),
     h('div', { className: 'hint', textContent: 'Cash on delivery stays with the courier until you record that you received it here.' }),
     notice ? h('div', { className: 'hint', style: 'color:#1b5e20', textContent: notice }) : '',
     h('h3', { textContent: 'In hand with couriers', style: 'margin:12px 0 4px' }), inHand,
@@ -6006,8 +6006,8 @@ async function teamCashScreen(notice = '') {
     h('div', { className: 'row', style: 'margin:16px 0 4px' }, h('h3', { textContent: 'Handovers', style: 'margin:0' }), h('span', { className: 'fit' }, courierFilter)),
     h('div', { className: 'hint', textContent: 'Filters by the day you received the cash. Empty = all.' }),
     handoverRange.el, handovers);
-  const [res, team] = await Promise.all([api('GET', '/me/delivery-cash/in-hand'), api('GET', '/delivery-team')]);
-  if (team.ok) team.data.forEach((member) => courierFilter.append(h('option', { value: member.id, textContent: `${member.first_name} ${member.last_name}` })));
+  const res = await api('GET', '/me/delivery-cash/in-hand');
+  if (res.ok) res.data.couriers.filter((courier) => courier.courier_id).forEach((courier) => courierFilter.append(h('option', { value: courier.courier_id, textContent: courier.courier_name || courier.courier_id })));
   if (!res.ok) inHand.append(h('div', { className: 'err', textContent: errorText(res) }));
   else if (!res.data.couriers.length) inHand.append(h('div', { className: 'hint', textContent: 'No cash is waiting to be handed over.' }));
   else {
@@ -6017,23 +6017,6 @@ async function teamCashScreen(notice = '') {
   }
   await loadCollected();
   loadHandovers();
-}
-
-async function teamVehiclesScreen() {
-  const list = h('div', {});
-  screenOf(
-    backBar('Team vehicles', () => homeScreen('profile')),
-    h('div', { className: 'hint', textContent: 'Delivery team members add their own vehicles. You can only pick them when you build a route.' }),
-    list);
-  const res = await api('GET', '/delivery-team/vehicles');
-  if (!res.ok) {
-    list.append(h('div', { className: 'err', textContent: errorText(res) }));
-    return;
-  }
-  if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'No team vehicles yet. Ask your delivery team to add theirs.' }));
-  res.data.forEach((vehicle) => list.append(h('div', { className: 'card' },
-    h('strong', { textContent: vehicle.name }),
-    h('div', { className: 'meta', textContent: `${vehicle.vehicle_type} · ${vehicle.is_active ? 'active' : 'inactive'} · owner ${vehicle.courier_name}` }))));
 }
 
 function routePreviewScreen(route, onBack = myRoutesScreen, deliveryDate = '') {
@@ -6208,113 +6191,12 @@ async function routeCreateScreen() {
 }
 
 const DELIVERY_PARTNER_ROLE_SLUG = 'delivery-partner';
-const DELIVERY_TEAM_CREATE_PERMISSION = 'delivery_team.create';
 const REQUEST_STATUS_FILTERS = ['', 'requested', 'accepted', 'delivered', 'failed', 'awaiting_payment', 'rejected', 'expired', 'cancelled'];
 
 function isDeliveryPartner(user) {
   return user.roles.some((role) => role.slug === DELIVERY_PARTNER_ROLE_SLUG);
 }
 
-const FEE_STEP = '0.01';
-
-function teamMemberCard(member) {
-  const pay = h('input', { type: 'number', min: '0', step: FEE_STEP, placeholder: 'Pay per delivery', value: member.courier_pay_per_delivery ?? '' });
-  const message = h('div', { className: 'err' });
-  const card = h('div', { className: 'card stack' });
-  const savePay = async (button, value) => {
-    message.textContent = '';
-    button.disabled = true;
-    const res = await api('PUT', `/delivery-team/${member.id}/pay`, { json: { courier_pay_per_delivery: value } });
-    button.disabled = false;
-    if (!res.ok) {
-      message.textContent = errorText(res);
-      return;
-    }
-    const updated = teamMemberCard(res.data);
-    updated.append(h('div', { className: 'ok', textContent: res.message }));
-    card.replaceWith(updated);
-  };
-  const save = h('button', { type: 'button', textContent: 'Save pay' });
-  save.onclick = () => {
-    if (pay.value === '' || Number(pay.value) < 0) {
-      message.textContent = 'Enter an amount of 0 or more, or use Clear.';
-      return;
-    }
-    savePay(save, pay.value);
-  };
-  const clear = h('button', { type: 'button', textContent: 'Clear', disabled: member.courier_pay_per_delivery == null });
-  clear.onclick = () => savePay(clear, null);
-  card.append(
-    h('strong', { textContent: `${member.first_name} ${member.last_name}` }),
-    h('div', { className: 'meta', textContent: [member.email, member.phone, member.status].filter(Boolean).join(' · ') }),
-    h('div', { className: 'meta', style: 'font-weight:600', textContent: member.courier_pay_per_delivery != null ? `Pay per delivery: ${member.courier_pay_per_delivery}` : 'Pay per delivery: not set' }),
-    h('div', { className: 'row' }, pay, h('span', { className: 'fit' }, save), h('span', { className: 'fit' }, clear)),
-    message);
-  return card;
-}
-
-async function deliveryTeamScreen() {
-  const admin = isAdmin(session.me);
-  const back = admin ? adminScreen : () => homeScreen('profile');
-  const promoter = h('select', {}, h('option', { value: '', textContent: 'Choose a Promoter…' }));
-  const firstName = field('First name *');
-  const lastName = field('Last name *');
-  const email = field('Email *', 'email');
-  const phone = field('Phone (optional, e.g. +919876543210)');
-  const password = field('Password * (at least 8 characters)', 'password');
-  const notice = h('div', { className: 'hint' });
-  const list = h('div', {});
-  const loadTeam = async () => {
-    list.replaceChildren();
-    const res = await api('GET', '/delivery-team');
-    if (!res.ok) {
-      list.append(h('div', { className: 'err', textContent: errorText(res) }));
-      return;
-    }
-    if (!res.data.length) list.append(h('div', { className: 'hint', textContent: 'No team members yet. Add your first one above.' }));
-    else list.append(h('div', { className: 'hint', textContent: 'Pay per delivery is the fixed amount the platform pays a courier for each delivery they complete, taken out of the delivery fee. It applies to deliveries completed after you save it.' }));
-    res.data.forEach((member) => list.append(teamMemberCard(member)));
-  };
-  const owner = admin
-    ? { el: h('div', {}, h('label', { textContent: 'Promoter * (the team the new member joins)' }), promoter) }
-    : { el: h('div', { className: 'hint', textContent: 'New members join your own team. You cannot choose another Promoter.' }) };
-  const inputs = [firstName, lastName, email, phone, password];
-  const create = form([...inputs, owner], 'Add delivery team member', async () => {
-    notice.textContent = '';
-    if (admin && !promoter.value) return 'Choose a Promoter first.';
-    const res = await api('POST', '/delivery-team', {
-      json: {
-        first_name: firstName.input.value,
-        last_name: lastName.input.value,
-        email: email.input.value,
-        phone: phone.input.value || null,
-        password: password.input.value,
-        ...(admin ? { promoter_id: promoter.value } : {}),
-      },
-    });
-    if (!res.ok) return errorText(res);
-    notice.textContent = `Added ${res.data.first_name} ${res.data.last_name} to ${admin ? `the team of ${promoter.selectedOptions[0].textContent}` : 'your team'}.`;
-    inputs.forEach((item) => { item.input.value = ''; });
-    if (!admin) await loadTeam();
-    return '';
-  }, [notice]);
-  screenOf(
-    backBar('Delivery team', back),
-    create,
-    h('h3', { textContent: admin ? 'Team lists belong to each Promoter' : 'My team', style: 'margin:16px 0 4px' }),
-    list);
-  if (!admin) {
-    await loadTeam();
-    return;
-  }
-  const promoters = await api('GET', '/delivery-team/promoters');
-  if (!promoters.ok) {
-    list.append(h('div', { className: 'err', textContent: errorText(promoters) }));
-    return;
-  }
-  if (!promoters.data.length) list.append(h('div', { className: 'hint', textContent: 'There are no verified Promoters yet.' }));
-  promoters.data.forEach((item) => promoter.append(h('option', { value: item.id, textContent: `${item.first_name} ${item.last_name} · ${item.email}` })));
-}
 
 const DELIVERY_FAILURE_REASONS = [
   { value: 'customer_not_available', label: 'Customer not available' },
@@ -6415,7 +6297,6 @@ function courierRouteSummaryCard(route) {
   const next = route.next_stop;
   return h('div', { className: 'card' },
     h('strong', { textContent: `${route.name} · ${ROUTE_STATE_LABELS[route.state] || route.state}` }),
-    h('div', { className: 'meta', textContent: route.vehicle ? `Vehicle: ${route.vehicle.name} (${route.vehicle.vehicle_type})` : 'No vehicle set by your promoter' }),
     route.run_started_at ? h('div', { className: 'meta', textContent: `Started ${formatDate(route.run_started_at)}` }) : '',
     h('div', { className: 'meta', textContent: `${route.delivered}/${route.total_stops} delivered · ${route.failed} failed · ${route.remaining} remaining` }),
     next ? h('div', { className: 'meta', textContent: `Next stop ${next.stop_number}: ${next.order_number} · ${next.customer_name}${next.shipping_address ? ` · ${next.shipping_address}` : ''}` }) : '',
@@ -6594,9 +6475,7 @@ async function courierScreen() {
   profileBox.append(h('div', { className: 'card' },
     h('strong', { textContent: `${profile.first_name} ${profile.last_name}` }),
     h('div', { className: 'meta', textContent: [profile.email, profile.phone].filter(Boolean).join(' · ') }),
-    h('div', { className: 'meta', textContent: profile.promoter ? `Promoter: ${profile.promoter.name}${profile.promoter.phone ? ` · ${profile.promoter.phone}` : ''}` : 'No Promoter linked' }),
-    h('div', { className: 'meta', textContent: profile.vehicle ? `Assigned vehicle: ${profile.vehicle.name} (${profile.vehicle.vehicle_type}) · ${profile.vehicle.is_active ? 'active' : 'inactive'}` : 'No vehicle assigned yet' }),
-    h('div', { className: 'meta', textContent: profile.courier_pay_per_delivery != null ? `Pay per delivery: ${profile.courier_pay_per_delivery}` : 'Pay per delivery: not set' })));
+    h('div', { className: 'meta', textContent: profile.vehicle ? `Vehicle on your open run: ${profile.vehicle.name} (${profile.vehicle.vehicle_type}) · ${profile.vehicle.is_active ? 'active' : 'inactive'}` : 'No open run' })));
 }
 
 async function courierRoutesScreen(onBack = courierScreen) {
@@ -7094,9 +6973,7 @@ function profileTab(content) {
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Accepted deals (hold)', () => acceptedDealsScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Delivery requests', () => deliveryRequestsScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Delivery settings', deliverySettingsScreen) : '',
-    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Team vehicles', teamVehiclesScreen) : '',
-    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('My delivery team', deliveryTeamScreen) : '',
-    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Team cash & handovers', () => teamCashScreen()) : '',
+    me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Route cash & handovers', () => teamCashScreen()) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('My delivery routes', myRoutesScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('My packages', promoterPackagesScreen) : '',
     action('Saved posts', () => postsScreen('Saved posts', '/me/saved-posts')),
@@ -9332,14 +9209,6 @@ function adminScreen() {
     h('div', { className: 'row' }, h('h2', { textContent: 'Admin panel', style: 'margin:0' }), h('span', { className: 'fit' }, h('button', { type: 'button', textContent: 'Log out', onclick: logout }))),
     h('div', { className: 'meta', textContent: `${me.first_name} ${me.last_name} · ${roles}` }),
     ...sections,
-    h('h3', { textContent: 'Delivery', style: 'margin:16px 0 4px' }),
-    h('button', {
-      className: 'option',
-      type: 'button',
-      disabled: !can([DELIVERY_TEAM_CREATE_PERMISSION]),
-      textContent: can([DELIVERY_TEAM_CREATE_PERMISSION]) ? 'Delivery team' : 'Delivery team (no access)',
-      onclick: deliveryTeamScreen,
-    }),
   );
 }
 

@@ -52,9 +52,7 @@ class EligibleRouteService:
 
     def instant_quote(self, query: InstantQuoteQuery, actor: User) -> InstantQuoteRead:
         address = self._addresses.get_owned(query.address_id, actor)
-        quote = self._quotes.quote(
-            self._pickup(query, actor), address.latitude, address.longitude
-        )
+        quote = self._quotes.quote(self._pickup(query, actor), address.latitude, address.longitude)
         return InstantQuoteRead(distance_km=quote.distance_km, fee=quote.fee)
 
     def _pickup(self, query: InstantQuoteQuery, actor: User) -> PickupPoint | None:
@@ -134,8 +132,6 @@ def _route_fields(entry: EligibleRoute) -> dict[str, object]:
         "route_name": route.name,
         "promoter_id": route.user_id,
         "promoter_name": f"{route.promoter.first_name} {route.promoter.last_name}",
-        "vehicle_type": route.vehicle.vehicle_type if route.vehicle else None,
-        "vehicle_name": route.vehicle.name if route.vehicle else None,
         "option": entry.option,
         "fee": entry.fee,
         "delivery_date": entry.delivery_date,

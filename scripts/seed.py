@@ -68,8 +68,6 @@ MOBILE_ACCOUNT_PERMISSIONS = (
 )
 
 NATIVE_ADMIN_PERMISSIONS = (
-    PermissionName.DELIVERY_TEAM_CREATE,
-    PermissionName.DELIVERY_TEAM_SELECT_PROMOTER,
     PermissionName.POST_VIEW,
     PermissionName.POST_CREATE_ANY,
     PermissionName.POST_VIEW_ANY,
@@ -107,8 +105,6 @@ ROLE_DEFINITIONS: dict[str, tuple[str, tuple[str, ...]]] = {
         (
             *MOBILE_ACCOUNT_PERMISSIONS,
             PermissionName.BUSINESS_SEARCH,
-            PermissionName.DELIVERY_TEAM_CREATE,
-            PermissionName.DELIVERY_TEAM_VIEW_OWN,
         ),
     ),
     RoleSlug.CLUB_COMMUNITY: (

@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.core.messages import DeliveryMessages
 from app.models.delivery_request import DeliveryRequestStatus
-from app.models.delivery_vehicle import VehicleType
 from app.models.order import DeliveryOption, OrderStatus
 from app.schemas.base import BaseReadSchema
 from app.schemas.delivery_attempt import DeliveryAttemptRead
@@ -37,8 +36,6 @@ class EligibleRouteRead(BaseModel):
     route_name: str
     promoter_id: UUID
     promoter_name: str
-    vehicle_type: VehicleType | None
-    vehicle_name: str | None
     option: DeliveryOption
     fee: Decimal
     delivery_date: date

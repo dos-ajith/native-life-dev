@@ -14,9 +14,7 @@ from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coo
 def _with_relations() -> list[ExecutableOption]:
     return [
         joinedload(DeliveryRoute.village).options(defer(GisVillage.geom)),
-        joinedload(DeliveryRoute.vehicle),
         joinedload(DeliveryRoute.promoter),
-        joinedload(DeliveryRoute.courier),
     ]
 
 
@@ -44,15 +42,6 @@ class DeliveryRouteRepository:
             )
         )
         return float(meters or 0) / METERS_PER_KM
-
-    def list_by_courier(self, courier_id: UUID) -> list[DeliveryRoute]:
-        stmt = (
-            select(DeliveryRoute)
-            .options(*_with_relations())
-            .where(DeliveryRoute.courier_id == courier_id)
-            .order_by(DeliveryRoute.created_at)
-        )
-        return list(self._db.scalars(stmt))
 
     def name_taken(self, user_id: UUID, name: str, exclude_id: UUID | None) -> bool:
         stmt = select(DeliveryRoute.id).where(
