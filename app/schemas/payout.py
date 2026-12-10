@@ -150,6 +150,8 @@ class DuesPaymentRead(BaseReadSchema):
 class DuesSummaryRead(BaseModel):
     currency: str
     total_owed: Decimal
+    earnings_offset: Decimal
+    amount_to_pay: Decimal
     entries: list[EarningRead]
     pending_payment: DuesPaymentRead | None
 

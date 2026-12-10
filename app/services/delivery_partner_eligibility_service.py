@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import naive_app_now
 from app.models.delivery_route import DeliveryRoute
-from app.repositories.delivery_request_repository import DeliveryRequestRepository
+from app.repositories.earning_repository import EarningRepository
 from app.repositories.partner_availability_repository import PartnerAvailabilityRepository
 from app.services.delivery_partner_settings_service import (
     DeliveryPartnerSettings,
@@ -18,13 +18,13 @@ NO_CASH = Decimal(0)
 class DeliveryPartnerEligibilityService:
     def __init__(self, db: Session) -> None:
         self._availability = PartnerAvailabilityRepository(db)
-        self._requests = DeliveryRequestRepository(db)
+        self._earnings = EarningRepository(db)
         self._settings = DeliveryPartnerSettingsService(db)
 
     def instant_distances_km(self, latitude: float, longitude: float) -> dict[UUID, float]:
         settings = self._settings.current()
         distances = self._free_distances_km(settings, latitude, longitude)
-        cash = self._requests.instant_cash_in_hand(distances.keys())
+        cash = self._earnings.courier_cash_in_hand(distances.keys())
         return {
             partner_id: distance
             for partner_id, distance in distances.items()

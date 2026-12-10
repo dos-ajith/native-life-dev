@@ -15858,7 +15858,31 @@
                         "in-hand"
                       ]
                     },
-                    "description": "Delivery Partner. COD cash you collected and have not handed to your Promoter yet."
+                    "description": "Delivery Partner. Route COD cash you collected and have not handed to your Promoter yet. Instant COD cash is in the statement."
+                  }
+                },
+                {
+                  "name": "My statement (earnings, dues, cash limit)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/courier/statement",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "courier",
+                        "statement"
+                      ]
+                    },
+                    "description": "Delivery Partner. Earnings, instant COD dues, net, amount to pay online (POST /me/dues/pay), and the cash-in-hand limit."
                   }
                 },
                 {

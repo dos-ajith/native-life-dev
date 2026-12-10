@@ -35,6 +35,7 @@ from app.schemas.delivery_cash import (
 )
 from app.schemas.delivery_request import DeliveryStopRead, DeliveryStopsQuery
 from app.schemas.pagination import Page
+from app.schemas.partner_statement import PartnerStatementRead
 from app.schemas.response import SuccessResponse
 from app.services.courier_request_service import CourierRequestService
 from app.services.courier_service import CourierService
@@ -48,6 +49,7 @@ from app.services.delivery_route_run_service import DeliveryRouteRunService
 from app.services.handover_otp import HANDOVER_OTP_LENGTH
 from app.services.instant_job_service import InstantJobService
 from app.services.instant_pickup_service import InstantPickupService
+from app.services.partner_statement_service import PartnerStatementService
 from app.services.route_run_offer_service import RouteRunOfferService
 from app.services.route_stops_service import RouteStopsService
 
@@ -281,6 +283,16 @@ def get_my_cash_in_hand(
     return SuccessResponse(
         message=DeliveryRequestMessages.CASH_IN_HAND_RETRIEVED,
         data=DeliveryCashService(db).in_hand_of_courier(current_user),
+    )
+
+
+@router.get("/statement", response_model=SuccessResponse[PartnerStatementRead])
+def get_my_statement(
+    db: DbSessionDep, current_user: DeliveryPartnerDep
+) -> SuccessResponse[PartnerStatementRead]:
+    return SuccessResponse(
+        message=DeliveryTeamMessages.STATEMENT_RETRIEVED,
+        data=PartnerStatementService(db).statement(current_user),
     )
 
 

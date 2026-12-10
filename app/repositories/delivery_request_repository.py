@@ -1,6 +1,5 @@
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -291,33 +290,16 @@ class DeliveryRequestRepository:
         return list(self._db.scalars(query.order_by(DeliveryRequest.cash_collected_at)))
 
     def list_cash_in_hand_of_courier(self, courier_id: UUID) -> list[DeliveryRequest]:
-        return self._cash_in_hand(DeliveryRequest.delivered_by_id == courier_id)
+        return self._cash_in_hand(
+            DeliveryRequest.delivered_by_id == courier_id,
+            DeliveryRequest.promoter_id.is_not(None),
+        )
 
     def list_cash_in_hand_for_promoter(self, promoter_id: UUID) -> list[DeliveryRequest]:
         return self._cash_in_hand(
             DeliveryRequest.promoter_id == promoter_id,
             DeliveryRequest.delivered_by_id != promoter_id,
         )
-
-    def instant_cash_in_hand(self, courier_ids: Collection[UUID]) -> dict[UUID, Decimal]:
-        statement = (
-            select(
-                DeliveryRequest.delivered_by_id,
-                func.sum(DeliveryRequest.cash_collected_amount),
-            )
-            .where(
-                DeliveryRequest.delivered_by_id.in_(courier_ids),
-                DeliveryRequest.option == DeliveryOption.INSTANT,
-                DeliveryRequest.cash_collected_amount.is_not(None),
-                DeliveryRequest.cash_handover_id.is_(None),
-            )
-            .group_by(DeliveryRequest.delivered_by_id)
-        )
-        return {
-            courier_id: total
-            for courier_id, total in self._db.execute(statement)
-            if courier_id is not None and total is not None
-        }
 
     def run_cash_in_hand(
         self, route_id: UUID, run_date: date, courier_id: UUID
@@ -364,7 +346,8 @@ class DeliveryRequestRepository:
     def list_active_for_order(self, order_id: UUID) -> list[DeliveryRequest]:
         return list(
             self._db.scalars(
-                select(DeliveryRequest).where(
+                select(DeliveryRequest)
+                .where(
                     DeliveryRequest.order_id == order_id,
                     DeliveryRequest.status.in_(ACTIVE_REQUEST_STATUSES),
                 )
@@ -390,9 +373,7 @@ class DeliveryRequestRepository:
             if courier_id is not None
         }
 
-    def distance_km(
-        self, start: tuple[float, float], end: tuple[float, float]
-    ) -> float:
+    def distance_km(self, start: tuple[float, float], end: tuple[float, float]) -> float:
         meters = self._db.scalar(
             select(
                 func.ST_Distance(

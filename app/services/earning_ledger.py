@@ -257,6 +257,7 @@ class EarningLedger:
 
     def _order_plan(self, order: Order) -> SourcePlan:
         online = order.payment_method == PaymentMethod.ONLINE
+        platform_collected = online or self._partner_collected_cash(order)
         sale = SaleAmounts(
             subtotal=sum((item.line_total for item in order.items), ZERO),
             tax=order.tax_amount,
@@ -265,7 +266,7 @@ class EarningLedger:
             gateway_charge=(
                 percent_of(order.total_amount, order.gateway_charge_percent) if online else ZERO
             ),
-            cash=not online,
+            cash=not platform_collected,
         )
         business = self._businesses.get_by_id(order.business_id) if order.business_id else None
         if business is not None:
@@ -296,9 +297,19 @@ class EarningLedger:
             source_id=order.id,
             reference_number=order.order_number,
             currency=order.currency,
-            payment_mode=EarningPaymentMode.ONLINE if online else EarningPaymentMode.CASH,
+            payment_mode=(
+                EarningPaymentMode.ONLINE if platform_collected else EarningPaymentMode.CASH
+            ),
             status=order_status_for_earnings(order),
             entries=tuple(entries),
+        )
+
+    def _partner_collected_cash(self, order: Order) -> bool:
+        request = self._delivery_requests.delivered_for_order(order.id)
+        return (
+            request is not None
+            and request.is_partner_matched
+            and request.cash_collected_amount is not None
         )
 
     def _is_partner_delivery(self, order: Order) -> bool:

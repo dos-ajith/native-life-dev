@@ -8,6 +8,7 @@ from app.core.timezone import naive_app_now
 from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route_run import DeliveryRouteRun
 from app.models.earning import (
+    DuesStatus,
     Earning,
     EarningBeneficiary,
     EarningPaymentMode,
@@ -54,6 +55,7 @@ class PartnerPay:
                 payment_mode=EarningPaymentMode.CASH if cash else EarningPaymentMode.ONLINE,
             ),
             order.delivery_fee,
+            request.cash_collected_amount or ZERO,
         )
 
     def stage_run(self, run: DeliveryRouteRun) -> Earning | None:
@@ -87,11 +89,12 @@ class PartnerPay:
                 "source_type": earning.source_type.value,
                 "reference_number": earning.reference_number,
                 "amount": str(earning.net_amount),
+                "dues_amount": str(earning.dues_amount),
             },
         )
 
-    def _stage(self, earning: Earning, amount: Decimal) -> Earning | None:
-        if amount <= ZERO:
+    def _stage(self, earning: Earning, amount: Decimal, dues: Decimal = ZERO) -> Earning | None:
+        if amount <= ZERO and dues <= ZERO:
             return None
         earning.beneficiary_type = EarningBeneficiary.COURIER
         earning.gross_amount = amount
@@ -99,7 +102,8 @@ class PartnerPay:
         earning.platform_fee_amount = ZERO
         earning.commission_amount = ZERO
         earning.gateway_charge_amount = ZERO
-        earning.dues_amount = ZERO
+        earning.dues_amount = dues
+        earning.dues_status = DuesStatus.OWED if dues > ZERO else None
         earning.status = EarningStatus.AVAILABLE
         earning.available_at = naive_app_now()
         return self._earnings.add(earning)

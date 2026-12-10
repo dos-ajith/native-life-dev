@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -168,6 +169,7 @@ class EarningRepository:
         query = select(Earning).where(
             Earning.status == EarningStatus.AVAILABLE,
             Earning.payout_id.is_(None),
+            Earning.dues_payment_id.is_(None),
             Earning.available_at < before,
             Earning.beneficiary_type != EarningBeneficiary.PLATFORM,
             or_(
@@ -186,6 +188,37 @@ class EarningRepository:
         if unlinked:
             query = query.where(Earning.dues_payment_id.is_(None))
         return self._rows(query, payee, lock)
+
+    def courier_credits(
+        self, payee: ColumnElement[bool], lock: bool = False, unlinked: bool = False
+    ) -> list[Earning]:
+        query = select(Earning).where(
+            Earning.beneficiary_type == EarningBeneficiary.COURIER,
+            Earning.status == EarningStatus.AVAILABLE,
+            Earning.payout_id.is_(None),
+            Earning.net_amount > 0,
+        )
+        if unlinked:
+            query = query.where(Earning.dues_payment_id.is_(None))
+        return self._rows(query, payee, lock)
+
+    def courier_cash_in_hand(self, user_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+        if not user_ids:
+            return {}
+        statement = (
+            select(Earning.user_id, func.sum(Earning.dues_amount))
+            .where(
+                Earning.beneficiary_type == EarningBeneficiary.COURIER,
+                Earning.dues_status == DuesStatus.OWED,
+                Earning.user_id.in_(user_ids),
+            )
+            .group_by(Earning.user_id)
+        )
+        return {
+            user_id: total
+            for user_id, total in self._db.execute(statement)
+            if user_id is not None and total is not None
+        }
 
     def for_payout(self, payout_id: UUID) -> list[Earning]:
         return list(

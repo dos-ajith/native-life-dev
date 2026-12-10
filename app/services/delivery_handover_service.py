@@ -162,10 +162,10 @@ class DeliveryHandoverService:
             request.delivered_at = now
             request.delivered_by_id = actor.id
             request.proof_image_path = proof_path
-            earning = self._partner_pay.stage_instant(request, order)
             if collects_cash:
                 request.cash_collected_amount = order.total_amount
                 request.cash_collected_at = now
+            earning = self._partner_pay.stage_instant(request, order)
             self._fulfilment.change_status(order, OrderStatus.DELIVERED, actor, via_delivery=True)
         except Exception:
             self._db.rollback()

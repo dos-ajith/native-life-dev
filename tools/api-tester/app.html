@@ -4444,13 +4444,14 @@ function duesCard(path) {
     const pending = dues.pending_payment;
     box.replaceChildren(
       h('strong', { textContent: `COD dues owed to the platform: ${dues.total_owed} ${dues.currency}` }),
-      h('div', { className: 'hint', textContent: 'Platform fee + commission on cash orders you collected. Unpaid dues are deducted from your next payout.' }),
+      h('div', { className: 'hint', textContent: 'Sellers: platform fee + commission on cash orders. Delivery Partners: instant COD cash. Unpaid dues are deducted from your next payout.' }),
       ...dues.entries.map((entry) => h('div', { className: 'meta', textContent: `${entry.reference_number}: ${entry.dues_amount} ${entry.currency}` })),
+      Number(dues.earnings_offset) > 0 ? h('div', { className: 'meta', textContent: `Less your available earnings ${dues.earnings_offset} → to pay ${dues.amount_to_pay} ${dues.currency}` }) : '',
       pending ? h('a', { href: pending.payment_url, target: '_blank', rel: 'noopener', textContent: `Open pending payment link (${pending.total_amount} ${pending.currency})` }) : '',
       Number(dues.total_owed) > 0 ? h('button', {
         className: 'primary',
         type: 'button',
-        textContent: 'Pay dues',
+        textContent: `Pay ${dues.amount_to_pay} ${dues.currency}`,
         onclick: async () => {
           const pay = await api('POST', `${path}/pay`);
           if (!pay.ok) {
@@ -6577,6 +6578,7 @@ async function courierScreen() {
     action('My routes', () => courierRoutesScreen()),
     action('My delivery requests', () => courierRequestsScreen()),
     action('Cash in hand & handovers', courierCashScreen),
+    action('Statement & dues', courierStatementScreen),
     action('My earnings', () => earningsScreen('My earnings', '/me/earnings', courierScreen)),
     action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', courierScreen)),
     action('My vehicles', () => myVehiclesScreen(courierScreen)),
@@ -7006,7 +7008,7 @@ async function courierCashScreen() {
   const handoverRange = dateRangeFilter(loadHandovers);
   screenOf(
     backBar('Cash in hand & handovers', courierScreen),
-    h('div', { className: 'hint', textContent: 'Cash you collect on delivery stays with you until your promoter records a handover in their app.' }),
+    h('div', { className: 'hint', textContent: 'Route COD cash stays with you until your promoter records a handover in their app. Instant COD cash is in Statement & dues.' }),
     h('h3', { textContent: 'In hand now', style: 'margin:12px 0 4px' }), inHand,
     h('h3', { textContent: 'Collected', style: 'margin:16px 0 4px' }),
     h('div', { className: 'hint', textContent: 'Empty = today.' }),
@@ -7023,6 +7025,30 @@ async function courierCashScreen() {
   }
   await loadCollected();
   loadHandovers();
+}
+
+async function courierStatementScreen() {
+  const box = h('div', { className: 'card stack' });
+  screenOf(
+    backBar('Statement & dues', courierScreen),
+    h('div', { className: 'hint', textContent: 'Instant COD cash is owed to the platform. It is netted against your earnings at payout, or you pay the balance online.' }),
+    box,
+    duesCard('/me/dues'));
+  const res = await api('GET', '/me/courier/statement');
+  if (!res.ok) {
+    box.append(h('div', { className: 'err', textContent: errorText(res) }));
+    return;
+  }
+  const st = res.data;
+  const row = (label, value) => h('div', { className: 'meta', textContent: `${label}: ${value} ${st.currency}` });
+  box.append(
+    h('strong', { textContent: `Net ${st.net_amount} ${st.currency}` }),
+    row('Earnings available', st.earnings_available),
+    row('Instant COD dues', st.dues_owed),
+    Number(st.amount_to_pay) > 0 ? row('You pay online', st.amount_to_pay) : row('Next payout', st.payout_due),
+    row(`Cash in hand (limit ${st.cash_in_hand_limit})`, st.cash_in_hand),
+    st.instant_offers_blocked ? h('div', { className: 'err', textContent: 'Over the cash limit: no new instant offers until your dues are settled.' }) : '',
+    st.pending_payment ? h('div', { className: 'meta', textContent: `Payment link pending: ${st.pending_payment.total_amount} ${st.pending_payment.currency}` }) : '');
 }
 
 async function logout() {

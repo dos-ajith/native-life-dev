@@ -1,5 +1,6 @@
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -12,7 +13,7 @@ from app.core.messages import DuesMessages, PaymentMessages
 from app.core.payments import PaymentGateway, PaymentLinkRequest
 from app.core.timezone import app_now, to_naive_app_time
 from app.models.dues_payment import DuesPayment
-from app.models.earning import DuesStatus, Earning, EarningBeneficiary
+from app.models.earning import DuesStatus, Earning, EarningBeneficiary, EarningStatus
 from app.models.notification import NotificationType
 from app.models.payment_status import PaymentStatus
 from app.models.payout import PayeeType
@@ -36,7 +37,11 @@ ZERO = Decimal(0)
 DEFAULT_CURRENCY = "INR"
 REFERENCE_PREFIX = "DUES-"
 REFERENCE_MAX_LENGTH = 40
-PERSONAL_DUES_BENEFICIARIES = (EarningBeneficiary.INDIVIDUAL_SELLER, EarningBeneficiary.PROMOTER)
+PERSONAL_DUES_BENEFICIARIES = (
+    EarningBeneficiary.INDIVIDUAL_SELLER,
+    EarningBeneficiary.PROMOTER,
+    EarningBeneficiary.COURIER,
+)
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,7 @@ class DuesPayer:
     payment_scope: ColumnElement[bool]
     name: str
     phone: str | None
+    credit_scope: ColumnElement[bool] | None = None
 
 
 @dataclass
@@ -125,7 +131,7 @@ class DuesService:
             return _status_read(payment)
         for row in self._earnings.for_dues_payment(payment.id):
             if target == PaymentStatus.PAID:
-                row.dues_status = DuesStatus.PAID
+                _settle(row, paid_at)
             else:
                 row.dues_payment_id = None
         self._payments.commit()
@@ -169,13 +175,22 @@ class DuesService:
 
     def _summary(self, payer: DuesPayer) -> DuesSummaryRead:
         rows = self._earnings.dues_owed(payer.earnings_scope)
+        total_owed = sum((row.dues_amount for row in rows), ZERO)
+        offset = _credit_total(self._credits(payer)) if total_owed > ZERO else ZERO
         pending = self._payments.pending_for(payer.payment_scope)
         return DuesSummaryRead(
             currency=rows[0].currency if rows else DEFAULT_CURRENCY,
-            total_owed=sum((row.dues_amount for row in rows), ZERO),
+            total_owed=total_owed,
+            earnings_offset=min(offset, total_owed),
+            amount_to_pay=max(total_owed - offset, ZERO),
             entries=[EarningRead.model_validate(row) for row in rows],
             pending_payment=DuesPaymentRead.model_validate(pending) if pending else None,
         )
+
+    def _credits(self, payer: DuesPayer, lock: bool = False) -> list[Earning]:
+        if payer.credit_scope is None:
+            return []
+        return self._earnings.courier_credits(payer.credit_scope, lock=lock, unlinked=lock)
 
     def _pay(self, payer: DuesPayer, actor: User) -> DuesPaymentRead:
         pending = self._payments.pending_for(payer.payment_scope)
@@ -183,10 +198,15 @@ class DuesService:
             return DuesPaymentRead.model_validate(pending)
         gateway = self._require_gateway()
         rows = self._earnings.dues_owed(payer.earnings_scope, lock=True, unlinked=True)
-        total = sum((row.dues_amount for row in rows), ZERO)
-        if total <= ZERO:
+        owed = sum((row.dues_amount for row in rows), ZERO)
+        if owed <= ZERO:
             self._payments.rollback()
             raise BusinessRuleError(DuesMessages.NOTHING_OWED)
+        credits = self._credits(payer, lock=True)
+        total = owed - _credit_total(credits)
+        if total <= ZERO:
+            self._payments.rollback()
+            raise BusinessRuleError(DuesMessages.EARNINGS_COVER_DUES)
         currency = rows[0].currency
         expires_at = link_expires_at()
         reference = f"{REFERENCE_PREFIX}{payer.business_id or payer.user_id}"[:REFERENCE_MAX_LENGTH]
@@ -215,7 +235,7 @@ class DuesService:
                 expires_at=to_naive_app_time(expires_at),
             )
         )
-        for row in rows:
+        for row in {row.id: row for row in [*rows, *credits]}.values():
             row.dues_payment_id = payment.id
         self._payments.commit()
         self._log(actor, ActivityAction.DUES_PAYMENT_LINK_CREATED, payment)
@@ -232,6 +252,7 @@ class DuesService:
             payment_scope=and_(DuesPayment.user_id == actor.id, DuesPayment.business_id.is_(None)),
             name=f"{actor.first_name} {actor.last_name}".strip(),
             phone=actor.phone,
+            credit_scope=Earning.user_id == actor.id,
         )
 
     def _business_payer(self, business_id: UUID, actor: User) -> DuesPayer:
@@ -273,6 +294,18 @@ class DuesService:
                 "status": payment.status.value,
             },
         )
+
+
+def _credit_total(credits: list[Earning]) -> Decimal:
+    return sum((row.net_amount for row in credits), ZERO)
+
+
+def _settle(row: Earning, paid_at: datetime | None) -> None:
+    if row.dues_status == DuesStatus.OWED:
+        row.dues_status = DuesStatus.PAID
+    if row.beneficiary_type == EarningBeneficiary.COURIER and row.status == EarningStatus.AVAILABLE:
+        row.status = EarningStatus.SETTLED
+        row.settled_at = paid_at
 
 
 def _status_read(payment: DuesPayment) -> PaymentStatusRead:

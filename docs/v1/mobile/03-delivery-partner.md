@@ -591,3 +591,38 @@ None new.
 |---|---|
 | Listing the partner's earnings | label `delivery_request` as "Instant delivery" and `route_run` as "Route run", with `reference_number` and `net_amount` |
 | After finish or return succeeds | refresh the earnings screen if it is open; nothing else to send |
+
+## DP-17: Dues and limits
+
+Base `/api/v1`, Bearer token. Cash a Delivery Partner collects on an instant cash-on-delivery order (the whole order total) is now owed to the platform as dues. Dues are netted against the partner's earnings at payout. When the dues are more than the earnings, the partner pays the balance online. While the unpaid cash is over the Super Admin's cash-in-hand limit, the partner gets no new instant offers. Cash counts as paid once the online payment succeeds, or once a payout that nets it is paid. Route cash still goes to the Promoter as before.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/courier/statement` | **new.** Returns `currency`, `earnings_available`, `dues_owed`, `net_amount` (earnings − dues, can be negative), `amount_to_pay` (what to pay online, 0 if none), `payout_due` (what the next payout pays, 0 if none), `cash_in_hand` (unpaid instant cash, the figure checked against the limit), `cash_in_hand_limit`, `instant_offers_blocked` (bool), `pending_payment` (payment link object or `null`) |
+| `GET /me/dues` | now includes the partner's instant COD dues. New fields `earnings_offset` (available earnings taken off the dues) and `amount_to_pay` (`total_owed` − `earnings_offset`, never below 0) |
+| `POST /me/dues/pay` | for a partner, the link is for `amount_to_pay`, not `total_owed`. When it is paid, both the dues and the earnings it used are settled. If a link is still pending, it returns that link |
+| `GET /me/earnings` | an instant cash job's item now has `dues_amount` (the cash collected) and `dues_status` `owed`, then `paid` or `offset`; its `status` becomes `settled` once paid by link. A cash job is now listed even when the delivery fee is 0 (`net_amount` 0) |
+| `GET /me/courier/cash/in-hand` | now route cash only (owed to the Promoter); instant cash is no longer listed here, use the statement |
+
+Payment link object: `id`, `status`, `payment_url`, `total_amount`, `currency`, `expires_at`, `paid_at`, `created_at`.
+
+Sellers: on an instant cash order delivered by a partner, the seller's `/me/earnings` item now has `payment_mode` `online` and no dues, and the platform pays it through payouts.
+
+### Errors
+
+| Endpoint | Status | Message |
+|---|---|---|
+| `POST /me/dues/pay` | 422 | `Your earnings cover your COD dues; they are netted at your next payout` |
+| `POST /me/dues/pay` | 422 | `You have no COD dues to pay` (unchanged) |
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Partner opens Earnings / Wallet | call `GET /me/courier/statement`; show earnings, dues, net, and either "Pay `amount_to_pay`" or "Next payout `payout_due`" |
+| `instant_offers_blocked` is true | show that new instant offers are paused until dues are paid, with the pay button |
+| Partner taps Pay | `POST /me/dues/pay`, open `payment_url`; on return refresh the statement (it updates after the payment webhook) |
+| `pending_payment` is not `null` | offer to reopen its `payment_url` instead of creating a new one |
+| Showing amounts | parse the strings as decimals |

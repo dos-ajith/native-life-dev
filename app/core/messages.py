@@ -555,6 +555,7 @@ class DeliveryTeamMessages:
     ROUTES_RETRIEVED = "Assigned routes retrieved"
     ROUTE_RETRIEVED = "Assigned route retrieved"
     SUMMARY_RETRIEVED = "Delivery summary retrieved"
+    STATEMENT_RETRIEVED = "Delivery Partner statement retrieved"
     DATE_RANGE_INVALID = "date_from must be on or before date_to"
     DATE_FILTERS_CONFLICT = "Use either delivery_date or date_from/date_to, not both"
     REQUESTS_RETRIEVED = "Assigned delivery requests retrieved"
@@ -1781,9 +1782,10 @@ class DuesMessages:
     RETRIEVED = "COD dues retrieved"
     LINK_CREATED = "Payment link created for your COD dues"
     NOTHING_OWED = "You have no COD dues to pay"
+    EARNINGS_COVER_DUES = "Your earnings cover your COD dues; they are netted at your next payout"
     LIST_RETRIEVED = "COD dues retrieved"
     PAYMENTS_RETRIEVED = "COD dues payments retrieved"
-    LINK_DESCRIPTION = "COD dues: platform fee and commission ({amount})"
+    LINK_DESCRIPTION = "COD dues ({amount})"
 
 
 class DashboardMessages:
