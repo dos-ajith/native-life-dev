@@ -566,3 +566,28 @@ None new.
 |---|---|
 | Showing a run offer, a run or an instant job | show `distance_km` with "km"; hide it when it is `null` |
 | Doing maths with it | parse the string as a decimal, not a float |
+
+## DP-16: Pay per km
+
+Base `/api/v1`, Bearer token. A Delivery Partner now earns per km, paid by the platform. A delivered instant job earns the delivery fee the buyer was charged (pickup-to-drop km × the rate at checkout). A failed instant job earns the same fee once `POST /me/courier/requests/{request_id}/return` succeeds. A finished route run earns its `distance_km` × the Super Admin rate at finish, including a run an admin finished. Each job adds one earning straight away with `status` `available`. Nothing is added while the rate is 0. The Promoter's fixed per-delivery pay no longer applies to new deliveries.
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/earnings` | each item has new `delivery_request_id` and `route_run_id` (UUID or `null`); `source_type` can now be `delivery_request` (instant job) or `route_run` (route run); `beneficiary_type` is `courier` |
+| `GET /me/earnings?source_type=delivery_request` or `route_run` | new filter values |
+| `GET /me/earnings/summary` | partner pay is counted in the `courier` totals |
+
+For partner pay, `reference_number` is the order number for an instant job and `RUN-<yyyymmdd>-<8 characters>` for a run. `gross_amount` and `net_amount` are both the pay amount. `order_id` and `delivery` are `null` on these items. `route_run_id` becomes `null` if the Promoter later deletes the route; the earning stays.
+
+### Errors
+
+None new.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Listing the partner's earnings | label `delivery_request` as "Instant delivery" and `route_run` as "Route run", with `reference_number` and `net_amount` |
+| After finish or return succeeds | refresh the earnings screen if it is open; nothing else to send |

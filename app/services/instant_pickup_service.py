@@ -18,6 +18,7 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.notification_service import NotificationService
 from app.services.order_fulfilment import OrderFulfilment
 from app.services.order_seller import seller_id_of
+from app.services.partner_pay import PartnerPay
 from app.services.pickup_code import (
     PICKUP_CODE_MAX_ATTEMPTS,
     parcel_is_awaiting_return,
@@ -37,6 +38,7 @@ class InstantPickupService:
         self._fulfilment = OrderFulfilment(db)
         self._notifications = NotificationService(db)
         self._activity_logs = ActivityLogService(db)
+        self._partner_pay = PartnerPay(db)
 
     def confirm(self, order: Order, code: str, actor: User) -> Order:
         request = self._awaiting_request(order)
@@ -120,8 +122,10 @@ class InstantPickupService:
             raise BusinessRuleError(DeliveryRequestMessages.RETURN_NOT_PENDING)
         order = self._order_of(request)
         request.returned_at = naive_app_now()
+        earning = self._partner_pay.stage_instant(request, order)
         self._db.commit()
         self._log(request, order, actor, ActivityAction.DELIVERY_PARCEL_RETURNED)
+        self._partner_pay.log(earning, actor)
         seller_id = seller_id_of(order, self._businesses)
         if seller_id is not None:
             self._notifications.notify_delivery(

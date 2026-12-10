@@ -60,7 +60,7 @@ class RouteRunOverrideService:
             raise ConflictError(DeliveryRouteRunMessages.NO_CASH_WAITING)
         run.finish_overridden_by_id = reviewer.id
         run.finish_override_reason = reason
-        self._run_flow.close(run, route)
+        earning = self._run_flow.close(run, route)
         self._activity_logs.log(
             actor=reviewer,
             action=ActivityAction.DELIVERY_ROUTE_RUN_FINISH_OVERRIDDEN,
@@ -68,6 +68,7 @@ class RouteRunOverrideService:
             entity_id=run.id,
             metadata={"route_id": str(run.route_id), "run_date": run.run_date.isoformat()},
         )
+        self._run_flow.log_pay(earning, reviewer)
         self._notify(run, route, reviewer)
         return run
 

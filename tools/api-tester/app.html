@@ -4364,10 +4364,12 @@ function earningTotalsCard(totals) {
     Number(totals.dues_owed) > 0 ? row('COD dues owed to platform', totals.dues_owed) : '');
 }
 
+const EARNING_SOURCE_LABELS = { delivery_request: 'instant delivery pay', route_run: 'route run pay' };
+
 function earningCard(earning) {
   return h('div', { className: 'card' },
     h('strong', { textContent: `${earning.reference_number} · ${money(earning.net_amount, earning.currency)}` }),
-    h('div', { className: 'meta', textContent: `${earning.status} · ${earning.beneficiary_type.replace('_', ' ')} · ${earning.source_type} · ${earning.payment_mode}` }),
+    h('div', { className: 'meta', textContent: `${earning.status} · ${earning.beneficiary_type.replace('_', ' ')} · ${EARNING_SOURCE_LABELS[earning.source_type] || earning.source_type} · ${earning.payment_mode}` }),
     h('div', { className: 'meta', textContent: `Gross ${earning.gross_amount} − fee ${earning.platform_fee_amount} − commission ${earning.commission_amount} − gateway ${earning.gateway_charge_amount} = net ${earning.net_amount}` }),
     earning.dues_status ? h('div', { className: 'meta', textContent: `COD dues ${earning.dues_amount} ${earning.currency}: ${earning.dues_status}` }) : '',
     h('div', { className: 'meta', textContent: `Recorded ${earning.created_at}${earning.available_at ? ` · available ${earning.available_at}` : ''}${earning.reversed_at ? ` · reversed ${earning.reversed_at}` : ''}` }));

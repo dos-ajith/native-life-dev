@@ -20,6 +20,11 @@ AMOUNT_PRECISION = 14
 AMOUNT_SCALE = 2
 CURRENCY_LENGTH = 3
 REFERENCE_NUMBER_LENGTH = 40
+EXACTLY_ONE_SOURCE = (
+    "num_nonnulls(order_id, booking_id, delivery_request_id, route_run_id) = 1"
+    " OR (source_type::text = 'route_run'"
+    " AND num_nonnulls(order_id, booking_id, delivery_request_id) = 0)"
+)
 
 
 class EarningBeneficiary(enum.StrEnum):
@@ -35,6 +40,8 @@ class EarningBeneficiary(enum.StrEnum):
 class EarningSource(enum.StrEnum):
     ORDER = "order"
     BOOKING = "booking"
+    DELIVERY_REQUEST = "delivery_request"
+    ROUTE_RUN = "route_run"
 
 
 class EarningPaymentMode(enum.StrEnum):
@@ -67,11 +74,17 @@ def _enum(enum_cls: type[enum.StrEnum], name: str) -> Enum:
 class Earning(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "earnings"
     __table_args__ = (
-        CheckConstraint(
-            "num_nonnulls(order_id, booking_id) = 1", name="ck_earnings_exactly_one_source"
-        ),
+        CheckConstraint(EXACTLY_ONE_SOURCE, name="ck_earnings_exactly_one_source"),
         UniqueConstraint("order_id", "beneficiary_type", name="uq_earnings_order_beneficiary"),
         UniqueConstraint("booking_id", "beneficiary_type", name="uq_earnings_booking_beneficiary"),
+        UniqueConstraint(
+            "delivery_request_id",
+            "beneficiary_type",
+            name="uq_earnings_delivery_request_beneficiary",
+        ),
+        UniqueConstraint(
+            "route_run_id", "beneficiary_type", name="uq_earnings_route_run_beneficiary"
+        ),
         Index("ix_earnings_user_id", "user_id"),
         Index("ix_earnings_business_id", "business_id"),
         Index("ix_earnings_payout_id", "payout_id"),
@@ -92,6 +105,12 @@ class Earning(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     booking_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("bookings.id", ondelete="CASCADE"), default=None
+    )
+    delivery_request_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("delivery_requests.id", ondelete="CASCADE"), default=None
+    )
+    route_run_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("delivery_route_runs.id", ondelete="SET NULL"), default=None
     )
     reference_number: Mapped[str] = mapped_column(String(REFERENCE_NUMBER_LENGTH))
     gross_amount: Mapped[Decimal] = mapped_column(Numeric(AMOUNT_PRECISION, AMOUNT_SCALE))

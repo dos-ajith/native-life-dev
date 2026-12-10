@@ -8,6 +8,7 @@ from app.core.messages import DeliveryRouteMessages, DeliveryRouteRunMessages
 from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route import DeliveryRoute
 from app.models.delivery_route_run import DeliveryRouteRun, RouteRunStatus
+from app.models.earning import Earning
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
@@ -16,6 +17,7 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_expiry_service import deal_clock_now
 from app.services.distance import rounded_km
 from app.services.live_location_store import LiveLocationStore, get_live_location_store
+from app.services.partner_pay import PartnerPay
 
 ENTITY_TYPE = "delivery_route_run"
 
@@ -35,6 +37,7 @@ class DeliveryRouteRunService:
         self._requests = DeliveryRequestRepository(db)
         self._store = store or get_live_location_store()
         self._activity_logs = ActivityLogService(db)
+        self._partner_pay = PartnerPay(db)
 
     def start(self, route_id: UUID, actor: User) -> DeliveryRouteRun:
         route = self._route(route_id)
@@ -67,8 +70,9 @@ class DeliveryRouteRunService:
         self.ensure_no_open_stops(run)
         if self.unreceived_cash(run):
             raise BusinessRuleError(DeliveryRouteRunMessages.CASH_NOT_HANDED_OVER)
-        self.close(run, route)
+        earning = self.close(run, route)
         self._log(actor, ActivityAction.DELIVERY_ROUTE_RUN_FINISHED, run)
+        self.log_pay(earning, actor)
         return run
 
     def ensure_no_open_stops(self, run: DeliveryRouteRun) -> None:
@@ -80,13 +84,18 @@ class DeliveryRouteRunService:
             return []
         return self._requests.run_cash_in_hand(run.route_id, run.run_date, run.courier_id)
 
-    def close(self, run: DeliveryRouteRun, route: DeliveryRoute) -> None:
+    def close(self, run: DeliveryRouteRun, route: DeliveryRoute) -> Earning | None:
         run.status = RouteRunStatus.FINISHED
         run.finished_at = deal_clock_now()
         route.current_location = None
         route.location_updated_at = None
+        earning = self._partner_pay.stage_run(run)
         self._db.commit()
         self._store.forget(route.id)
+        return earning
+
+    def log_pay(self, earning: Earning | None, actor: User) -> None:
+        self._partner_pay.log(earning, actor)
 
     def running_for(self, route_id: UUID) -> DeliveryRouteRun | None:
         return self._runs.running_for_route(route_id)

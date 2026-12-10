@@ -62,6 +62,8 @@ class EarningRead(BaseReadSchema):
     source_type: EarningSource
     order_id: UUID | None
     booking_id: UUID | None
+    delivery_request_id: UUID | None
+    route_run_id: UUID | None
     reference_number: str
     gross_amount: Decimal
     platform_fee_amount: Decimal

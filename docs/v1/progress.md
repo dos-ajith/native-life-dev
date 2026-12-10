@@ -4,9 +4,9 @@ Last updated: 2026-12-10
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 32 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 3, Delivery Partner. **Done:** 33 of 52 tasks. Steps 1 and 2 are complete.
 
-**Next:** DP-16, pay per km.
+**Next:** DP-17, dues and limits.
 
 ## By role
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 15 | In progress |
+| 3 | Delivery Partner | 18 | 16 | In progress |
 | 4 | Business / Service Provider | 10 | 0 | Not started |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -66,7 +66,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-13 | Route run offers | Done |
 | DP-14 | Run flow | Done |
 | DP-15 | Distance in km | Done |
-| DP-16 | Pay per km | Not started |
+| DP-16 | Pay per km | Done |
 | DP-17 | Dues and limits | Not started |
 | DP-18 | Remove the Delivery Team | Not started |
 
@@ -127,6 +127,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - DP-9 needs migration `f6c1a8d3b5e7` on each server. Sellers can no longer mark an instant partner order shipped by hand; they enter the partner's pickup code.
 - DP-12 needs `python -m scripts.seed` on each server: it deletes the `delivery_response_minutes` and `delivery_claim_minutes` settings. No migration; the unused `escalated_at`, `passed_over_promoter_id` and `held_notify_promoter_ids` columns on `delivery_requests` stay. Route requests still waiting when it is released expire on their old deadline and the buyer re-requests.
 - DP-13 needs migration `d5e1b8c3a7f9` and `python -m scripts.seed` on each server (new setting `partner_run_offer_lead_minutes`, 60 minutes). The every-minute `scripts.process_offer_timeouts` job now also creates and offers each day's run, so the cron line is required. Promoter and courier route responses lose `vehicle`, `courier_id` and `courier` (they are on `run` now); the unused `courier_id` and `vehicle_id` columns on `delivery_routes` stay until DP-18.
+- DP-16 needs migration `c6d2f8a1e4b7` on each server. Partner pay is created only while `partner_rate_per_km` is above 0; the Promoter's `courier_pay_per_delivery` no longer applies to new deliveries.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -179,3 +180,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-09 | DP-13 done: Q6 answered; the every-minute job creates the day's run `partner_run_offer_lead_minutes` before the Promoter's route start time (working days, route has accepted stops) and offers it to one ranked partner at a time (`route_run` offers, a pending run offer counts as busy). `GET /me/courier/run-offers`, accept and reject assign the run, with the vehicle the partner is online with; courier routes, stops, tracking, start and finish now read the run, not `route.courier_id`; the Promoter sees `run` with the partner and can retry with `POST /me/delivery-routes/{id}/run/retry` when nobody accepted; an unstarted run from an earlier day expires. Tested and run through the flow tester in a browser; migration `d5e1b8c3a7f9` applied to the local database and checked against `schema.dbml`, seed run. Unit and integration runs have the same failing names as before DP-13 (stale deal tests excluded, as for DP-1), and 9 more passes. DP-14 must settle Q2; start and finish already work from the assigned run. DP-15 and DP-16 can read the route length from the run's route; nobody is paid per run yet. |
 | 2026-12-10 | DP-14 done: Q2 answered (enforce, with an admin override). A partner cannot finish a run while COD cash collected on it (route, run date, delivered by them) is not received by the route's Promoter through the existing `POST /me/delivery-cash/handovers`. A Native Admin of the partner's village or a Super Admin (`delivery_partner.review`) lists such runs with `GET /admin/delivery-route-runs/awaiting-cash` and finishes one with `POST /admin/delivery-route-runs/{run_id}/finish` and a reason; the cash stays owed, the partner and Promoter get `delivery_run_finished_by_admin`, and the run shows `finish_override_reason`. Start already uses the run's vehicle since DP-13. Also fixed: a successful finish returned 404 because the response re-read the route through the open-run check. Migration `f3b9d2e7a4c1` applied to the local database and checked against `schema.dbml`. Tested and run through the flow tester in a browser; the full run has no new failing names (the 20 new names since PR-10 fail the same way at HEAD). `delivery_routes.courier_id` and `vehicle_id` are now unused and left for DP-18 to drop. |
 | 2026-12-10 | DP-15 done: an instant delivery request stores `distance_km` (pickup to drop) from the checkout quote that set the fee, and a re-request copies it; a route run stores the route length (start to end, or the path) when it starts. `distance_km` is on run offers (live route length), the run object and the partner's request list and detail; instant offers now show the stored figure. Migration `a4c8e1f6b2d9` applied to the local database and checked against `schema.dbml`. Tested and run through the flow tester in a browser; the full run has the same failing names as after DP-14. Requests and runs from before DP-15 have `distance_km` null and are not backfilled; DP-16 must handle that when paying per km. |
+| 2026-12-10 | DP-16 done: Q47 and Q48 answered (the platform pays; instant earns the fee charged at checkout, a run earns route km × the rate at finish). A delivered instant job, or a failed one once the parcel is returned, adds a `courier` earning of the order's delivery fee (source `delivery_request`); a finished run, also one an admin finished, adds `distance_km` × `partner_rate_per_km` (source `route_run`; the route length now if `distance_km` is null). Earnings are available at once and are skipped at 0. New deliveries no longer set `courier_fee_amount`, so the Promoter keeps the whole route fee. `/me/earnings` items gain `delivery_request_id` and `route_run_id`; a deleted route keeps the run earning (`route_run_id` set null). Migration `c6d2f8a1e4b7` applied to the local database and checked against `schema.dbml`. 8 new tests pass; run through the flow tester in a browser; the full run has no new failing names (the 3 business migration tests that changed from error to failure fail on `verification_status`, unrelated). DP-17 adds instant COD dues to these rows. |

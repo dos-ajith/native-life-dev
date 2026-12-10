@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta
-from decimal import Decimal
 from uuid import UUID
 
 from fastapi import UploadFile
@@ -30,20 +29,10 @@ from app.services.handover_otp import (
 from app.services.notification_service import NotificationService
 from app.services.order_fulfilment import OrderFulfilment
 from app.services.order_payment_service import ensure_paid_if_online
+from app.services.partner_pay import PartnerPay
 
 ENTITY_TYPE = "delivery_request"
 STARTABLE_ORDER_STATUSES = frozenset({OrderStatus.CONFIRMED, OrderStatus.SHIPPED})
-
-
-def courier_fee(request: DeliveryRequest, order: Order, courier: User) -> Decimal | None:
-    pay = courier.courier_pay_per_delivery
-    if (
-        pay is None
-        or courier.id == request.promoter_id
-        or courier.promoter_id != request.promoter_id
-    ):
-        return None
-    return min(pay, order.delivery_fee)
 
 
 class DeliveryHandoverService:
@@ -56,6 +45,7 @@ class DeliveryHandoverService:
         self._fulfilment = OrderFulfilment(db)
         self._notifications = NotificationService(db)
         self._activity_logs = ActivityLogService(db)
+        self._partner_pay = PartnerPay(db)
 
     def start(self, request_id: UUID, actor: User) -> None:
         request = self._assigned_request(request_id, actor)
@@ -172,7 +162,7 @@ class DeliveryHandoverService:
             request.delivered_at = now
             request.delivered_by_id = actor.id
             request.proof_image_path = proof_path
-            request.courier_fee_amount = courier_fee(request, order, actor)
+            earning = self._partner_pay.stage_instant(request, order)
             if collects_cash:
                 request.cash_collected_amount = order.total_amount
                 request.cash_collected_at = now
@@ -191,6 +181,7 @@ class DeliveryHandoverService:
                 "cash_collected": (str(request.cash_collected_amount) if collects_cash else None),
             },
         )
+        self._partner_pay.log(earning, actor)
         self._notifications.notify_delivery(
             order.customer_id,
             actor.id,
