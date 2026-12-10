@@ -77,6 +77,7 @@ from app.models.promoter_location import PromoterLocation
 from app.models.rating import Rating
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
+from app.models.role_document_requirement import RoleDocumentRequirement
 from app.models.role_has_permission import role_has_permissions
 from app.models.role_upgrade_request import RoleUpgradeRequest
 from app.models.role_upgrade_request_document import RoleUpgradeRequestDocument
@@ -182,6 +183,7 @@ __all__ = [
     "PromoterLocation",
     "RefreshToken",
     "Role",
+    "RoleDocumentRequirement",
     "RoleUpgradeRequest",
     "RoleUpgradeRequestDocument",
     "SavedPost",

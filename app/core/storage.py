@@ -45,6 +45,7 @@ FILE_SIGNATURES = (
 )
 WEBP_RIFF_MARKER = b"RIFF"
 WEBP_FORMAT_MARKER = b"WEBP"
+SIGNATURE_PROBE_BYTES = 16
 DIRECT_MESSAGE_MEDIA_SUBDIR = "direct_message_media"
 MAX_PRIVATE_DOCUMENT_BYTES = 10 * 1024 * 1024
 ALLOWED_PRIVATE_DOCUMENT_TYPES = {
@@ -243,6 +244,10 @@ def _detect_content_type(contents: bytes) -> str | None:
     )
 
 
+def private_document_exists(storage_path: str) -> bool:
+    return Path(storage_path).is_file()
+
+
 def delete_private_document(storage_path: str) -> None:
     Path(storage_path).unlink(missing_ok=True)
 
@@ -253,6 +258,28 @@ def save_role_upgrade_document(file: UploadFile, private_upload_dir: str) -> tup
 
 def delete_role_upgrade_document(storage_path: str) -> None:
     delete_private_document(storage_path)
+
+
+def copy_role_upgrade_document(storage_path: str, private_upload_dir: str) -> str | None:
+    source = Path(storage_path)
+    if not source.is_file():
+        return None
+    return _write_private_file(
+        source.read_bytes(), private_upload_dir, ROLE_UPGRADE_DOCUMENTS_SUBDIR, source.suffix
+    )
+
+
+def upload_content_type(file: UploadFile) -> str:
+    head = file.file.read(SIGNATURE_PROBE_BYTES)
+    file.file.seek(0)
+    return _resolve_content_type(file.content_type, head)
+
+
+def upload_size_bytes(file: UploadFile) -> int:
+    file.file.seek(0, os.SEEK_END)
+    size = file.file.tell()
+    file.file.seek(0)
+    return size
 
 
 def save_business_document(file: UploadFile, private_upload_dir: str) -> tuple[str, str, int]:

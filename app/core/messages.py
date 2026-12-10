@@ -214,6 +214,9 @@ class BusinessMessages:
     INVALID_CATEGORY = "Category does not exist or is not active"
     LOCATION_INCOMPLETE = "latitude and longitude must be provided together"
     OUTSIDE_COVERAGE = "The business location must be inside a supported village"
+    LOCATION_REQUIRED = (
+        "Pin the business location on the map before submitting it for verification"
+    )
     RADIUS_REQUIRES_LOCATION = "radius_meters requires latitude and longitude"
     DOCUMENT_ADDED = "Business document added"
     DOCUMENTS_RETRIEVED = "Business documents retrieved"
@@ -1348,6 +1351,28 @@ class AccountRoleMessages:
     VERIFICATION_NOT_REQUIRED = "Your account role does not require verification"
     ALREADY_VERIFIED = "Your account role is already verified"
     DOCUMENT_NOT_APPLICABLE = "A document can only be attached to a role that requires verification"
+    DOCUMENT_REQUIRED = "Attach a document, or one file per document key as documents[<key>]"
+    DOCUMENT_FIELDS_MIXED = "Send either document or documents[<key>] fields, not both"
+    UNKNOWN_DOCUMENT = "This role does not ask for a document with the key {key}"
+    TOO_MANY_FILES = "{label}: attach at most {max_files} file(s)"
+    INVALID_DOCUMENT_FORMAT = "{label}: the file must be one of {formats}"
+    DOCUMENT_TOO_LARGE = "{label}: each file must be at most {max_size_mb} MB"
+    REQUIRED_DOCUMENTS_MISSING = "Attach the required documents: {labels}"
+
+
+class RoleDocumentMessages:
+    LIST_RETRIEVED = "Role documents retrieved"
+    CREATED = "Role document added"
+    UPDATED = "Role document updated"
+    DELETED = "Role document removed"
+    NOT_FOUND = "Role document not found"
+    ROLE_NOT_FOUND = "Role not found"
+    ROLE_NOT_VERIFIABLE = "Documents can only be set for roles that need verification"
+    KEY_ALREADY_USED = "This role already has a document with this key"
+    KEY_INVALID = (
+        "The key must start with a letter and use only lowercase letters, digits and underscores"
+    )
+    FORMATS_DUPLICATED = "List each format once"
 
 
 class GeographyMessages:

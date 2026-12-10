@@ -68,6 +68,7 @@ class ApiTag:
     ADMIN_ROLES = "2.1 Users & Access · Roles"
     ADMIN_PERMISSIONS = "2.1 Users & Access · Permissions"
     ADMIN_ROLE_MANAGEMENT = "2.1 Users & Access · Role Management"
+    ADMIN_ACCOUNT_ROLE_DOCUMENTS = "2.1 Users & Access · Account Role Documents"
     ADMIN_PAGES = "2.2 Content & Settings · Pages"
     ADMIN_SETTINGS = "2.2 Content & Settings · Settings"
     ADMIN_NATIVE_PLACES = "2.2 Content & Settings · Native Places"

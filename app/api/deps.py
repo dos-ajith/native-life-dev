@@ -1,6 +1,7 @@
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import Depends, File, Query, Request, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -26,6 +27,22 @@ from app.services.authorization_service import (
 from app.services.token_authentication_service import TokenAuthenticationService, ensure_active_user
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+KEYED_DOCUMENT_FIELD = re.compile(r"^documents\[(.+)\]$")
+MULTIPART_CONTENT_TYPE = "multipart/form-data"
+
+
+async def get_keyed_documents(request: Request) -> dict[str, list[UploadFile]]:
+    if not request.headers.get("content-type", "").startswith(MULTIPART_CONTENT_TYPE):
+        return {}
+    keyed: dict[str, list[UploadFile]] = {}
+    for name, value in (await request.form()).multi_items():
+        match = KEYED_DOCUMENT_FIELD.match(name)
+        if match is not None and not isinstance(value, str):
+            keyed.setdefault(match.group(1), []).append(cast(UploadFile, value))
+    return keyed
+
+
+KeyedDocumentsDep = Annotated[dict[str, list[UploadFile]], Depends(get_keyed_documents)]
 DbSessionDep = Annotated[Session, Depends(get_db)]
 
 

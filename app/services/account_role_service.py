@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
@@ -27,7 +26,10 @@ from app.services.account_role_status_service import (
     requires_verification,
 )
 from app.services.activity_log_service import ActivityLogService
+from app.services.role_document_uploads import VerificationUploads
 from app.services.role_upgrade_request_service import RoleUpgradeRequestService
+
+NO_UPLOADS = VerificationUploads()
 
 _RESUBMITTABLE_STATUSES = frozenset(
     {AccountRoleVerificationStatus.UNVERIFIED, AccountRoleVerificationStatus.REJECTED}
@@ -66,26 +68,31 @@ class AccountRoleService:
         return self._status.describe(user)
 
     def select(
-        self, actor: User, role_id: UUID, document: UploadFile | None = None
+        self, actor: User, role_id: UUID, uploads: VerificationUploads = NO_UPLOADS
     ) -> AccountRoleSelection:
         role = self._selectable_role(role_id)
-        if document is not None and not requires_verification(role.slug):
+        if not uploads.is_empty and not requires_verification(role.slug):
             raise BusinessRuleError(AccountRoleMessages.DOCUMENT_NOT_APPLICABLE)
         self._users.lock(actor)
         self._ensure_can_select(actor)
         previous = [held for held in actor.roles if requires_verification(held.slug)]
         if self._is_current_selection(previous, role):
-            if document is not None:
+            if not uploads.is_empty:
                 raise BusinessRuleError(AccountRoleMessages.ROLE_ALREADY_SELECTED)
             return self._confirm_current(actor, role)
 
+        kept = (
+            self._requests.prepare_documents(actor.id, role, uploads)
+            if requires_verification(role.slug)
+            else []
+        )
         cancelled = self._requests.cancel_pending(actor.id)
         base_role = self._base_role()
         actor.roles = [base_role, role] if requires_verification(role.slug) else [base_role]
         actor.account_role_selected_at = app_now()
         self._db.flush()
         request = (
-            self._requests.stage(actor, role, document)
+            self._requests.stage(actor, role, uploads, kept)
             if requires_verification(role.slug)
             else None
         )
@@ -98,7 +105,7 @@ class AccountRoleService:
         return AccountRoleSelection(account_role=self._status.describe(actor), request=request)
 
     def submit_verification(
-        self, actor: User, document: UploadFile | None = None
+        self, actor: User, uploads: VerificationUploads = NO_UPLOADS
     ) -> RoleUpgradeRequest:
         self._users.lock(actor)
         state = self._status.state_for(actor.id)
@@ -111,13 +118,14 @@ class AccountRoleService:
             raise BusinessRuleError(AccountRoleMessages.ALREADY_VERIFIED)
         if status not in _RESUBMITTABLE_STATUSES:
             raise BusinessRuleError(RoleUpgradeRequestMessages.DUPLICATE_PENDING_REQUEST)
-        request = self._requests.stage(actor, state.role, document)
+        kept = self._requests.prepare_documents(actor.id, state.role, uploads)
+        request = self._requests.stage(actor, state.role, uploads, kept)
         self._db.commit()
         self._requests.announce_submitted(actor, request, state.role)
         return request
 
     def request_role(
-        self, actor: User, role_id: UUID, document: UploadFile | None = None
+        self, actor: User, role_id: UUID, uploads: VerificationUploads = NO_UPLOADS
     ) -> RoleUpgradeRequest:
         role = self._roles.get_by_id(role_id)
         if role is None:
@@ -126,8 +134,8 @@ class AccountRoleService:
             raise BusinessRuleError(RoleUpgradeRequestMessages.RESTRICTED_ROLE)
         state = self._status.state_for(actor.id)
         if state is not None and state.role.id == role.id:
-            return self.submit_verification(actor, document)
-        request = self.select(actor, role.id, document).request
+            return self.submit_verification(actor, uploads)
+        request = self.select(actor, role.id, uploads).request
         assert request is not None
         return request
 

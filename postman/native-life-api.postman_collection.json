@@ -228,6 +228,10 @@
     {
       "key": "route_run_id",
       "value": ""
+    },
+    {
+      "key": "role_document_id",
+      "value": ""
     }
   ],
   "item": [
@@ -2126,7 +2130,7 @@
                         "account-roles"
                       ]
                     },
-                    "description": "Auth optional — works without a token (guest). Lists the account roles shown on the role-selection screen, in display order: Individual User (`individual-user`), Promoter (`promoter`), Club / Community (`club-community`), Business / Service Provider (`business-service-provider`). `requires_verification` is false only for Individual User. Super Admin and Native Admin are never listed. Use the returned `id` as `role_id` when selecting."
+                    "description": "Auth optional — works without a token (guest). Lists the account roles shown on the role-selection screen, in display order: Individual User (`individual-user`), Promoter (`promoter`), Club / Community (`club-community`), Business / Service Provider (`business-service-provider`). `requires_verification` is false only for Individual User. Super Admin and Native Admin are never listed. Use the returned `id` as `role_id` when selecting. Each role has `documents`: `key`, `label`, `hint`, `required`, `formats`, `max_size_mb`, `max_files` (empty list when nothing is needed)."
                   }
                 },
                 {
@@ -2177,6 +2181,12 @@
                           "type": "file",
                           "src": "",
                           "description": "Optional. Verification document (JPEG/PNG/WebP/PDF, max 10MB). Not allowed when selecting Individual User."
+                        },
+                        {
+                          "key": "documents[trade_licence]",
+                          "type": "file",
+                          "src": "",
+                          "description": "One field per document key of the role, named documents[<key>] (see `documents` in List selectable account roles). Repeat for a key that allows more files. Do not send together with `document`."
                         }
                       ]
                     },
@@ -2191,7 +2201,7 @@
                         "account-role"
                       ]
                     },
-                    "description": "Selects or changes the account role. The role is assigned immediately and its permissions apply straight away. For any role other than Individual User a pending verification request is created and reviewers are notified; any earlier pending request is cancelled. Selecting Individual User removes the selected role. Re-selecting the current role changes nothing. A newly selected role always starts unverified. Fails for Super Admin / Native Admin, unknown ids, and accounts that cannot select (admins, accounts without the Individual User base role)."
+                    "description": "Selects or changes the account role. The role is assigned immediately and its permissions apply straight away. For any role other than Individual User a pending verification request is created and reviewers are notified; any earlier pending request is cancelled. Selecting Individual User removes the selected role. Re-selecting the current role changes nothing. A newly selected role always starts unverified. Fails for Super Admin / Native Admin, unknown ids, and accounts that cannot select (admins, accounts without the Individual User base role). Keyed documents: send `documents[<key>]` files; 422 with `errors` `{field, code}` for an unknown key, too many files, wrong format, too large, or a missing required key. The old single `document` field is still accepted without these checks."
                   }
                 },
                 {
@@ -2212,6 +2222,12 @@
                           "type": "file",
                           "src": "",
                           "description": "Optional. Verification document (JPEG/PNG/WebP/PDF, max 10MB)."
+                        },
+                        {
+                          "key": "documents[trade_licence]",
+                          "type": "file",
+                          "src": "",
+                          "description": "One field per document key of the role, named documents[<key>] (see `documents` in List selectable account roles). Repeat for a key that allows more files. Do not send together with `document`."
                         }
                       ]
                     },
@@ -2227,7 +2243,7 @@
                         "verification"
                       ]
                     },
-                    "description": "Submits or resubmits verification for the currently selected account role, e.g. after a rejection. Fails if the role does not require verification, is already verified, or already has a pending request."
+                    "description": "Submits or resubmits verification for the currently selected account role, e.g. after a rejection. Fails if the role does not require verification, is already verified, or already has a pending request. Keyed documents: send `documents[<key>]` files; 422 with `errors` `{field, code}` for an unknown key, too many files, wrong format, too large, or a missing required key. The old single `document` field is still accepted without these checks. After a rejection, send only the documents to replace; the other keyed documents of the rejected request are copied."
                   }
                 },
                 {
@@ -2272,7 +2288,13 @@
                           "key": "document",
                           "type": "file",
                           "src": [],
-                          "description": "Required. PDF or image, up to 10 MB."
+                          "description": "Optional (old apps). PDF or image, up to 10 MB. Send this or documents[<key>]."
+                        },
+                        {
+                          "key": "documents[trade_licence]",
+                          "type": "file",
+                          "src": "",
+                          "description": "One field per document key of the role, named documents[<key>] (see `documents` in List selectable account roles). Repeat for a key that allows more files. Do not send together with `document`."
                         }
                       ]
                     },
@@ -2289,7 +2311,7 @@
                         "document"
                       ]
                     },
-                    "description": "Replaces the document while under review. After approval or rejection it starts a new review (verified users keep access meanwhile). 422 if the account role needs no verification."
+                    "description": "Replaces the document while under review. After approval or rejection it starts a new review (verified users keep access meanwhile). 422 if the account role needs no verification. Keyed documents: send `documents[<key>]` files; 422 with `errors` `{field, code}` for an unknown key, too many files, wrong format, too large, or a missing required key. The old single `document` field is still accepted without these checks. After a rejection, send only the documents to replace; the others are copied. On a pending request each key sent replaces only that key's files."
                   }
                 }
               ]
@@ -2318,7 +2340,7 @@
                         "roles"
                       ]
                     },
-                    "description": "Legacy entry point; new clients should use 'List selectable account roles'. Lists the verifiable account roles (Promoter, Club / Community, Business / Service Provider, Delivery Partner) the user does not already hold. Use the returned id as requested_role_id when submitting."
+                    "description": "Legacy entry point; new clients should use 'List selectable account roles'. Lists the verifiable account roles (Promoter, Club / Community, Business / Service Provider, Delivery Partner) the user does not already hold. Use the returned id as requested_role_id when submitting. Each role has `documents`: `key`, `label`, `hint`, `required`, `formats`, `max_size_mb`, `max_files` (empty list when nothing is needed)."
                   }
                 },
                 {
@@ -2345,6 +2367,12 @@
                           "type": "file",
                           "src": "",
                           "description": "Optional. Verification document (JPEG/PNG/WebP/PDF, max 10MB). Additional documents can be attached afterwards via 'Add document to role upgrade request'."
+                        },
+                        {
+                          "key": "documents[trade_licence]",
+                          "type": "file",
+                          "src": "",
+                          "description": "One field per document key of the role, named documents[<key>] (see `documents` in List selectable account roles). Repeat for a key that allows more files. Do not send together with `document`."
                         }
                       ]
                     },
@@ -2357,7 +2385,7 @@
                         "upgrade-requests"
                       ]
                     },
-                    "description": "Legacy entry point kept for older app builds; new clients should use 'Select my account role'. For a role other than the current account role it behaves exactly like selecting that role: the role is assigned immediately, any earlier pending request is cancelled, and a pending verification request is returned. For the current account role it resubmits verification. Only Promoter, Club / Community and Business / Service Provider can be requested. Fails for any other role, or if a pending request already exists or the role is already verified."
+                    "description": "Legacy entry point kept for older app builds; new clients should use 'Select my account role'. For a role other than the current account role it behaves exactly like selecting that role: the role is assigned immediately, any earlier pending request is cancelled, and a pending verification request is returned. For the current account role it resubmits verification. Only Promoter, Club / Community and Business / Service Provider can be requested. Fails for any other role, or if a pending request already exists or the role is already verified. Keyed documents: send `documents[<key>]` files; 422 with `errors` `{field, code}` for an unknown key, too many files, wrong format, too large, or a missing required key. The old single `document` field is still accepted without these checks."
                   }
                 },
                 {
@@ -7908,7 +7936,7 @@
                         "resubmit"
                       ]
                     },
-                    "description": "Owner only. Sends a `rejected` business back for verification: `verification_status` returns to `pending`, the review fields are cleared and `resubmission_count` goes up by one. The business stays `inactive`. Edit the business and its documents first. 422 if the business is not rejected, or if a pending provider already has another business awaiting verification; 403 if you are not the owner."
+                    "description": "Owner only. Sends a `rejected` business back for verification: `verification_status` returns to `pending`, the review fields are cleared and `resubmission_count` goes up by one. The business stays `inactive`. Edit the business and its documents first. 422 if the business is not rejected, has no map location (set `latitude` and `longitude` with Update business first), or if a pending provider already has another business awaiting verification; 403 if you are not the owner."
                   }
                 },
                 {
@@ -18140,6 +18168,167 @@
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Left the area\"\n}"
                     }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Account Role Documents",
+              "item": [
+                {
+                  "name": "List role documents",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/account-roles/:role_id/documents",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "account-roles",
+                        ":role_id",
+                        "documents"
+                      ],
+                      "variable": [
+                        {
+                          "key": "role_id",
+                          "value": "{{role_id}}",
+                          "description": "Promoter, Club / Community, Business or Delivery Partner role id"
+                        }
+                      ]
+                    },
+                    "description": "Needs `account_role_document.manage` (Super Admin). The documents a role asks for at registration and role upgrade. 422 for a role that needs no verification."
+                  }
+                },
+                {
+                  "name": "Add role document",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"key\": \"trade_licence\",\n  \"label\": \"Trade licence\",\n  \"hint\": \"Issued by your local body\",\n  \"required\": true,\n  \"formats\": [\n    \"pdf\",\n    \"jpg\",\n    \"png\"\n  ],\n  \"max_size_mb\": 5,\n  \"max_files\": 1,\n  \"sort_order\": 0\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/account-roles/:role_id/documents",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "account-roles",
+                        ":role_id",
+                        "documents"
+                      ],
+                      "variable": [
+                        {
+                          "key": "role_id",
+                          "value": "{{role_id}}",
+                          "description": "Promoter, Club / Community, Business or Delivery Partner role id"
+                        }
+                      ]
+                    },
+                    "description": "Needs `account_role_document.manage` (Super Admin). `key`: lowercase letters, digits, underscores, starting with a letter; fixed once created, unique per role (409). `label` required, `hint` optional; the app shows or translates them. `formats`: any of pdf, jpg, png. `max_size_mb` 1 to 10 (default 5), `max_files` 1 to 5 (default 1), `required` default true."
+                  }
+                },
+                {
+                  "name": "Update role document",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"label\": \"Trade licence\",\n  \"required\": false\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/account-roles/:role_id/documents/:document_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "account-roles",
+                        ":role_id",
+                        "documents",
+                        ":document_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "role_id",
+                          "value": "{{role_id}}",
+                          "description": "Promoter, Club / Community, Business or Delivery Partner role id"
+                        },
+                        {
+                          "key": "document_id",
+                          "value": "{{role_document_id}}"
+                        }
+                      ]
+                    },
+                    "description": "Needs `account_role_document.manage` (Super Admin). Send only the fields to change; `key` cannot change. `hint` can be cleared with null."
+                  }
+                },
+                {
+                  "name": "Delete role document",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/account-roles/:role_id/documents/:document_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "account-roles",
+                        ":role_id",
+                        "documents",
+                        ":document_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "role_id",
+                          "value": "{{role_id}}",
+                          "description": "Promoter, Club / Community, Business or Delivery Partner role id"
+                        },
+                        {
+                          "key": "document_id",
+                          "value": "{{role_document_id}}"
+                        }
+                      ]
+                    },
+                    "description": "Needs `account_role_document.manage` (Super Admin). The role stops asking for it. Files already uploaded under the key stay on their requests."
                   }
                 }
               ]

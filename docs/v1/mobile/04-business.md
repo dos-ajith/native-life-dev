@@ -1,0 +1,29 @@
+# Mobile prompt: Business / Service Provider
+
+Give this file to the mobile developer or their coding assistant: "Update the app for the task section below. Use only the endpoints, fields and errors listed; ask the backend team if something is missing."
+
+## BIZ-1: Required location
+
+Base `/api/v1`, Bearer token. No new endpoints; request and response shapes are unchanged. A business needs a map location before it can be sent for verification.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /businesses/{business_id}/resubmit` | refused while the business has no location (`latitude` and `longitude` are `null`) |
+
+`POST /businesses` already requires `latitude` and `longitude`; that is unchanged.
+
+### Errors
+
+| Status | Message | When |
+|---|---|---|
+| 422 | `Pin the business location on the map before submitting it for verification` | resubmitting a rejected business that has no location |
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Create business | `POST /businesses` (multipart) | `latitude` and `longitude` from a map pin |
+| Rejected business with `latitude: null`, before Resubmit | `PATCH /businesses/{business_id}` | `{"latitude": <number>, "longitude": <number>}`, both together; a point outside a supported village returns 422 `The business location must be inside a supported village` |
+| After the location is saved | `POST /businesses/{business_id}/resubmit` | no body |

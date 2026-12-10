@@ -1996,8 +1996,28 @@ Table role_has_permissions {
   }
 }
 
+Table role_document_requirements {
+  role_id uuid [not null]
+  key varchar(64) [not null]
+  label varchar(150) [not null]
+  hint varchar(500)
+  required boolean [not null]
+  formats varchar(10)[] [not null]
+  max_size_mb integer [not null]
+  max_files integer [not null]
+  sort_order integer [not null]
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (role_id, key) [unique, name: "uq_role_document_requirements_role_id_key"]
+  }
+}
+
 Table role_upgrade_request_documents {
   request_id uuid [not null]
+  document_key varchar(64)
   file_name varchar(255) [not null]
   content_type varchar(100) [not null]
   file_size_bytes integer [not null]
@@ -2461,6 +2481,7 @@ Ref: ratings.invalidated_by >? users.id [delete: set null]
 Ref: refresh_tokens.user_id > users.id [delete: cascade]
 Ref: role_has_permissions.permission_id > permissions.id [delete: cascade]
 Ref: role_has_permissions.role_id > roles.id [delete: cascade]
+Ref: role_document_requirements.role_id > roles.id [delete: cascade]
 Ref: role_upgrade_request_documents.request_id > role_upgrade_requests.id [delete: cascade]
 Ref: role_upgrade_requests.requested_role_id >? roles.id [delete: set null]
 Ref: role_upgrade_requests.reviewed_by >? users.id [delete: set null]

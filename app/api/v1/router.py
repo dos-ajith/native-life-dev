@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import health
 from app.api.v1.aadhaar_documents import routes as aadhaar_document_routes
+from app.api.v1.account_roles import admin_routes as account_role_admin_routes
 from app.api.v1.account_roles import routes as account_role_routes
 from app.api.v1.admin import activity_logs as admin_activity_log_routes
 from app.api.v1.admin import dashboard as admin_dashboard_routes
@@ -113,6 +114,7 @@ api_router.include_router(role_upgrade_request_routes.router)
 api_router.include_router(role_upgrade_request_admin_routes.router)
 api_router.include_router(account_role_routes.router)
 api_router.include_router(account_role_routes.me_router)
+api_router.include_router(account_role_admin_routes.router)
 api_router.include_router(permission_routes.router)
 api_router.include_router(setting_routes.router)
 api_router.include_router(publication_setting_routes.router)

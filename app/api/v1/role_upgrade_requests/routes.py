@@ -7,23 +7,27 @@ from fastapi.responses import FileResponse
 from app.api.deps import (
     CurrentActiveUserDep,
     DbSessionDep,
+    KeyedDocumentsDep,
     PaginationDep,
     SettingsDep,
     require_permission,
 )
+from app.api.v1.account_roles.descriptions import KEYED_UPLOAD_DESCRIPTION
 from app.core.messages import RoleUpgradeRequestMessages
 from app.core.openapi_tags import ApiTag
 from app.core.permissions import PermissionName
 from app.models.user import User
 from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
-from app.schemas.role import RoleSummary
 from app.schemas.role_upgrade_request import (
+    RequestableRoleRead,
     RoleUpgradeRequestCreate,
     RoleUpgradeRequestDocumentRead,
     RoleUpgradeRequestRead,
 )
 from app.services.account_role_service import AccountRoleService
+from app.services.role_document_service import RoleDocumentService
+from app.services.role_document_uploads import VerificationUploads
 from app.services.role_upgrade_request_service import RoleUpgradeRequestService
 
 router = APIRouter(prefix="/upgrade-requests", tags=[ApiTag.ROLE_UPGRADE_REQUESTS])
@@ -37,18 +41,23 @@ RoleUpgradeRequestViewOwnDep = Annotated[
 
 
 @router.post(
-    "", response_model=SuccessResponse[RoleUpgradeRequestRead], status_code=status.HTTP_201_CREATED
+    "",
+    response_model=SuccessResponse[RoleUpgradeRequestRead],
+    status_code=status.HTTP_201_CREATED,
+    description=KEYED_UPLOAD_DESCRIPTION,
 )
 def submit_role_upgrade_request(
     db: DbSessionDep,
     settings: SettingsDep,
     actor: RoleUpgradeRequestCreateDep,
+    keyed: KeyedDocumentsDep,
     requested_role_id: Annotated[UUID, Form()],
     document: Annotated[UploadFile | None, File()] = None,
 ) -> SuccessResponse[RoleUpgradeRequestRead]:
     payload = RoleUpgradeRequestCreate(requested_role_id=requested_role_id)
+    uploads = VerificationUploads(legacy=document, keyed=keyed)
     request = AccountRoleService(db, settings).request_role(
-        actor, payload.requested_role_id, document
+        actor, payload.requested_role_id, uploads
     )
     return SuccessResponse(
         message=RoleUpgradeRequestMessages.SUBMITTED,
@@ -56,14 +65,22 @@ def submit_role_upgrade_request(
     )
 
 
-@router.get("/roles", response_model=SuccessResponse[list[RoleSummary]])
+@router.get("/roles", response_model=SuccessResponse[list[RequestableRoleRead]])
 def list_requestable_roles(
-    db: DbSessionDep, settings: SettingsDep, actor: RoleUpgradeRequestCreateDep
-) -> SuccessResponse[list[RoleSummary]]:
+    db: DbSessionDep,
+    settings: SettingsDep,
+    actor: RoleUpgradeRequestCreateDep,
+) -> SuccessResponse[list[RequestableRoleRead]]:
     roles = AccountRoleService(db, settings).list_requestable(actor)
+    documents = RoleDocumentService(db).for_roles(roles)
     return SuccessResponse(
         message=RoleUpgradeRequestMessages.REQUESTABLE_ROLES_RETRIEVED,
-        data=[RoleSummary.model_validate(role) for role in roles],
+        data=[
+            RequestableRoleRead(
+                id=role.id, name=role.name, slug=role.slug, documents=documents[role.id]
+            )
+            for role in roles
+        ],
     )
 
 

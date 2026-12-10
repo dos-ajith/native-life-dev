@@ -117,6 +117,7 @@ keeps full access even if a new permission is added before the seeder runs.
 | `role_management.upgrade` | ✓ | ✓ |  |  |  |  |  |
 | `role_management.downgrade` | ✓ | ✓ |  |  |  |  |  |
 | `role_management.downgrade_delivery_partner` | ✓ |  |  |  |  |  |  |
+| `account_role_document.manage` | ✓ |  |  |  |  |  |  |
 
 ## Ownership
 

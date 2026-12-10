@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -15,15 +15,23 @@ from app.core.email_templates import (
 from app.core.exceptions import AuthorizationError, BusinessRuleError, NotFoundError
 from app.core.messages import RoleUpgradeRequestMessages
 from app.core.permissions import PROMOTER_REVIEW_ROLE_SLUGS, PermissionName, RoleSlug
-from app.core.storage import save_role_upgrade_document
+from app.core.storage import (
+    copy_role_upgrade_document,
+    private_document_exists,
+    save_role_upgrade_document,
+)
 from app.core.timezone import app_now
 from app.models.email import EmailType
 from app.models.role import Role
+from app.models.role_document_requirement import RoleDocumentRequirement
 from app.models.role_upgrade_request import RoleUpgradeRequest, RoleUpgradeRequestStatus
 from app.models.role_upgrade_request_document import RoleUpgradeRequestDocument
 from app.models.user import User
 from app.realtime.events import RealtimeEvent, RealtimeEventType
 from app.realtime.publisher import RealtimePublisher, get_realtime_publisher
+from app.repositories.role_document_requirement_repository import (
+    RoleDocumentRequirementRepository,
+)
 from app.repositories.role_upgrade_request_document_repository import (
     RoleUpgradeRequestDocumentRepository,
 )
@@ -38,6 +46,7 @@ from app.services.community_service import CommunityService
 from app.services.delivery_partner_scope import DeliveryPartnerScope
 from app.services.email_service import EmailService
 from app.services.notification_service import NotificationService
+from app.services.role_document_uploads import VerificationUploads, check_uploads
 from app.services.user_service import UserService
 
 logger = logging.getLogger("app.role_upgrade")
@@ -52,6 +61,7 @@ class RoleUpgradeRequestService:
         self._settings = settings
         self._requests = RoleUpgradeRequestRepository(db)
         self._documents = RoleUpgradeRequestDocumentRepository(db)
+        self._requirements = RoleDocumentRequirementRepository(db)
         self._assignments = UserRoleAssignmentRepository(db)
         self._users = UserService(db)
         self._communities = CommunityService(db)
@@ -60,13 +70,83 @@ class RoleUpgradeRequestService:
         self._notifications = NotificationService(db, self._publisher)
         self._emails = EmailService(db, settings)
 
-    def stage(self, actor: User, role: Role, document: UploadFile | None) -> RoleUpgradeRequest:
+    def prepare_documents(
+        self, user_id: UUID, role: Role, uploads: VerificationUploads
+    ) -> list[RoleUpgradeRequestDocument]:
+        requirements = self._requirements.list_for_role(role.id)
+        kept = self._kept_from_rejection(user_id, role, uploads, requirements)
+        check_uploads(uploads, requirements, {item.document_key or "" for item in kept})
+        return kept
+
+    def check_replacement(
+        self, request: RoleUpgradeRequest, role: Role, uploads: VerificationUploads
+    ) -> None:
+        kept_keys = {
+            item.document_key
+            for item in request.documents
+            if item.document_key is not None and item.document_key not in uploads.keyed
+        }
+        check_uploads(uploads, self._requirements.list_for_role(role.id), kept_keys)
+
+    def _kept_from_rejection(
+        self,
+        user_id: UUID,
+        role: Role,
+        uploads: VerificationUploads,
+        requirements: list[RoleDocumentRequirement],
+    ) -> list[RoleUpgradeRequestDocument]:
+        if not uploads.uses_keys:
+            return []
+        latest = self._requests.latest_for_user_and_role(user_id, role.id)
+        if latest is None or latest.status != RoleUpgradeRequestStatus.REJECTED:
+            return []
+        known = {requirement.key for requirement in requirements}
+        return [
+            item
+            for item in latest.documents
+            if item.document_key in known
+            and item.document_key not in uploads.keyed
+            and private_document_exists(item.storage_path)
+        ]
+
+    def stage(
+        self,
+        actor: User,
+        role: Role,
+        uploads: VerificationUploads,
+        kept: Sequence[RoleUpgradeRequestDocument] = (),
+    ) -> RoleUpgradeRequest:
         request = self._requests.stage_pending(actor.id, role.id)
         if request is None:
             raise BusinessRuleError(RoleUpgradeRequestMessages.DUPLICATE_PENDING_REQUEST)
-        if document is not None:
-            self._documents.stage(self.store_document(request, document))
+        self.stage_uploads(request, uploads)
+        for item in kept:
+            self._stage_copy(request, item)
         return request
+
+    def stage_uploads(self, request: RoleUpgradeRequest, uploads: VerificationUploads) -> None:
+        if uploads.legacy is not None:
+            self._documents.stage(self.store_document(request, uploads.legacy))
+        for key, files in uploads.keyed.items():
+            for file in files:
+                self._documents.stage(self.store_document(request, file, key))
+
+    def _stage_copy(self, request: RoleUpgradeRequest, source: RoleUpgradeRequestDocument) -> None:
+        storage_path = copy_role_upgrade_document(
+            source.storage_path, self._settings.private_upload_dir
+        )
+        if storage_path is None:
+            return
+        self._documents.stage(
+            RoleUpgradeRequestDocument(
+                request_id=request.id,
+                document_key=source.document_key,
+                file_name=source.file_name,
+                content_type=source.content_type,
+                file_size_bytes=source.file_size_bytes,
+                storage_path=storage_path,
+            )
+        )
 
     def cancel_pending(self, user_id: UUID) -> list[RoleUpgradeRequest]:
         return self._requests.cancel_pending_for_user(user_id)
@@ -122,13 +202,14 @@ class RoleUpgradeRequestService:
         return doc
 
     def store_document(
-        self, request: RoleUpgradeRequest, document: UploadFile
+        self, request: RoleUpgradeRequest, document: UploadFile, document_key: str | None = None
     ) -> RoleUpgradeRequestDocument:
         storage_path, content_type, size_bytes = save_role_upgrade_document(
             document, self._settings.private_upload_dir
         )
         return RoleUpgradeRequestDocument(
             request_id=request.id,
+            document_key=document_key,
             file_name=document.filename or "document",
             content_type=content_type,
             file_size_bytes=size_bytes,

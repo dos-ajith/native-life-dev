@@ -143,6 +143,7 @@ class PermissionName:
     ROLE_MANAGEMENT_UPGRADE = "role_management.upgrade"
     ROLE_MANAGEMENT_DOWNGRADE = "role_management.downgrade"
     ROLE_MANAGEMENT_DOWNGRADE_DELIVERY_PARTNER = "role_management.downgrade_delivery_partner"
+    ACCOUNT_ROLE_DOCUMENT_MANAGE = "account_role_document.manage"
 
     PLUGIN_VIEW = "plugin.view"
     PLUGIN_MANAGE = "plugin.manage"

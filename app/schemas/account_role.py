@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from app.core.config import get_settings
+from app.schemas.role_document import RoleDocumentRead
 
 
 class AccountRoleVerificationStatus(enum.StrEnum):
@@ -20,6 +21,7 @@ class SelectableAccountRoleRead(BaseModel):
     name: str
     slug: str
     requires_verification: bool
+    documents: list[RoleDocumentRead]
 
 
 class AccountRoleRead(BaseModel):
@@ -56,6 +58,7 @@ def verification_document_file_url(request_id: UUID, document_id: UUID) -> str:
 class VerificationDocumentRead(BaseModel):
     id: UUID
     request_id: UUID
+    document_key: str | None
     file_name: str
     content_type: str
     file_size_bytes: int
@@ -76,3 +79,4 @@ class AccountRoleVerificationRead(BaseModel):
     request_id: UUID | None
     review_note: str | None
     document: VerificationDocumentRead | None
+    documents: list[VerificationDocumentRead]

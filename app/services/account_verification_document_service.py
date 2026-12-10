@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 
-from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
@@ -9,6 +8,7 @@ from app.core.exceptions import BusinessRuleError
 from app.core.messages import AccountRoleMessages
 from app.core.storage import delete_role_upgrade_document
 from app.models.role_upgrade_request import RoleUpgradeRequest, RoleUpgradeRequestStatus
+from app.models.role_upgrade_request_document import RoleUpgradeRequestDocument
 from app.models.user import User
 from app.repositories.role_upgrade_request_document_repository import (
     RoleUpgradeRequestDocumentRepository,
@@ -25,24 +25,38 @@ from app.schemas.account_role import (
 from app.services.account_role_service import AccountRoleService
 from app.services.account_role_status_service import AccountRoleState, AccountRoleStatusService
 from app.services.activity_log_service import ActivityLogService
+from app.services.role_document_uploads import VerificationUploads
 from app.services.role_upgrade_request_service import RoleUpgradeRequestService
 
 ENTITY_TYPE = "role_upgrade_request"
 
 
-def _document_of(request: RoleUpgradeRequest | None) -> VerificationDocumentRead | None:
-    if request is None or not request.documents:
-        return None
-    document = max(request.documents, key=lambda item: item.created_at)
+def _read(
+    request: RoleUpgradeRequest, document: RoleUpgradeRequestDocument
+) -> VerificationDocumentRead:
     return VerificationDocumentRead(
         id=document.id,
         request_id=request.id,
+        document_key=document.document_key,
         file_name=document.file_name,
         content_type=document.content_type,
         file_size_bytes=document.file_size_bytes,
         file_url=verification_document_file_url(request.id, document.id),
         uploaded_at=document.created_at,
     )
+
+
+def _document_of(request: RoleUpgradeRequest | None) -> VerificationDocumentRead | None:
+    if request is None or not request.documents:
+        return None
+    return _read(request, max(request.documents, key=lambda item: item.created_at))
+
+
+def _documents_of(request: RoleUpgradeRequest | None) -> list[VerificationDocumentRead]:
+    if request is None:
+        return []
+    ordered = sorted(request.documents, key=lambda item: item.created_at)
+    return [_read(request, document) for document in ordered]
 
 
 def _first_with_status(
@@ -61,6 +75,7 @@ def describe_rejection(request: RoleUpgradeRequest) -> AccountRoleVerificationRe
         request_id=request.id,
         review_note=request.review_note,
         document=_document_of(request),
+        documents=_documents_of(request),
     )
 
 
@@ -96,6 +111,7 @@ def describe_verification(
         request_id=latest.id if latest is not None else None,
         review_note=review_note,
         document=_document_of(source),
+        documents=_documents_of(source),
     )
 
 
@@ -120,6 +136,7 @@ class AccountVerificationDocumentService:
                 request_id=None,
                 review_note=None,
                 document=None,
+                documents=[],
             )
         if not state.requires_verification:
             rejection = self._unanswered_rejection(user)
@@ -127,31 +144,36 @@ class AccountVerificationDocumentService:
                 return describe_rejection(rejection)
         return describe_verification(state, self._applicable_requests(user, state))
 
-    def replace_document(self, user: User, document: UploadFile) -> AccountRoleVerificationRead:
+    def replace_document(
+        self, user: User, uploads: VerificationUploads
+    ) -> AccountRoleVerificationRead:
+        if uploads.is_empty:
+            raise BusinessRuleError(AccountRoleMessages.DOCUMENT_REQUIRED)
         self._users.lock(user)
         state = self._status.state_for(user.id)
         if state is None:
             raise BusinessRuleError(AccountRoleMessages.NO_ACCOUNT_ROLE)
         if not state.requires_verification:
-            self._reapply_after_rejection(user, document)
+            self._reapply_after_rejection(user, uploads)
             self._db.expire_all()
             return self.overview(user)
         requests = self._applicable_requests(user, state)
         latest = requests[0] if requests else None
         if latest is not None and latest.status == RoleUpgradeRequestStatus.PENDING:
-            self._replace_on_pending(user, latest, document)
+            self._replace_on_pending(user, latest, uploads)
         else:
-            request = self._upgrades.stage(user, state.role, document)
+            kept = self._upgrades.prepare_documents(user.id, state.role, uploads)
+            request = self._upgrades.stage(user, state.role, uploads, kept)
             self._db.commit()
             self._upgrades.announce_submitted(user, request, state.role)
         self._db.expire_all()
         return self.overview(user)
 
-    def _reapply_after_rejection(self, user: User, document: UploadFile) -> None:
+    def _reapply_after_rejection(self, user: User, uploads: VerificationUploads) -> None:
         rejection = self._unanswered_rejection(user)
         if rejection is None or rejection.requested_role_id is None:
             raise BusinessRuleError(AccountRoleMessages.VERIFICATION_NOT_REQUIRED)
-        self._account_roles.select(user, rejection.requested_role_id, document)
+        self._account_roles.select(user, rejection.requested_role_id, uploads)
 
     def _unanswered_rejection(self, user: User) -> RoleUpgradeRequest | None:
         latest = next(
@@ -172,10 +194,18 @@ class AccountVerificationDocumentService:
         return latest
 
     def _replace_on_pending(
-        self, user: User, request: RoleUpgradeRequest, document: UploadFile
+        self, user: User, request: RoleUpgradeRequest, uploads: VerificationUploads
     ) -> None:
-        replaced_paths = self._documents.delete_for_request(request.id)
-        saved = self._documents.stage(self._upgrades.store_document(request, document))
+        role = request.requested_role
+        if role is None:
+            raise BusinessRuleError(AccountRoleMessages.VERIFICATION_NOT_REQUIRED)
+        self._upgrades.check_replacement(request, role, uploads)
+        replaced_paths = (
+            self._documents.delete_for_request_keys(request.id, list(uploads.keyed))
+            if uploads.uses_keys
+            else self._documents.delete_for_request(request.id)
+        )
+        self._upgrades.stage_uploads(request, uploads)
         self._db.commit()
         for path in replaced_paths:
             delete_role_upgrade_document(path)
@@ -184,7 +214,10 @@ class AccountVerificationDocumentService:
             action=ActivityAction.ROLE_UPGRADE_DOCUMENT_REPLACED,
             entity_type=ENTITY_TYPE,
             entity_id=request.id,
-            metadata={"document_id": str(saved.id), "replaced_count": len(replaced_paths)},
+            metadata={
+                "document_keys": sorted(uploads.keyed),
+                "replaced_count": len(replaced_paths),
+            },
         )
 
     def _applicable_requests(self, user: User, state: AccountRoleState) -> list[RoleUpgradeRequest]:

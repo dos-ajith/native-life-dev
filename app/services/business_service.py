@@ -354,6 +354,8 @@ class BusinessService:
             raise AuthorizationError(BusinessMessages.NOT_OWNER)
         if business.verification_status != BusinessVerificationStatus.REJECTED:
             raise BusinessRuleError(BusinessMessages.NOT_REJECTED)
+        if business.location is None:
+            raise BusinessRuleError(BusinessMessages.LOCATION_REQUIRED)
         self._ensure_no_other_pending_review(actor)
         business.verification_status = BusinessVerificationStatus.PENDING
         business.resubmission_count += 1

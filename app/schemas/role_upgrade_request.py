@@ -7,11 +7,13 @@ from pydantic import BaseModel, Field
 from app.models.role_upgrade_request import RoleUpgradeRequestStatus
 from app.schemas.base import BaseReadSchema
 from app.schemas.role import RoleSummary
+from app.schemas.role_document import RoleDocumentRead
 from app.schemas.user import UserSummaryRead
 
 
 class RoleUpgradeRequestDocumentRead(BaseReadSchema):
     id: UUID
+    document_key: str | None
     file_name: str
     content_type: str
     file_size_bytes: int
@@ -29,6 +31,10 @@ class RoleUpgradeRequestRead(BaseReadSchema):
     review_note: str | None
     created_at: datetime
     documents: list[RoleUpgradeRequestDocumentRead]
+
+
+class RequestableRoleRead(RoleSummary):
+    documents: list[RoleDocumentRead]
 
 
 class RoleUpgradeRequestCreate(BaseModel):

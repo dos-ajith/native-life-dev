@@ -4,9 +4,9 @@ Last updated: 2026-12-10
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 3, Delivery Partner. **Done:** 34 of 52 tasks. Steps 1 and 2 are complete.
+**Current step:** 4, Business / Service Provider. **Done:** 36 of 52 tasks. Steps 1 to 3 are complete.
 
-**Next:** DP-18, remove the Delivery Team.
+**Next:** BIZ-2, existing businesses without a location.
 
 ## By role
 
@@ -14,8 +14,8 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 17 | In progress |
-| 4 | Business / Service Provider | 10 | 0 | Not started |
+| 3 | Delivery Partner | 18 | 18 | Done |
+| 4 | Business / Service Provider | 10 | 1 | In progress |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
 | 7 | Super Admin | 4 | 0 | Not started |
@@ -68,13 +68,13 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-15 | Distance in km | Done |
 | DP-16 | Pay per km | Done |
 | DP-17 | Dues and limits | Done |
-| DP-18 | Remove the Delivery Team | In progress |
+| DP-18 | Remove the Delivery Team | Done |
 
 ## Step 4: [Business / Service Provider](04-business/tasks.md)
 
 | Task | Title | Status |
 |---|---|---|
-| BIZ-1 | Required location | Not started |
+| BIZ-1 | Required location | Done |
 | BIZ-2 | Existing businesses without a location | Not started |
 | BIZ-3 | Verification checks the location | Not started |
 | BIZ-4 | Participation settings | Not started |
@@ -129,6 +129,8 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - DP-13 needs migration `d5e1b8c3a7f9` and `python -m scripts.seed` on each server (new setting `partner_run_offer_lead_minutes`, 60 minutes). The every-minute `scripts.process_offer_timeouts` job now also creates and offers each day's run, so the cron line is required. Promoter and courier route responses lose `vehicle`, `courier_id` and `courier` (they are on `run` now); the unused `courier_id` and `vehicle_id` columns on `delivery_routes` stay until DP-18.
 - DP-16 needs migration `c6d2f8a1e4b7` on each server. Partner pay is created only while `partner_rate_per_km` is above 0; the Promoter's `courier_pay_per_delivery` no longer applies to new deliveries.
 - DP-17 has no migration. Instant COD cash a partner collects becomes their dues (counted against `partner_cash_in_hand_limit` until paid online or netted in a paid payout), and the seller of such an order is paid by payout instead of owing COD dues. `/me/courier/cash/in-hand` now lists route cash only.
+- DP-18 needs migration `e8b4c1d7f2a6` and `python -m scripts.seed` on each server. It drops `users.promoter_id`, `users.courier_pay_per_delivery`, `delivery_routes.courier_id` and `delivery_routes.vehicle_id` and deletes the `delivery_team.*` permissions; the `/delivery-team` endpoints are gone, so the mobile and admin team screens must go with this release.
+- NL-76 needs migration `9efa46940f5f` on each server. It adds the role document lists, with the starting set for Promoter, Club / Community, Business and Delivery Partner, and `document_key` on uploaded role documents. A Super Admin can edit the lists under Users & Access → Account Role Documents.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -183,3 +185,6 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-10 | DP-15 done: an instant delivery request stores `distance_km` (pickup to drop) from the checkout quote that set the fee, and a re-request copies it; a route run stores the route length (start to end, or the path) when it starts. `distance_km` is on run offers (live route length), the run object and the partner's request list and detail; instant offers now show the stored figure. Migration `a4c8e1f6b2d9` applied to the local database and checked against `schema.dbml`. Tested and run through the flow tester in a browser; the full run has the same failing names as after DP-14. Requests and runs from before DP-15 have `distance_km` null and are not backfilled; DP-16 must handle that when paying per km. |
 | 2026-12-10 | DP-16 done: Q47 and Q48 answered (the platform pays; instant earns the fee charged at checkout, a run earns route km × the rate at finish). A delivered instant job, or a failed one once the parcel is returned, adds a `courier` earning of the order's delivery fee (source `delivery_request`); a finished run, also one an admin finished, adds `distance_km` × `partner_rate_per_km` (source `route_run`; the route length now if `distance_km` is null). Earnings are available at once and are skipped at 0. New deliveries no longer set `courier_fee_amount`, so the Promoter keeps the whole route fee. `/me/earnings` items gain `delivery_request_id` and `route_run_id`; a deleted route keeps the run earning (`route_run_id` set null). Migration `c6d2f8a1e4b7` applied to the local database and checked against `schema.dbml`. 8 new tests pass; run through the flow tester in a browser; the full run has no new failing names (the 3 business migration tests that changed from error to failure fail on `verification_status`, unrelated). DP-17 adds instant COD dues to these rows. |
 | 2026-12-10 | DP-17 done: Q49 to Q51 answered (the partner owes all instant COD cash and the platform pays the seller; cash clears the limit once settled; a partner with dues may be downgraded). An instant COD job's `courier` earning carries `dues_amount` = cash collected (owed), even at a 0 fee; the seller row of a partner-collected cash order is `online` with no dues. Eligibility counts owed courier dues against the cash limit. `/me/dues` includes partner dues with new `earnings_offset` and `amount_to_pay`; `/me/dues/pay` links the balance net of available earnings and settles both when paid. New `GET /me/courier/statement`. No migration. 11 new tests pass; run through the flow tester in a browser; the full run's 62 failures all fail on HEAD too, and its errors are stale local tests (removed `delivery_timeout_service`, `RoleName.DELIVERY_TEAM`). |
+| 2026-12-10 | DP-18 done: Q52 answered (drop the team columns, keep `courier_fee_amount`). Removed the `/delivery-team` endpoints, the team service, scope and vehicle helpers, the team dev seed script, the three `delivery_team.*` permissions, and the Team Swagger group and Postman folder; `/me/courier/profile` loses `promoter` and `courier_pay_per_delivery`, buyer route options lose `vehicle_type` and `vehicle_name`. Migration `e8b4c1d7f2a6` applied to the local database and checked against `schema.dbml`. 6 new tests pass; run through the flow tester in a browser (Promoter cash handover, partner profile). The full run has the same 62 failing names as DP-17 and 8 fewer errors. Step 3 is complete. |
+| 2026-12-10 | BIZ-1 done: creating a business already required a location inside a supported village, so the only change is that `POST /businesses/{business_id}/resubmit` returns 422 for a business without one. No migration. 2 new tests pass; run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. BIZ-2 covers verified and pending businesses without a location. |
+| 2026-12-10 | NL-76 (outside the role steps): each verified role has an admin-managed list of verification documents (`/admin/account-roles/{role_id}/documents`, new permission `account_role_document.manage`). `GET /account-roles` and `GET /upgrade-requests/roles` return them (English `label` and `hint`; the app translates), and registration, role upgrade and re-upload take `documents[<key>]` files checked for required, format, size and count; after a rejection only the replaced documents are sent. The old single `document` field still works. 13 new tests pass and the flow was run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. Migration `9efa46940f5f` applied to the local database and checked against `schema.dbml`; `python -m scripts.seed` added `account_role_document.manage` for Super Admin. |

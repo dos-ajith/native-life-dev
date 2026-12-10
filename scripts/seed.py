@@ -13,6 +13,9 @@ from app.models.setting import Setting
 from app.models.user import User, UserStatus, UserType
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.permission_repository import PermissionRepository
+from app.repositories.role_document_requirement_repository import (
+    RoleDocumentRequirementRepository,
+)
 from app.repositories.role_repository import RoleRepository
 from app.repositories.setting_repository import SettingRepository
 from app.repositories.user_repository import UserRepository
@@ -43,6 +46,7 @@ from app.services.publication_settings_service import (
     PUBLICATION_TIMEOUT_MINUTES_SETTING_KEY,
     serialize_ranking_weights,
 )
+from app.services.role_document_service import starting_requirements
 
 DEFAULT_USER_PASSWORD = "Password123!"
 
@@ -197,11 +201,24 @@ def _get_or_create_permission(permissions: PermissionRepository, name: str) -> P
     return permissions.add(Permission(name=name))
 
 
-def _sync_role(roles: RoleRepository, slug: str, name: str, permissions: list[Permission]) -> None:
+def _seed_role_documents(requirements: RoleDocumentRequirementRepository, role: Role) -> None:
+    for requirement in starting_requirements(role):
+        requirements.add(requirement)
+        print(f"Seeded document '{requirement.key}' for role: {role.name}")
+
+
+def _sync_role(
+    roles: RoleRepository,
+    requirements: RoleDocumentRequirementRepository,
+    slug: str,
+    name: str,
+    permissions: list[Permission],
+) -> None:
     role = roles.get_by_slug(slug)
     if role is None:
-        roles.add(Role(name=name, slug=slug, permissions=permissions))
+        created = roles.add(Role(name=name, slug=slug, permissions=permissions))
         print(f"Seeded role: {name}")
+        _seed_role_documents(requirements, created)
         return
     changed = False
     if role.name != name:
@@ -239,6 +256,7 @@ def seed_roles_and_permissions() -> None:
     try:
         permissions = PermissionRepository(db)
         roles = RoleRepository(db)
+        requirements = RoleDocumentRequirementRepository(db)
 
         seeded_permissions = {
             name: _get_or_create_permission(permissions, name) for name in ALL_PERMISSION_NAMES
@@ -247,7 +265,7 @@ def seed_roles_and_permissions() -> None:
         _remove_obsolete_roles(roles)
         for slug, (name, permission_names) in ROLE_DEFINITIONS.items():
             granted = [seeded_permissions[permission_name] for permission_name in permission_names]
-            _sync_role(roles, slug, name, granted)
+            _sync_role(roles, requirements, slug, name, granted)
     finally:
         db.close()
 

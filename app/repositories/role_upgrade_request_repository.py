@@ -67,6 +67,18 @@ class RoleUpgradeRequestRepository:
             )
         )
 
+    def latest_for_user_and_role(self, user_id: UUID, role_id: UUID) -> RoleUpgradeRequest | None:
+        return self._db.scalar(
+            select(RoleUpgradeRequest)
+            .where(
+                RoleUpgradeRequest.user_id == user_id,
+                RoleUpgradeRequest.requested_role_id == role_id,
+                RoleUpgradeRequest.status != RoleUpgradeRequestStatus.CANCELLED,
+            )
+            .order_by(RoleUpgradeRequest.created_at.desc())
+            .limit(1)
+        )
+
     def get_by_id_for_user(self, request_id: UUID, user_id: UUID) -> RoleUpgradeRequest | None:
         return self._db.scalar(
             select(RoleUpgradeRequest).where(

@@ -654,6 +654,29 @@ const VERIFICATION_STATUS_TEXT = {
   rejected: 'Your document was rejected. Upload a new one to apply again.',
 };
 
+const DOCUMENT_FORMAT_TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+
+function roleDocumentInputs(documents) {
+  const rows = documents.map((doc) => {
+    const input = h('input', { type: 'file', multiple: doc.max_files > 1, accept: doc.formats.map((f) => DOCUMENT_FORMAT_TYPES[f]).join(',') });
+    const el = h('div', { className: 'card stack' },
+      h('label', { textContent: `${doc.label}${doc.required ? ' *' : ' (optional)'}` }),
+      doc.hint ? h('div', { className: 'hint', textContent: doc.hint }) : '',
+      h('div', { className: 'meta', textContent: `${doc.formats.join(', ').toUpperCase()} · max ${doc.max_size_mb} MB · up to ${doc.max_files} file(s) · key ${doc.key}` }),
+      input);
+    return { doc, input, el };
+  });
+  const appendTo = (form) => rows.forEach(({ doc, input }) => [...input.files].forEach((file) => form.append(`documents[${doc.key}]`, file)));
+  const chosen = () => rows.some(({ input }) => input.files.length);
+  return { el: h('div', {}, rows.map((row) => row.el)), appendTo, chosen };
+}
+
+async function currentRoleDocuments(slug) {
+  const res = await api('GET', '/account-roles');
+  const role = res.ok ? res.data.find((item) => item.slug === slug) : null;
+  return role ? role.documents : [];
+}
+
 async function verificationStatusScreen() {
   const content = h('div', {}, 'Loading…');
   screenOf(backBar('Verification document', () => homeScreen('profile')), content);
@@ -669,7 +692,19 @@ async function verificationStatusScreen() {
     h('div', { className: 'meta', style: 'font-weight:600', textContent: VERIFICATION_STATUS_TEXT[info.status] || info.status }),
     info.is_verified && info.status === 'under_review' ? h('div', { className: 'meta', textContent: 'You keep your verified access while the new document is reviewed.' }) : '',
     info.review_note ? h('div', { className: 'meta', textContent: `Reviewer note: ${info.review_note}` }) : '');
-  const documentCard = info.document
+  const keyedDocuments = (info.documents || []).filter((doc) => doc.document_key);
+  const documentCard = keyedDocuments.length
+    ? h('div', {}, keyedDocuments.map((doc) => h('div', { className: 'card' },
+      h('strong', { textContent: `${doc.document_key}: ${doc.file_name}` }),
+      h('div', { className: 'meta', textContent: `${doc.content_type} · ${doc.file_size_bytes} bytes · uploaded ${doc.uploaded_at}` }),
+      h('button', {
+        type: 'button',
+        textContent: 'Open document',
+        onclick: async () => {
+          if (!(await downloadFile(doc.file_url.replace(/^\/api\/v1/, '')))) message.textContent = 'Could not load the file';
+        },
+      }))))
+    : info.document
     ? h('div', { className: 'card' },
       h('strong', { textContent: info.document.file_name }),
       h('div', { className: 'meta', textContent: `${info.document.content_type} · ${info.document.file_size_bytes} bytes · uploaded ${info.document.uploaded_at}` }),
@@ -681,6 +716,33 @@ async function verificationStatusScreen() {
         },
       }))
     : h('div', { className: 'hint', textContent: 'No document uploaded yet.' });
+  const roleDocuments = info.role && info.status !== 'not_required' ? await currentRoleDocuments(info.role.slug) : [];
+  if (roleDocuments.length) {
+    const keyed = roleDocumentInputs(roleDocuments);
+    const send = h('button', {
+      className: 'primary',
+      type: 'button',
+      textContent: 'Upload chosen documents',
+      onclick: async () => {
+        message.textContent = '';
+        if (!keyed.chosen()) {
+          message.textContent = 'Choose at least one file.';
+          return;
+        }
+        const body = new FormData();
+        keyed.appendTo(body);
+        const result = await api('PUT', '/users/me/account-role/verification/document', { form: body });
+        if (!result.ok) {
+          message.textContent = errorText(result);
+          return;
+        }
+        verificationStatusScreen();
+      },
+    });
+    const note = h('div', { className: 'hint', textContent: info.status === 'rejected' ? 'Send only the documents to replace; the others are kept.' : 'Each document you send replaces that document only.' });
+    content.replaceChildren(card, documentCard, h('div', { className: 'card stack' }, note, keyed.el, send), message);
+    return;
+  }
   const input = h('input', { type: 'file', accept: 'image/*,application/pdf' });
   const upload = info.status === 'not_required'
     ? ''
@@ -730,6 +792,36 @@ function verificationScreen(role, fromProfile, requestId) {
   );
 }
 
+function roleDocumentsScreen(role, fromProfile) {
+  const keyed = roleDocumentInputs(role.documents);
+  const error = h('div', { className: 'err' });
+  const submit = h('button', {
+    className: 'primary',
+    type: 'button',
+    textContent: 'Select role and submit documents',
+    onclick: async () => {
+      error.textContent = '';
+      const body = formOf({ role_id: role.id });
+      keyed.appendTo(body);
+      submit.disabled = true;
+      const result = await api('PUT', '/users/me/account-role', { form: body });
+      submit.disabled = false;
+      if (!result.ok) {
+        error.textContent = errorText(result);
+        return;
+      }
+      await finishRoleChange(fromProfile);
+    },
+  });
+  screenOf(
+    backBar(`Become ${role.name}`, () => roleScreen(fromProfile)),
+    h('div', { className: 'hint', textContent: 'Attach the documents below. Fields marked * are required.' }),
+    keyed.el,
+    submit,
+    error,
+  );
+}
+
 async function roleScreen(fromProfile = false) {
   const list = h('div', {}, 'Loading…');
   const error = h('div', { className: 'err' });
@@ -762,9 +854,13 @@ async function roleScreen(fromProfile = false) {
   list.replaceChildren(...res.data.map((role) => h('button', {
     className: 'option',
     type: 'button',
-    textContent: role.requires_verification ? `${role.name} (needs verification)` : role.name,
+    textContent: role.requires_verification ? `${role.name} (needs verification${role.documents.length ? `, ${role.documents.length} documents` : ''})` : role.name,
     onclick: async () => {
       error.textContent = '';
+      if (role.documents.length) {
+        roleDocumentsScreen(role, fromProfile);
+        return;
+      }
       const result = await api('PUT', '/users/me/account-role', { form: formOf({ role_id: role.id }) });
       if (!result.ok) {
         error.textContent = errorText(result);
@@ -4313,6 +4409,7 @@ async function myBusinessesScreen() {
     h('strong', { textContent: business.name }),
     h('div', { className: 'meta', textContent: `${business.status} · verification: ${business.verification_status}` }),
     business.review_note ? h('div', { className: 'meta', textContent: `Review note: ${business.review_note}` }) : '',
+    business.latitude == null ? h('div', { className: 'err', textContent: 'No map location. Add it in Details before resubmitting.' }) : '',
     h('button', { type: 'button', textContent: 'Details', onclick: () => businessDetailScreen(business) }),
     h('button', { type: 'button', textContent: 'Orders', onclick: () => businessOrdersScreen(business) }),
     h('button', { type: 'button', textContent: 'Earnings', onclick: () => earningsScreen(`${business.name} · Earnings`, `/me/businesses/${business.id}/earnings`, myBusinessesScreen) }),
@@ -8713,6 +8810,11 @@ const ADMIN_SECTIONS = [
         ],
       },
       {
+        label: 'Account role documents',
+        view: ['account_role_document.manage'],
+        screen: () => roleDocumentsAdminScreen(),
+      },
+      {
         label: 'Permissions',
         view: ['permission.view'],
         path: '/admin/permissions',
@@ -9189,6 +9291,95 @@ function adminEntryScreen(entry, can) {
   reload();
 }
 
+const ROLE_DOCUMENT_TEXT_FIELDS = [
+  ['label', 'Label *'],
+  ['hint', 'Hint'],
+];
+const ROLE_DOCUMENT_FORMATS = ['pdf', 'jpg', 'png'];
+
+async function roleDocumentsAdminScreen(selectedRoleId = '') {
+  const content = h('div', {});
+  const picker = h('select', {}, h('option', { value: '', textContent: 'Loading roles…' }));
+  screenOf(backBar('Account role documents', adminScreen), h('label', { textContent: 'Role' }), picker, content);
+  const res = await api('GET', '/account-roles');
+  const roles = res.ok ? res.data.filter((role) => role.requires_verification) : [];
+  picker.replaceChildren(h('option', { value: '', textContent: 'Choose a role' }), ...roles.map((role) => h('option', { value: role.id, textContent: role.name })));
+  const load = async () => {
+    content.replaceChildren();
+    if (!picker.value) return;
+    const base = `/admin/account-roles/${picker.value}/documents`;
+    const list = await api('GET', base);
+    if (!list.ok) {
+      content.append(h('div', { className: 'err', textContent: errorText(list) }));
+      return;
+    }
+    content.append(h('button', { className: 'primary', type: 'button', textContent: '+ Add document', onclick: () => roleDocumentForm(picker.value, null) }));
+    if (!list.data.length) content.append(h('div', { className: 'hint', textContent: 'This role asks for no documents.' }));
+    list.data.forEach((doc) => content.append(h('div', { className: 'card' },
+      h('strong', { textContent: doc.label }),
+      h('div', { className: 'meta', textContent: `${doc.key} · ${doc.required ? 'required' : 'optional'} · ${doc.formats.join(', ')} · ${doc.max_size_mb} MB · ${doc.max_files} file(s) · order ${doc.sort_order}` }),
+      doc.hint ? h('div', { className: 'hint', textContent: doc.hint }) : '',
+      h('button', { type: 'button', textContent: 'Edit', onclick: () => roleDocumentForm(picker.value, doc) }),
+      h('button', {
+        type: 'button',
+        textContent: 'Delete',
+        onclick: async () => {
+          if (!window.confirm(`Stop asking for "${doc.label}"?`)) return;
+          const removed = await api('DELETE', `${base}/${doc.id}`);
+          if (removed.ok) load();
+          else content.prepend(h('div', { className: 'err', textContent: errorText(removed) }));
+        },
+      }))));
+  };
+  picker.onchange = load;
+  if (selectedRoleId) {
+    picker.value = selectedRoleId;
+    load();
+  }
+}
+
+function roleDocumentForm(roleId, doc) {
+  const key = h('input', { type: 'text', value: doc ? doc.key : '', disabled: Boolean(doc), placeholder: 'e.g. trade_licence' });
+  const texts = ROLE_DOCUMENT_TEXT_FIELDS.map(([name, label]) => ({ name, label, input: h('input', { type: 'text', value: doc ? doc[name] || '' : '' }) }));
+  const required = h('input', { type: 'checkbox', checked: doc ? doc.required : true });
+  const formats = ROLE_DOCUMENT_FORMATS.map((format) => ({ format, box: h('input', { type: 'checkbox', checked: doc ? doc.formats.includes(format) : true }) }));
+  const size = h('input', { type: 'number', min: 1, max: 10, value: doc ? doc.max_size_mb : 5 });
+  const files = h('input', { type: 'number', min: 1, max: 5, value: doc ? doc.max_files : 1 });
+  const order = h('input', { type: 'number', value: doc ? doc.sort_order : 0 });
+  const error = h('div', { className: 'err' });
+  const save = h('button', { className: 'primary', type: 'submit', textContent: 'Save' });
+  const el = h('form', { className: 'stack' },
+    h('label', { textContent: 'Key * (cannot change later)' }), key,
+    ...texts.flatMap((t) => [h('label', { textContent: t.label }), t.input]),
+    h('label', { className: 'check' }, required, ' Required'),
+    h('label', { textContent: 'Formats' }), h('div', {}, formats.map((f) => h('label', { className: 'check' }, f.box, ` ${f.format}`))),
+    h('label', { textContent: 'Max size (MB, 1 to 10)' }), size,
+    h('label', { textContent: 'Max files (1 to 5)' }), files,
+    h('label', { textContent: 'Order' }), order,
+    save, error);
+  el.onsubmit = async (event) => {
+    event.preventDefault();
+    error.textContent = '';
+    const json = {
+      required: required.checked,
+      formats: formats.filter((f) => f.box.checked).map((f) => f.format),
+      max_size_mb: Number(size.value),
+      max_files: Number(files.value),
+      sort_order: Number(order.value),
+    };
+    texts.forEach((t) => { json[t.name] = t.input.value.trim() || null; });
+    if (!doc) json.key = key.value.trim();
+    const base = `/admin/account-roles/${roleId}/documents`;
+    const res = doc ? await api('PATCH', `${base}/${doc.id}`, { json }) : await api('POST', base, { json });
+    if (!res.ok) {
+      error.textContent = errorText(res);
+      return;
+    }
+    roleDocumentsAdminScreen(roleId);
+  };
+  screenOf(backBar(doc ? `Edit ${doc.label}` : 'Add document', () => roleDocumentsAdminScreen(roleId)), el);
+}
+
 function adminScreen() {
   const me = session.me;
   const can = permissionChecker(me);
@@ -9201,7 +9392,7 @@ function adminScreen() {
         type: 'button',
         disabled: !allowed,
         textContent: allowed ? entry.label : `${entry.label} (no access)`,
-        onclick: () => adminEntryScreen(entry, can),
+        onclick: () => (entry.screen ? entry.screen(can) : adminEntryScreen(entry, can)),
       });
     })));
   const roles = me.roles.map((role) => role.name).join(', ');

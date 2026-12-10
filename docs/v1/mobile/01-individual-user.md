@@ -191,3 +191,43 @@ Errors at checkout: 422 `You cannot name yourself as the representative`; 404 `R
 |---|---|
 | Notification `role_upgraded` or `role_downgraded` | refresh `GET /auth/me` so the role, tabs and menus match; no deep link needed |
 | `role_downgraded` | show the reason from the notification text; a Delivery Partner is taken offline, so stop sending location updates |
+
+## NL-76: Documents per role
+
+Base `/api/v1`. Each role now says which verification documents it needs, and files are uploaded per document key. Admins change the lists, so build the Documents step from the API, never from a fixed list. Aadhaar is unchanged (its own endpoint).
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `GET /account-roles` (no token needed) | each role has `documents`: `[{key, label, hint, required, formats, max_size_mb, max_files}]`; `[]` when the role needs nothing extra. `label` and `hint` are in English; translate them in the app as for other text |
+| `GET /upgrade-requests/roles` | each role has the same `documents` list |
+| `PUT /users/me/account-role` | multipart: `role_id` plus one file field per key, named `documents[<key>]`, e.g. `documents[trade_licence]`; repeat the field for a key with `max_files` above 1 |
+| `POST /users/me/account-role/verification`, `PUT /users/me/account-role/verification/document` | take the same `documents[<key>]` fields. After a rejection, send only the documents to replace; the others are kept. On a request still under review, each key sent replaces only that key's files. `document` on the PUT is now optional |
+| `POST /upgrade-requests` | takes the same `documents[<key>]` fields |
+| `GET /users/me/account-role/verification` | new `documents` list (every file of the request, each with `document_key`); `document` (latest file) stays |
+| Admin `GET /admin/upgrade-requests…` | each document has `document_key` |
+
+The single `document` field still works for older app builds, without the per-key checks. Do not send `document` and `documents[...]` together.
+
+### Errors (HTTP 422)
+
+Each has `errors: [{"field": "documents[<key>]", "code": "..."}]` so the app can mark the right slot.
+
+| `code` | Message | When |
+|---|---|---|
+| `required` | `Attach the required documents: <labels>` | a `required` key is missing (kept documents from a rejected request count as sent) |
+| `unknown_key` | `This role does not ask for a document with the key <key>` | key not in the role's list |
+| `too_many_files` | `<label>: attach at most <n> file(s)` | more files than `max_files` |
+| `invalid_format` | `<label>: the file must be one of <formats>` | file type not in `formats` |
+| `too_large` | `<label>: each file must be at most <n> MB` | file over `max_size_mb` |
+| — | `Send either document or documents[<key>] fields, not both` | both field styles sent |
+| — | `Attach a document, or one file per document key as documents[<key>]` | `PUT …/verification/document` with no file |
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Show the role picker and Documents step | `GET /account-roles` | nothing extra |
+| Submit the chosen role | `PUT /users/me/account-role` | `role_id` and `documents[<key>]` files; check `formats`, `max_size_mb`, `max_files` and `required` before sending |
+| Re-upload after rejection | `PUT /users/me/account-role/verification/document` | only the `documents[<key>]` files being replaced |

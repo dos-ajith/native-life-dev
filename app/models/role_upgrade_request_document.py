@@ -18,6 +18,7 @@ class RoleUpgradeRequestDocument(Base, UUIDPrimaryKeyMixin):
     request_id: Mapped[UUID] = mapped_column(
         ForeignKey("role_upgrade_requests.id", ondelete="CASCADE")
     )
+    document_key: Mapped[str | None] = mapped_column(String(64), default=None)
     file_name: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str] = mapped_column(String(100))
     file_size_bytes: Mapped[int] = mapped_column(Integer())
