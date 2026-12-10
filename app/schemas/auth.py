@@ -18,7 +18,7 @@ MAX_OPAQUE_TOKEN_LENGTH = 2048
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
-    force_login: bool = False
+    force_login: bool | None = None
 
 
 class AuthenticatedUserRead(BaseReadSchema):

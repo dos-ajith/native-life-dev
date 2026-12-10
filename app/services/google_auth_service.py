@@ -48,7 +48,7 @@ class GoogleAuthService:
         self._sessions = SessionTokenService(db, settings)
         self._activity_logs = ActivityLogService(db)
 
-    def sign_in(self, id_token: str, force_login: bool = False) -> GoogleSignIn:
+    def sign_in(self, id_token: str, force_login: bool | None = None) -> GoogleSignIn:
         google = self._verify(id_token)
         linked = self._identities.get(AuthProvider.GOOGLE, google.subject)
         if linked is not None:

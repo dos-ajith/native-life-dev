@@ -41,7 +41,7 @@ class PhoneAuthService:
     def send_otp(self, phone: str, ip_address: str | None) -> PhoneOtpIssued:
         return self._otp.send(phone, ip_address)
 
-    def verify_otp(self, phone: str, otp: str, force_login: bool = False) -> PhoneSignIn:
+    def verify_otp(self, phone: str, otp: str, force_login: bool | None = None) -> PhoneSignIn:
         self._otp.verify(phone, otp)
         user = self._users.get_by_verified_phone(phone)
         if user is None:

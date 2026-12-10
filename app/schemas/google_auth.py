@@ -17,7 +17,7 @@ class GoogleIdTokenRequest(BaseModel):
 
 
 class GoogleSignInRequest(GoogleIdTokenRequest):
-    force_login: bool = False
+    force_login: bool | None = None
 
 
 class GoogleRegistrationRequiredResult(RegistrationRequiredResult):

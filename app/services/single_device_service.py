@@ -27,8 +27,8 @@ class SingleDeviceService:
         self._devices = DeviceTokenRepository(db)
         self._activity_logs = ActivityLogService(db)
 
-    def claim(self, user: User, force_login: bool) -> list[UUID]:
-        if user.user_type != UserType.PUBLIC:
+    def claim(self, user: User, force_login: bool | None) -> list[UUID]:
+        if force_login is None or user.user_type != UserType.PUBLIC:
             return []
         if not self._refresh_tokens.has_active_for_user(user.id):
             return []

@@ -34,7 +34,7 @@ class SessionTokenService:
         self._users = UserRepository(db)
         self._single_device = SingleDeviceService(db)
 
-    def sign_in(self, user: User, force_login: bool) -> IssuedSession:
+    def sign_in(self, user: User, force_login: bool | None) -> IssuedSession:
         revoked = self._single_device.claim(user, force_login)
         session = self.issue(user)
         self._single_device.disconnect(revoked)

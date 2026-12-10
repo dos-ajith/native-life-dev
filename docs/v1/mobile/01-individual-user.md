@@ -240,17 +240,19 @@ An app account can be signed in on only one device at a time. Admin (web panel) 
 
 | Endpoint | Change |
 |---|---|
-| `POST /auth/login` | new optional body field `force_login` (boolean, default `false`) |
+| `POST /auth/login` | new body field `force_login` (boolean). Send `false` on the first attempt and `true` after the user confirms |
 | `POST /auth/phone/verify-otp` | same `force_login` field. The same OTP works for the forced retry |
 | `POST /auth/google/sign-in` | same `force_login` field. The same `id_token` works for the retry |
 
 Registration, `POST /auth/refresh` and the link endpoints are unchanged.
 
+When `force_login` is left out, the check is skipped and sign-in works as before. That only keeps older app builds working until the update ships: the new app must always send the field.
+
 ### New error (HTTP 409)
 
 | `code` | Message | When |
 |---|---|---|
-| `active_on_another_device` | `Your account is signed in on another device. Continue to sign in here and sign out the other device.` | sign-in while another device is still signed in and `force_login` is not `true` |
+| `active_on_another_device` | `Your account is signed in on another device. Continue to sign in here and sign out the other device.` | sign-in with `force_login: false` while another device is still signed in |
 
 Body: `{"success": false, "message": "...", "errors": [{"code": "active_on_another_device"}]}`.
 

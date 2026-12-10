@@ -27,7 +27,7 @@ class AuthService:
         self._sessions = SessionTokenService(db, settings)
 
     def authenticate(
-        self, email: str, password: str, force_login: bool = False
+        self, email: str, password: str, force_login: bool | None = None
     ) -> tuple[IssuedSession, User]:
         user = self._users.get_by_email(email)
         if user is None or not verify_password(password, user.password_hash):
