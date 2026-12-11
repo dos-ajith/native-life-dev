@@ -1977,6 +1977,7 @@ Table refresh_tokens {
   access_token_jti uuid [not null]
   expires_at timestamptz [not null]
   revoked_at timestamptz
+  revoked_reason varchar(32)
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]

@@ -24,6 +24,10 @@ class AuthMessages:
     PASSWORD_RESET_COMPLETED = "Password updated. Please log in with your new password."
     TOKEN_REFRESHED = "Token refreshed"
     INVALID_REFRESH_TOKEN = "Invalid or expired refresh token"
+    SIGNED_IN_ELSEWHERE = (
+        "Your account was signed in on another device, so you were signed out here. "
+        "Sign in again to continue."
+    )
     REGISTRATION_REQUIRED = "Verification successful. Please complete your registration."
     REGISTRATION_COMPLETED = "Registration completed"
     INVALID_REGISTRATION_TOKEN = "Registration session is invalid or has expired"

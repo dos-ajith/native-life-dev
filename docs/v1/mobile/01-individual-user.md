@@ -271,3 +271,33 @@ Body: `{"success": false, "message": "...", "errors": [{"code": "active_on_anoth
 | After signing in | `POST /me/devices` | register this device's FCM token again (the force step deleted the old ones) |
 | Old device gets `401` and refresh fails, or the WebSocket closes with reason `Signed in on another device` | clear local tokens and go to sign-in | tell the user they were signed out because the account was used on another device |
 | User signs out | `DELETE /me/devices` with this device's token, then `POST /auth/logout` | so the next sign-in elsewhere is not asked to confirm |
+
+## Single-device sign-in: signed out elsewhere on refresh
+
+Base `/api/v1`. The old device now learns why it was signed out from `POST /auth/refresh`, so the "another device" message works even when the app was closed or had no WebSocket connection.
+
+### Endpoint changes
+
+| Endpoint | Change |
+|---|---|
+| `POST /auth/refresh` | a refresh token ended by a forced sign-in on another device returns 401 with `errors: [{"code": "signed_in_elsewhere"}]`. Expired, logged-out or already-used refresh tokens still return the old 401 with `errors: []` |
+
+Other endpoints are unchanged: their 401 on an ended access token carries no code. Refresh the token as usual, and the refresh tells you why.
+
+### New error (HTTP 401)
+
+| `code` | Message | When |
+|---|---|---|
+| `signed_in_elsewhere` | `Your account was signed in on another device, so you were signed out here. Sign in again to continue.` | `POST /auth/refresh` with a refresh token ended by `force_login: true` on another device |
+
+Body: `{"success": false, "message": "...", "errors": [{"code": "signed_in_elsewhere"}]}`.
+
+Sessions ended before this change have no recorded reason; those devices still get the generic 401 once.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Any call returns `401` | `POST /auth/refresh` | the stored refresh token, as today |
+| Refresh returns 401 with code `signed_in_elsewhere` | clear local tokens and go to sign-in | show the "signed out because the account was used on another device" message, as for the WebSocket close `4401` |
+| Refresh returns 401 with no code | clear local tokens and go to sign-in | show "Session expired" |

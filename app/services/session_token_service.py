@@ -10,7 +10,7 @@ from app.core.jwt import create_access_token
 from app.core.messages import AuthMessages
 from app.core.security import generate_refresh_token, hash_token
 from app.core.timezone import app_now
-from app.models.refresh_token import RefreshToken
+from app.models.refresh_token import RefreshToken, RefreshTokenRevokedReason
 from app.models.user import User, UserStatus
 from app.repositories.active_token_repository import ActiveTokenRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
@@ -61,6 +61,14 @@ class SessionTokenService:
 
     def rotate(self, raw_refresh_token: str) -> tuple[IssuedSession, User]:
         record = self._refresh_tokens.get_by_hash_for_update(hash_token(raw_refresh_token))
+        if (
+            record is not None
+            and record.revoked_reason == RefreshTokenRevokedReason.SIGNED_IN_ELSEWHERE
+        ):
+            raise AuthenticationError(
+                AuthMessages.SIGNED_IN_ELSEWHERE,
+                errors=[{"code": RefreshTokenRevokedReason.SIGNED_IN_ELSEWHERE.value}],
+            )
         if record is None or record.revoked_at is not None or record.expires_at <= app_now():
             raise AuthenticationError(AuthMessages.INVALID_REFRESH_TOKEN)
         self._revoke(record)

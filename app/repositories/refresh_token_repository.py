@@ -43,12 +43,12 @@ class RefreshTokenRepository:
             is not None
         )
 
-    def revoke_all_for_user(self, user_id: UUID) -> list[UUID]:
+    def revoke_all_for_user(self, user_id: UUID, reason: str | None = None) -> list[UUID]:
         return list(
             self._db.scalars(
                 update(RefreshToken)
                 .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-                .values(revoked_at=app_now())
+                .values(revoked_at=app_now(), revoked_reason=reason)
                 .returning(RefreshToken.access_token_jti)
             )
         )

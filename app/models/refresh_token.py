@@ -1,3 +1,4 @@
+import enum
 import uuid
 from datetime import datetime
 
@@ -5,6 +6,10 @@ from sqlalchemy import DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class RefreshTokenRevokedReason(enum.StrEnum):
+    SIGNED_IN_ELSEWHERE = "signed_in_elsewhere"
 
 
 class RefreshToken(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -20,3 +25,4 @@ class RefreshToken(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     access_token_jti: Mapped[uuid.UUID]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    revoked_reason: Mapped[str | None] = mapped_column(String(32), default=None)

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import ConflictError
 from app.core.messages import AuthMessages, RealtimeMessages
+from app.models.refresh_token import RefreshTokenRevokedReason
 from app.models.user import User, UserType
 from app.realtime.publisher import RealtimePublisher, get_realtime_publisher
 from app.repositories.active_token_repository import ActiveTokenRepository
@@ -37,7 +38,9 @@ class SingleDeviceService:
                 AuthMessages.ACTIVE_ON_ANOTHER_DEVICE,
                 errors=[{"code": ACTIVE_ON_ANOTHER_DEVICE_CODE}],
             )
-        revoked = self._refresh_tokens.revoke_all_for_user(user.id)
+        revoked = self._refresh_tokens.revoke_all_for_user(
+            user.id, RefreshTokenRevokedReason.SIGNED_IN_ELSEWHERE
+        )
         self._active_tokens.deactivate_many(revoked)
         removed_devices = self._devices.delete_all_for_user(user.id)
         self._activity_logs.log(
