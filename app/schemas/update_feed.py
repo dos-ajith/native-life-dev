@@ -11,6 +11,7 @@ class UpdateAreaSource(enum.StrEnum):
     SECONDARY = "secondary"
     TEMPORARY = "temporary"
     COMMUNITY = "community"
+    OTHER = "other"
 
 
 class UpdateFeedQuery(BaseModel):
@@ -19,8 +20,8 @@ class UpdateFeedQuery(BaseModel):
     village_id: UUID | None = Field(
         default=None,
         description=(
-            "Temporary native place switch. When set, updates are recommended for this "
-            "place only instead of your primary and secondary native places."
+            "Temporary native place switch. When set, posts near this place rank first "
+            "instead of those near your primary and secondary native places."
         ),
     )
 

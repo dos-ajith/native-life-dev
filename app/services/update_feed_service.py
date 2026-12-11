@@ -3,7 +3,11 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.user import User
-from app.repositories.post_repository import PostRepository, PostVisibilityScope
+from app.repositories.post_repository import (
+    AreaRankedPost,
+    PostRepository,
+    PostVisibilityScope,
+)
 from app.schemas.pagination import PaginationParams
 from app.schemas.update_feed import UpdateAreaSource, UpdateFeedItem
 from app.services.native_area_resolver import FeedArea, NativeAreaResolver
@@ -30,23 +34,25 @@ class UpdateFeedService:
             owner_id=viewer.id,
             include_adult_content=self._settings.shows_adult_content(viewer),
         )
-        rows, total = self._posts.list_for_areas(
+        rows, total = self._posts.list_ranked_by_areas(
             params, scope, [area.point for area in areas], radius_meters, joined_by=viewer.id
         )
-        details = self._post_details.details_by_ids([post.id for post, _, _ in rows], viewer)
+        details = self._post_details.details_by_ids([row.post.id for row in rows], viewer)
         items = [
             UpdateFeedItem.from_detail(
-                details[post.id], _area_source(areas, area_rank), _rounded_km(meters)
+                details[row.post.id], _area_source(areas, row), _rounded_km(row.distance_meters)
             )
-            for post, area_rank, meters in rows
+            for row in rows
         ]
         return items, total
 
 
-def _area_source(areas: list[FeedArea], area_rank: int | None) -> UpdateAreaSource:
-    if area_rank is None:
+def _area_source(areas: list[FeedArea], row: AreaRankedPost) -> UpdateAreaSource:
+    if row.area_rank is not None:
+        return areas[row.area_rank].source
+    if row.in_joined_community:
         return UpdateAreaSource.COMMUNITY
-    return areas[area_rank].source
+    return UpdateAreaSource.OTHER
 
 
 def _rounded_km(meters: float | None) -> float | None:

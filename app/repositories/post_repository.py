@@ -48,6 +48,14 @@ class AreaPoint:
 
 
 @dataclass(frozen=True)
+class AreaRankedPost:
+    post: Post
+    area_rank: int | None
+    in_joined_community: bool
+    distance_meters: float | None
+
+
+@dataclass(frozen=True)
 class PostVisibilityScope:
     include_unpublished: bool = False
     owner_id: UUID | None = None
@@ -510,14 +518,14 @@ class PostRepository:
         ).all()
         return [(post, distance_meters) for post, distance_meters in rows], total
 
-    def list_for_areas(
+    def list_ranked_by_areas(
         self,
         params: PaginationParams,
         scope: PostVisibilityScope,
         areas: Sequence[AreaPoint],
         radius_meters: float,
         joined_by: UUID,
-    ) -> tuple[Sequence[tuple[Post, int | None, float | None]], int]:
+    ) -> tuple[Sequence[AreaRankedPost], int]:
         post_village = aliased(GisVillage)
         community_village = aliased(GisVillage)
         anchor = as_geography(
@@ -541,11 +549,13 @@ class PostRepository:
             CommunityMember.user_id == joined_by,
             CommunityMember.status == CommunityMemberStatus.ACTIVE,
         )
+        in_joined_community = func.coalesce(
+            Post.community_id.in_(joined_communities), literal(False)
+        )
         conditions: list[ColumnElement[bool]] = [
             _visible_in(scope),
             Post.status == PostStatus.PUBLISHED,
             or_(Post.community_id.is_(None), Community.status == CommunityStatus.PUBLISHED),
-            or_(*within, Post.community_id.in_(joined_communities)),
         ]
 
         def with_anchor_joins(statement: Select[Any]) -> Select[Any]:
@@ -560,13 +570,23 @@ class PostRepository:
         offset = (params.page - 1) * params.page_size
         rows = self._db.execute(
             with_anchor_joins(
-                select(Post, rank.label("area_rank"), distance.label("distance_meters"))
+                select(
+                    Post,
+                    rank.label("area_rank"),
+                    in_joined_community.label("in_joined_community"),
+                    distance.label("distance_meters"),
+                )
             )
-            .order_by(rank.asc().nulls_last(), Post.created_at.desc(), Post.id)
+            .order_by(
+                rank.asc().nulls_last(),
+                in_joined_community.desc(),
+                Post.created_at.desc(),
+                Post.id,
+            )
             .offset(offset)
             .limit(params.page_size)
         ).all()
-        return [(post, area_rank, meters) for post, area_rank, meters in rows], total
+        return [AreaRankedPost(*row) for row in rows], total
 
     def add(self, post: Post) -> Post:
         self._db.add(post)
