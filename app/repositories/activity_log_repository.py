@@ -1,4 +1,6 @@
+from collections.abc import Sequence
 from datetime import datetime, time, timedelta
+from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
@@ -37,6 +39,19 @@ class ActivityLogRepository:
         self._db.commit()
         self._db.refresh(activity_log)
         return activity_log
+
+    def logged_entity_ids(self, action: str, entity_ids: Sequence[UUID]) -> set[UUID]:
+        if not entity_ids:
+            return set()
+        return {
+            entity_id
+            for entity_id in self._db.scalars(
+                select(ActivityLog.entity_id).where(
+                    ActivityLog.action == action, ActivityLog.entity_id.in_(entity_ids)
+                )
+            )
+            if entity_id is not None
+        }
 
     def page(
         self, query: ActivityLogQuery, params: PaginationParams

@@ -4417,7 +4417,7 @@ async function myBusinessesScreen() {
     h('strong', { textContent: business.name }),
     h('div', { className: 'meta', textContent: `${business.status} · verification: ${business.verification_status}` }),
     business.review_note ? h('div', { className: 'meta', textContent: `Review note: ${business.review_note}` }) : '',
-    business.latitude == null ? h('div', { className: 'err', textContent: 'No map location. Add it in Details before resubmitting.' }) : '',
+    business.latitude == null ? h('div', { className: 'err', textContent: 'No map location. Pin it in Details: it is needed before resubmitting the business or submitting deals for it.' }) : '',
     h('button', { type: 'button', textContent: 'Details', onclick: () => businessDetailScreen(business) }),
     h('button', { type: 'button', textContent: 'Orders', onclick: () => businessOrdersScreen(business) }),
     h('button', { type: 'button', textContent: 'Earnings', onclick: () => earningsScreen(`${business.name} · Earnings`, `/me/businesses/${business.id}/earnings`, myBusinessesScreen) }),

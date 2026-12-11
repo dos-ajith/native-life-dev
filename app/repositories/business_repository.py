@@ -132,6 +132,20 @@ class BusinessRepository:
         conditions = [*_listed_conditions(), _within_radius(point, radius_meters)]
         return bool(self._db.scalar(select(exists().where(*conditions))))
 
+    def list_active_without_location(self) -> list[Business]:
+        return list(
+            self._db.scalars(
+                select(Business)
+                .where(
+                    Business.deleted_at.is_(None),
+                    Business.status == BusinessStatus.ACTIVE,
+                    Business.location.is_(None),
+                    Business.owner_id.in_(select(User.id).where(User.deleted_at.is_(None))),
+                )
+                .order_by(Business.created_at.asc(), Business.id.asc())
+            )
+        )
+
     def add(self, business: Business) -> Business:
         self._db.add(business)
         self._db.commit()

@@ -376,6 +376,10 @@ class DealMessages:
     SELF_PICKUP_NEEDS_LOCATION = "pickup_location is required when self pickup is offered"
     PICKUP_COORDINATES_INCOMPLETE = "Provide both pickup_latitude and pickup_longitude"
     PICKUP_COORDINATES_REQUIRED = "Pin the pickup location on the map before submitting the deal"
+    BUSINESS_LOCATION_REQUIRED = (
+        "The business has no map location yet. Its owner must pin it before deals can be "
+        "submitted for it"
+    )
     BUSINESS_NOT_OWNED = (
         "You can only create deals for your own business, or as a promoter for a business "
         "in your primary native village"
@@ -831,6 +835,10 @@ class NotificationMessages:
     BUSINESS_SUBMITTED = "{actor} submitted the business '{business_name}' for verification"
     BUSINESS_APPROVED = "Your business '{business_name}' has been verified and is now active."
     BUSINESS_REJECTED = "Your business '{business_name}' was not verified. Reason: {review_note}"
+    BUSINESS_LOCATION_REQUIRED = (
+        "Pin the location of your business '{business_name}' on the map. Deals cannot be "
+        "submitted for it until you do."
+    )
     DELIVERY_VEHICLE_SUBMITTED = "{actor} sent the vehicle '{vehicle_name}' for verification"
     DELIVERY_PARTNER_AUTO_OFFLINE = (
         "You were taken offline because your location stopped updating. "

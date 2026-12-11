@@ -648,5 +648,5 @@ None new.
 | When | Do |
 |---|---|
 | Promoter menus | remove "My delivery team", "Team vehicles" and courier pay screens |
-| Partner profile | stop reading `promoter` and `courier_pay_per_delivery`; show partner pay from the statement (`GET /me/courier/statement`) |
+| Partner profile | stop reading `promoter` and `courier_pay_per_delivery`. There is no per-delivery pay rate any more: pay is per km (DP-16), and each job's pay is the `net_amount` of its `GET /me/earnings` item. Keep `GET /me/earnings/summary` for earnings totals; the balance card (dues, net, pay or next payout) uses `GET /me/courier/statement` (DP-17) |
 | Buyer route options | stop reading `vehicle_type` and `vehicle_name` |

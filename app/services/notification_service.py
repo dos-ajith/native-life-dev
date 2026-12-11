@@ -94,6 +94,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.BUSINESS_SUBMITTED: NotificationMessages.BUSINESS_SUBMITTED,
     NotificationType.BUSINESS_APPROVED: NotificationMessages.BUSINESS_APPROVED,
     NotificationType.BUSINESS_REJECTED: NotificationMessages.BUSINESS_REJECTED,
+    NotificationType.BUSINESS_LOCATION_REQUIRED: NotificationMessages.BUSINESS_LOCATION_REQUIRED,
     NotificationType.DELIVERY_VEHICLE_SUBMITTED: NotificationMessages.DELIVERY_VEHICLE_SUBMITTED,
     NotificationType.DELIVERY_VEHICLE_VERIFIED: NotificationMessages.DELIVERY_VEHICLE_VERIFIED,
     NotificationType.DELIVERY_VEHICLE_REJECTED: NotificationMessages.DELIVERY_VEHICLE_REJECTED,
@@ -535,6 +536,19 @@ class NotificationService:
                 BUSINESS_NAME_METADATA_KEY: business_name,
                 REVIEW_NOTE_METADATA_KEY: review_note,
             },
+        )
+
+    def notify_business_location_required(
+        self, recipient_id: UUID, business_id: UUID, business_name: str
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=None,
+            type_=NotificationType.BUSINESS_LOCATION_REQUIRED,
+            entity_type=BUSINESS_ENTITY_TYPE,
+            entity_id=business_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={BUSINESS_NAME_METADATA_KEY: business_name},
         )
 
     def notify_community_submitted(

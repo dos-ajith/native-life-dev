@@ -27,3 +27,29 @@ Base `/api/v1`, Bearer token. No new endpoints; request and response shapes are 
 | Create business | `POST /businesses` (multipart) | `latitude` and `longitude` from a map pin |
 | Rejected business with `latitude: null`, before Resubmit | `PATCH /businesses/{business_id}` | `{"latitude": <number>, "longitude": <number>}`, both together; a point outside a supported village returns 422 `The business location must be inside a supported village` |
 | After the location is saved | `POST /businesses/{business_id}/resubmit` | no body |
+
+## BIZ-2: Existing businesses without a location
+
+Base `/api/v1`, Bearer token. No new endpoints; request and response shapes are unchanged. Businesses created before BIZ-1 may have no location (`latitude` and `longitude` are `null`). Deals cannot be submitted for them until the owner pins one.
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals/{deal_id}/submit` | refused while the deal's business has no location, for the owner and for a Promoter. Drafts can still be created and edited |
+| `GET /me/notifications` | new notification `type: "business_location_required"`, `entity_type: "business"`, `entity_id` = the business id. Sent once to the owner of each active business without a location; also arrives as a push and over the socket like other notifications |
+
+### Errors
+
+| Status | Message | When |
+|---|---|---|
+| 422 | `The business has no map location yet. Its owner must pin it before deals can be submitted for it` | submitting a deal whose business has no location |
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| A business in `GET /me/businesses` has `latitude: null` | show a banner on it: pin the location to submit deals | nothing |
+| Tapping the banner or the `business_location_required` notification | open the business edit screen for `entity_id` | nothing |
+| Owner pins the location | `PATCH /businesses/{business_id}` | `{"latitude": <number>, "longitude": <number>}`, both together; a point outside a supported village returns 422 `The business location must be inside a supported village` |
+| Promoter gets the 422 on submit | show the message; the Promoter cannot fix it, the business owner must | nothing |

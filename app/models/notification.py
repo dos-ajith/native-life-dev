@@ -54,6 +54,7 @@ class NotificationType(enum.StrEnum):
     BUSINESS_SUBMITTED = "business_submitted"
     BUSINESS_APPROVED = "business_approved"
     BUSINESS_REJECTED = "business_rejected"
+    BUSINESS_LOCATION_REQUIRED = "business_location_required"
     DELIVERY_VEHICLE_SUBMITTED = "delivery_vehicle_submitted"
     DELIVERY_VEHICLE_VERIFIED = "delivery_vehicle_verified"
     DELIVERY_VEHICLE_REJECTED = "delivery_vehicle_rejected"

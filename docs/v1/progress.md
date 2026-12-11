@@ -1,12 +1,12 @@
 # v1 progress
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 4, Business / Service Provider. **Done:** 36 of 52 tasks. Steps 1 to 3 are complete.
+**Current step:** 4, Business / Service Provider. **Done:** 37 of 52 tasks. Steps 1 to 3 are complete.
 
-**Next:** BIZ-2, existing businesses without a location.
+**Next:** BIZ-3, verification checks the location.
 
 ## By role
 
@@ -15,7 +15,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
 | 3 | Delivery Partner | 18 | 18 | Done |
-| 4 | Business / Service Provider | 10 | 1 | In progress |
+| 4 | Business / Service Provider | 10 | 2 | In progress |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
 | 7 | Super Admin | 4 | 0 | Not started |
@@ -75,7 +75,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | Task | Title | Status |
 |---|---|---|
 | BIZ-1 | Required location | Done |
-| BIZ-2 | Existing businesses without a location | Not started |
+| BIZ-2 | Existing businesses without a location | Done |
 | BIZ-3 | Verification checks the location | Not started |
 | BIZ-4 | Participation settings | Not started |
 | BIZ-5 | Participation requests | Not started |
@@ -117,6 +117,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - The role slug `delivery-team` is now `delivery-partner` and the Swagger page moved to `/docs/delivery-partner`; each server needs the migration and `python -m scripts.seed`.
 - Delivery Partner and route changes break the current mobile app and web admin endpoints; agree a cut-over with those teams.
 - In step 3, delivery matching changes (DP-7 onward) before per-km pay (DP-16) exists; release step 3 as a whole.
+- BIZ-2: after `alembic upgrade head`, run `python -m scripts.remind_business_locations` once on each server to notify owners of active businesses without a location; re-running it skips businesses already reminded.
 - Before releasing step 3, a Super Admin must set `partner_rate_per_km` and `partner_cash_in_hand_limit`; both start at 0, and a 0 limit blocks new instant offers for any partner with unpaid cash.
 - DP-7 needs migration `d7a2c9e5f1b3` on each server. Instant orders now go to Delivery Partners; older instant requests with a Promoter finish on the old flow, and the Promoter's `instant_fee` setting is no longer used.
 - DP-8 needs migration `e3b8d1f6a2c4` on each server. Refunds are still handled outside the API; the buyer gets a notification with the amount due.
@@ -188,3 +189,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-10 | DP-18 done: Q52 answered (drop the team columns, keep `courier_fee_amount`). Removed the `/delivery-team` endpoints, the team service, scope and vehicle helpers, the team dev seed script, the three `delivery_team.*` permissions, and the Team Swagger group and Postman folder; `/me/courier/profile` loses `promoter` and `courier_pay_per_delivery`, buyer route options lose `vehicle_type` and `vehicle_name`. Migration `e8b4c1d7f2a6` applied to the local database and checked against `schema.dbml`. 6 new tests pass; run through the flow tester in a browser (Promoter cash handover, partner profile). The full run has the same 62 failing names as DP-17 and 8 fewer errors. Step 3 is complete. |
 | 2026-12-10 | BIZ-1 done: creating a business already required a location inside a supported village, so the only change is that `POST /businesses/{business_id}/resubmit` returns 422 for a business without one. No migration. 2 new tests pass; run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. BIZ-2 covers verified and pending businesses without a location. |
 | 2026-12-10 | NL-76 (outside the role steps): each verified role has an admin-managed list of verification documents (`/admin/account-roles/{role_id}/documents`, new permission `account_role_document.manage`). `GET /account-roles` and `GET /upgrade-requests/roles` return them (English `label` and `hint`; the app translates), and registration, role upgrade and re-upload take `documents[<key>]` files checked for required, format, size and count; after a rejection only the replaced documents are sent. The old single `document` field still works. 13 new tests pass and the flow was run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. Migration `9efa46940f5f` applied to the local database and checked against `schema.dbml`; `python -m scripts.seed` added `account_role_document.manage` for Super Admin. |
+| 2026-12-11 | BIZ-2 done: Q53 and Q54 answered (refuse submit for a business without a location, replacing Q23's sent-coordinates fallback; notify owners once plus an app banner). `POST /deals/{deal_id}/submit` returns 422 for a deal whose business has no location, checked before the product checks; drafts are unaffected. New `business_location_required` notification (migration `d4a7c2e9b1f3` adds the enum value) sent by `scripts/remind_business_locations.py`, which skips businesses with a `BUSINESS_LOCATION_REMINDED` activity log entry. 4 new tests pass; run through the flow tester in a browser. The full run's 63 failures are unrelated: 56 fail on HEAD too, and 7 PostGIS tests fail on stale code (native place `slot`, product `price`, post audience, missing `verification_status`). |

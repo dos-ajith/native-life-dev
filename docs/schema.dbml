@@ -315,6 +315,7 @@ Enum notification_type {
   "deal_order_placed"
   "business_approved"
   "business_rejected"
+  "business_location_required"
   "delivery_requested"
   "delivery_accepted"
   "delivery_rejected"

@@ -104,7 +104,9 @@ class DealSubmissionService:
             raise BusinessRuleError(DealMessages.VALID_UNTIL_IN_PAST)
         self._content.ensure_category(deal.category_id)
         if deal.business_id is not None:
-            self._content.ensure_can_promote_business(deal.business_id, actor)
+            business = self._content.ensure_can_promote_business(deal.business_id, actor)
+            if business.location is None:
+                raise BusinessRuleError(DealMessages.BUSINESS_LOCATION_REQUIRED)
             self._product_items.ensure_ready(deal)
         self._ensure_pickup_point(deal, actor)
         return self._content.primary_village_id(actor)
