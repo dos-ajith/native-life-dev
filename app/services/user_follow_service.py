@@ -129,23 +129,25 @@ class UserFollowService:
         )
 
     def list_followers(
-        self, user_id: UUID, viewer: User, params: PaginationParams
+        self, user_id: UUID, viewer: User, search: str | None, params: PaginationParams
     ) -> tuple[list[User], int]:
         user = self._users.get(user_id)
         self._access.ensure_can_view_content(viewer.id, user.id)
+        term = search and search.strip()
         return (
-            self._follows.list_followers(user.id, params),
-            self._follows.count_followers(user.id),
+            self._follows.list_followers(user.id, params, term),
+            self._follows.count_followers(user.id, term),
         )
 
     def list_following(
-        self, user_id: UUID, viewer: User, params: PaginationParams
+        self, user_id: UUID, viewer: User, search: str | None, params: PaginationParams
     ) -> tuple[list[User], int]:
         user = self._users.get(user_id)
         self._access.ensure_can_view_content(viewer.id, user.id)
+        term = search and search.strip()
         return (
-            self._follows.list_following(user.id, params),
-            self._follows.count_following(user.id),
+            self._follows.list_following(user.id, params, term),
+            self._follows.count_following(user.id, term),
         )
 
     def list_incoming_requests(

@@ -268,8 +268,12 @@ class UserService:
         rows, total = self._users.list_discoverable(viewer.id, search and search.strip(), params)
         return [self._to_discovery_read(row) for row in rows], total
 
-    def list_connects(self, viewer: User, params: PaginationParams) -> ConnectsPage:
-        rows, total = self._users.list_discoverable(viewer.id, None, params, exclude_following=True)
+    def list_connects(
+        self, viewer: User, search: str | None, params: PaginationParams
+    ) -> ConnectsPage:
+        rows, total = self._users.list_discoverable(
+            viewer.id, search and search.strip(), params, exclude_following=True
+        )
         return ConnectsPage.build(
             items=[self._to_discovery_read(row) for row in rows],
             total=total,

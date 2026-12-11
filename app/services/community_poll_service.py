@@ -83,6 +83,7 @@ class CommunityPollService:
         self._polls.stage_votes(poll.id, actor.id, sorted(chosen - previous))
         self._polls.commit()
         self._log(actor, ActivityAction.POLL_VOTED, poll)
+        self._broadcast_votes_changed(poll)
         return self._read_fresh(poll.id, actor)
 
     def remove_vote(self, community_id: UUID, poll_id: UUID, actor: User) -> CommunityPollRead:
@@ -94,6 +95,7 @@ class CommunityPollService:
         self._polls.stage_vote_removals(poll.id, actor.id, previous)
         self._polls.commit()
         self._log(actor, ActivityAction.POLL_VOTE_REMOVED, poll)
+        self._broadcast_votes_changed(poll)
         return self._read_fresh(poll.id, actor)
 
     def reads_for(self, polls: Sequence[CommunityPoll], viewer: User) -> list[CommunityPollRead]:
@@ -157,22 +159,34 @@ class CommunityPollService:
         return self._read(poll, viewer)
 
     def _announce(self, poll: CommunityPoll) -> None:
-        try:
-            event_data = {
+        self._publish_to_members(
+            poll,
+            RealtimeEventType.COMMUNITY_POLL_CREATED,
+            {
                 "community_id": str(poll.community_id),
                 "poll_id": str(poll.id),
                 "author_id": str(poll.author_id),
-            }
+            },
+        )
+
+    def _broadcast_votes_changed(self, poll: CommunityPoll) -> None:
+        self._publish_to_members(
+            poll,
+            RealtimeEventType.COMMUNITY_POLL_VOTED,
+            {"community_id": str(poll.community_id), "poll_id": str(poll.id)},
+        )
+
+    def _publish_to_members(
+        self, poll: CommunityPoll, event_type: RealtimeEventType, data: dict[str, str]
+    ) -> None:
+        try:
             for user_id in self._members.list_active_user_ids(poll.community_id):
                 if self._publisher.has_connections(user_id):
                     self._publisher.publish_to_user(
-                        user_id,
-                        RealtimeEvent(
-                            type=RealtimeEventType.COMMUNITY_POLL_CREATED, data=event_data
-                        ),
+                        user_id, RealtimeEvent(type=event_type, data=data)
                     )
         except Exception:
-            logger.exception("Failed to announce poll %s", poll.id)
+            logger.exception("Failed to publish %s for poll %s", event_type, poll.id)
 
     def _log(self, actor: User, action: str, poll: CommunityPoll) -> None:
         self._activity_logs.log(

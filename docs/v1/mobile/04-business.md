@@ -53,3 +53,7 @@ Base `/api/v1`, Bearer token. No new endpoints; request and response shapes are 
 | Tapping the banner or the `business_location_required` notification | open the business edit screen for `entity_id` | nothing |
 | Owner pins the location | `PATCH /businesses/{business_id}` | `{"latitude": <number>, "longitude": <number>}`, both together; a point outside a supported village returns 422 `The business location must be inside a supported village` |
 | Promoter gets the 422 on submit | show the message; the Promoter cannot fix it, the business owner must | nothing |
+
+## BIZ-3: Verification checks the location
+
+No change for the app: admins can no longer approve a business without a map location (`POST /admin/businesses/{business_id}/approve` returns 422). The owner sees the usual rejection, pins the location and resubmits, as in BIZ-1.

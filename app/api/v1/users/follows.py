@@ -1,8 +1,10 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep
+from app.api.v1.users.routes import MAX_SEARCH_LENGTH
 from app.core.messages import UserFollowMessages
 from app.core.openapi_tags import ApiTag
 from app.schemas.pagination import Page
@@ -11,6 +13,8 @@ from app.schemas.user import ConnectsPage, UserSummaryRead
 from app.schemas.user_follow import FollowCountsRead, FollowStatusRead
 from app.services.user_follow_service import UserFollowService
 from app.services.user_service import UserService
+
+SearchQuery = Annotated[str | None, Query(max_length=MAX_SEARCH_LENGTH)]
 
 router = APIRouter(prefix="/users", tags=[ApiTag.USER_FOLLOWS])
 me_router = APIRouter(prefix="/me", tags=[ApiTag.USER_FOLLOWS])
@@ -66,9 +70,13 @@ def decline_follow_request(
 
 @router.get("/{user_id}/followers", response_model=SuccessResponse[Page[UserSummaryRead]])
 def list_followers(
-    user_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep, params: PaginationDep
+    user_id: UUID,
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+    params: PaginationDep,
+    search: SearchQuery = None,
 ) -> SuccessResponse[Page[UserSummaryRead]]:
-    users, total = UserFollowService(db).list_followers(user_id, current_user, params)
+    users, total = UserFollowService(db).list_followers(user_id, current_user, search, params)
     items = [UserSummaryRead.model_validate(user) for user in users]
     page = Page[UserSummaryRead].create(items=items, total=total, params=params)
     return SuccessResponse(message=UserFollowMessages.FOLLOWERS_RETRIEVED, data=page)
@@ -76,9 +84,13 @@ def list_followers(
 
 @router.get("/{user_id}/following", response_model=SuccessResponse[Page[UserSummaryRead]])
 def list_following(
-    user_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep, params: PaginationDep
+    user_id: UUID,
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+    params: PaginationDep,
+    search: SearchQuery = None,
 ) -> SuccessResponse[Page[UserSummaryRead]]:
-    users, total = UserFollowService(db).list_following(user_id, current_user, params)
+    users, total = UserFollowService(db).list_following(user_id, current_user, search, params)
     items = [UserSummaryRead.model_validate(user) for user in users]
     page = Page[UserSummaryRead].create(items=items, total=total, params=params)
     return SuccessResponse(message=UserFollowMessages.FOLLOWING_RETRIEVED, data=page)
@@ -104,7 +116,10 @@ def list_incoming_follow_requests(
 
 @me_router.get("/connects", response_model=SuccessResponse[ConnectsPage])
 def list_connects(
-    db: DbSessionDep, current_user: CurrentActiveUserDep, params: PaginationDep
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+    params: PaginationDep,
+    search: SearchQuery = None,
 ) -> SuccessResponse[ConnectsPage]:
-    page = UserService(db).list_connects(current_user, params)
+    page = UserService(db).list_connects(current_user, search, params)
     return SuccessResponse(message=UserFollowMessages.CONNECTS_RETRIEVED, data=page)

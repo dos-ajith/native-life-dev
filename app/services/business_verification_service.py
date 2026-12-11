@@ -155,6 +155,8 @@ class BusinessVerificationService:
 
     def approve(self, business_id: UUID, admin: User, registry: PluginRegistry) -> Business:
         business = self._get_resolvable(business_id, admin)
+        if business.location is None:
+            raise BusinessRuleError(BusinessMessages.APPROVE_NEEDS_LOCATION)
         business.verification_status = BusinessVerificationStatus.VERIFIED
         business.status = BusinessStatus.ACTIVE
         self._mark_reviewed(business, admin, None)

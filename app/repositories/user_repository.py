@@ -210,8 +210,7 @@ class UserRepository:
         if exclude_following:
             conditions.append(~_follows(viewer_id, User.id))
         if search:
-            full_name = User.first_name + " " + User.last_name
-            conditions.append(full_name.icontains(search, autoescape=True))
+            conditions.append(name_contains(search))
         total = self._db.scalar(select(func.count()).select_from(User).where(*conditions)) or 0
         followers_count = _followers_count()
         following_count = _following_count()
@@ -324,3 +323,8 @@ class UserRepository:
     def soft_delete(self, user: User) -> None:
         user.deleted_at = app_now()
         self._db.commit()
+
+
+def name_contains(search: str) -> ColumnElement[bool]:
+    full_name = User.first_name + " " + User.last_name
+    return full_name.icontains(search, autoescape=True)

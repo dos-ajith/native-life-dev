@@ -6,6 +6,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.models.user import User
 from app.models.user_follow import UserFollow
+from app.repositories.user_repository import name_contains
 from app.schemas.pagination import PaginationParams
 
 
@@ -63,17 +64,29 @@ class UserFollowRepository:
             )
         )
 
-    def count_followers(self, user_id: UUID) -> int:
-        return self._count(UserFollow.follower_id, UserFollow.following_id == user_id)
+    def count_followers(self, user_id: UUID, search: str | None = None) -> int:
+        return self._count(
+            UserFollow.follower_id, _matching(UserFollow.following_id == user_id, search)
+        )
 
-    def count_following(self, user_id: UUID) -> int:
-        return self._count(UserFollow.following_id, UserFollow.follower_id == user_id)
+    def count_following(self, user_id: UUID, search: str | None = None) -> int:
+        return self._count(
+            UserFollow.following_id, _matching(UserFollow.follower_id == user_id, search)
+        )
 
-    def list_followers(self, user_id: UUID, params: PaginationParams) -> list[User]:
-        return self._list(UserFollow.follower_id, UserFollow.following_id == user_id, params)
+    def list_followers(
+        self, user_id: UUID, params: PaginationParams, search: str | None = None
+    ) -> list[User]:
+        return self._list(
+            UserFollow.follower_id, _matching(UserFollow.following_id == user_id, search), params
+        )
 
-    def list_following(self, user_id: UUID, params: PaginationParams) -> list[User]:
-        return self._list(UserFollow.following_id, UserFollow.follower_id == user_id, params)
+    def list_following(
+        self, user_id: UUID, params: PaginationParams, search: str | None = None
+    ) -> list[User]:
+        return self._list(
+            UserFollow.following_id, _matching(UserFollow.follower_id == user_id, search), params
+        )
 
     def _count(
         self, other_user_column: InstrumentedAttribute[UUID], condition: ColumnElement[bool]
@@ -105,3 +118,7 @@ class UserFollowRepository:
                 .limit(params.page_size)
             )
         )
+
+
+def _matching(condition: ColumnElement[bool], search: str | None) -> ColumnElement[bool]:
+    return condition & name_contains(search) if search else condition

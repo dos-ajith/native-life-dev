@@ -225,6 +225,9 @@ class BusinessMessages:
     LOCATION_REQUIRED = (
         "Pin the business location on the map before submitting it for verification"
     )
+    APPROVE_NEEDS_LOCATION = (
+        "This business has no map location. Reject it so the owner pins one and resubmits"
+    )
     RADIUS_REQUIRES_LOCATION = "radius_meters requires latitude and longitude"
     DOCUMENT_ADDED = "Business document added"
     DOCUMENTS_RETRIEVED = "Business documents retrieved"

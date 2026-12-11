@@ -44,6 +44,7 @@ class RealtimeEventType(enum.StrEnum):
     COMMUNITY_MESSAGE_DELETED = "community.message.deleted"
     COMMUNITY_POST_CREATED = "community.post.created"
     COMMUNITY_POLL_CREATED = "community.poll.created"
+    COMMUNITY_POLL_VOTED = "community.poll.voted"
     COMMUNITY_READ = "community.read"
     COMMUNITY_TYPING = "community.typing"
     DELIVERY_LOCATION_UPDATED = "delivery.location.updated"

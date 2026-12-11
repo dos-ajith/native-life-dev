@@ -55,6 +55,7 @@ Wait for `auth.ok` before treating the connection as ready. No auth message with
 | `community.message.deleted` | A community chat message was deleted | Remove it from that chat |
 | `community.post.created` | A post was published in a community you belong to | Fetch the post and add it to the timeline |
 | `community.poll.created` | The owner created a poll in a community you belong to | Fetch the poll and add it to the timeline |
+| `community.poll.voted` | A member voted or removed their vote on a poll in a community you belong to | Refetch that poll and replace it in the timeline |
 | `community.read` | You opened a community on another device | Set that community's unread badge to 0 |
 | `community.typing` | Another member is typing in a community chat | Show "<name> is typing…" for about 5 seconds |
 | `direct_message.created` | A one-to-one message was sent to you (or by you on another device) | Append to that chat, or bump the unread badge |
@@ -575,6 +576,26 @@ Members chat with each other inside a community. Messages are sent and loaded ov
 }
 ```
 
+### `community.poll.voted`
+
+**When:** A member votes or changes their vote (`PUT /api/v1/communities/{id}/polls/{poll_id}/vote`) or removes it (`DELETE` on the same path).
+
+**Who receives it:** Every active member of that community who has a connection open, including the voter's own devices.
+
+**Frontend action:** Refetch the poll with `GET /api/v1/communities/{community_id}/polls/{poll_id}` and replace it where it is shown (the timeline or the Polls list). The event carries no counts because what each member may see depends on them: with `show_results_before_vote` off, counts stay hidden until that member votes.
+
+```json
+{
+  "type": "community.poll.voted",
+  "id": "...",
+  "occurred_at": "...",
+  "data": {
+    "community_id": "...",
+    "poll_id": "..."
+  }
+}
+```
+
 ### `community.read`
 
 **When:** The user marks a community as read (`POST /api/v1/communities/{id}/read`), for example by opening it on another device.
@@ -629,7 +650,7 @@ Same rules as [direct chat typing](#typing-indicator): repeat `true` at most eve
 
 ### Opening a community
 
-Load `GET /api/v1/communities/{id}/timeline` once. It returns chat messages, posts and polls mixed in time order, newest first (each item has `type` `message`, `post` or `poll`). Scroll back with `before=<next_before>` while `has_more` is true. Then keep the screen up to date from `community.message.created`, `community.message.deleted`, `community.post.created` and `community.poll.created`, and show `community.typing` while members type.
+Load `GET /api/v1/communities/{id}/timeline` once. It returns chat messages, posts and polls mixed in time order, newest first (each item has `type` `message`, `post` or `poll`). Scroll back with `before=<next_before>` while `has_more` is true. Then keep the screen up to date from `community.message.created`, `community.message.deleted`, `community.post.created`, `community.poll.created` and `community.poll.voted`, and show `community.typing` while members type.
 
 > If the socket was disconnected, reload the latest timeline with `GET /api/v1/communities/{id}/timeline` after reconnecting.
 

@@ -6395,6 +6395,12 @@
                           "key": "page_size",
                           "value": "20",
                           "description": "Optional, default 20, max 100"
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Optional, max 100 chars; case-insensitive match anywhere in the full name",
+                          "disabled": true
                         }
                       ]
                     },
@@ -6542,6 +6548,12 @@
                           "key": "page_size",
                           "value": "20",
                           "description": "Optional, default 20, max 100"
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Optional, max 100 chars; case-insensitive match anywhere in the full name",
+                          "disabled": true
                         }
                       ]
                     },
@@ -6585,6 +6597,12 @@
                           "key": "page_size",
                           "value": "20",
                           "description": "Optional, default 20, max 100"
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Optional, max 100 chars; case-insensitive match anywhere in the full name",
+                          "disabled": true
                         }
                       ]
                     },

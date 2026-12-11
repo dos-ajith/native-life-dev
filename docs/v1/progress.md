@@ -4,9 +4,9 @@ Last updated: 2026-12-11
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 4, Business / Service Provider. **Done:** 37 of 52 tasks. Steps 1 to 3 are complete.
+**Current step:** 4, Business / Service Provider. **Done:** 38 of 52 tasks. Steps 1 to 3 are complete.
 
-**Next:** BIZ-3, verification checks the location.
+**Next:** BIZ-4, participation settings.
 
 ## By role
 
@@ -15,7 +15,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
 | 3 | Delivery Partner | 18 | 18 | Done |
-| 4 | Business / Service Provider | 10 | 2 | In progress |
+| 4 | Business / Service Provider | 10 | 3 | In progress |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
 | 7 | Super Admin | 4 | 0 | Not started |
@@ -76,7 +76,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|
 | BIZ-1 | Required location | Done |
 | BIZ-2 | Existing businesses without a location | Done |
-| BIZ-3 | Verification checks the location | Not started |
+| BIZ-3 | Verification checks the location | Done |
 | BIZ-4 | Participation settings | Not started |
 | BIZ-5 | Participation requests | Not started |
 | BIZ-6 | Participant hub | Not started |
@@ -190,3 +190,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-10 | BIZ-1 done: creating a business already required a location inside a supported village, so the only change is that `POST /businesses/{business_id}/resubmit` returns 422 for a business without one. No migration. 2 new tests pass; run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. BIZ-2 covers verified and pending businesses without a location. |
 | 2026-12-10 | NL-76 (outside the role steps): each verified role has an admin-managed list of verification documents (`/admin/account-roles/{role_id}/documents`, new permission `account_role_document.manage`). `GET /account-roles` and `GET /upgrade-requests/roles` return them (English `label` and `hint`; the app translates), and registration, role upgrade and re-upload take `documents[<key>]` files checked for required, format, size and count; after a rejection only the replaced documents are sent. The old single `document` field still works. 13 new tests pass and the flow was run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. Migration `9efa46940f5f` applied to the local database and checked against `schema.dbml`; `python -m scripts.seed` added `account_role_document.manage` for Super Admin. |
 | 2026-12-11 | BIZ-2 done: Q53 and Q54 answered (refuse submit for a business without a location, replacing Q23's sent-coordinates fallback; notify owners once plus an app banner). `POST /deals/{deal_id}/submit` returns 422 for a deal whose business has no location, checked before the product checks; drafts are unaffected. New `business_location_required` notification (migration `d4a7c2e9b1f3` adds the enum value) sent by `scripts/remind_business_locations.py`, which skips businesses with a `BUSINESS_LOCATION_REMINDED` activity log entry. 4 new tests pass; run through the flow tester in a browser. The full run's 63 failures are unrelated: 56 fail on HEAD too, and 7 PostGIS tests fail on stale code (native place `slot`, product `price`, post audience, missing `verification_status`). |
+| 2026-12-11 | BIZ-3 done: `POST /admin/businesses/{business_id}/approve` returns 422 for a business without a map location (Native and Super Admins, escalated included); reject and escalate still work, so the owner pins it and resubmits as in BIZ-1. Pinned locations always sit in a supported village, so no separate village check. No migration, endpoint shape or permission change. The flow tester's admin Businesses list shows the pin and village or "no location", with an Open map action. 2 new tests pass; the committed plugin approval test now pins its business. Run through the flow tester in a browser. The full run's 63 failures all fail on HEAD too; 113 errors as in BIZ-2. |

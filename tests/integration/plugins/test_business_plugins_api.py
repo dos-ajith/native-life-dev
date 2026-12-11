@@ -22,6 +22,7 @@ from app.models.plugin import Plugin, PluginStatus
 from app.plugins.discovery import load_candidate
 from app.plugins.loader import load_plugin
 from app.plugins.mounting import mount_plugin
+from app.repositories.spatial import point_from_coordinates
 from tests.integration.conftest import API
 from tests.integration.plugins.conftest import (
     Actor,
@@ -284,6 +285,9 @@ def test_approving_a_business_enables_its_category_plugins(
     owner = actor("provider")
     admin = actor("super_admin")
     business = add_business(owner.user, "business-service-hotel", status=BusinessStatus.INACTIVE)
+    with SessionLocal() as session:
+        session.get_one(Business, business.id).location = point_from_coordinates(76.9, 8.5)
+        session.commit()
     response = client.post(f"{API}/admin/businesses/{business.id}/approve", headers=admin.headers)
     assert response.status_code == 200, response.text
     assert _business_plugin_rows() == [("hotel", BusinessPluginStatus.ACTIVE)]

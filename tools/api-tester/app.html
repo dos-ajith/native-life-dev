@@ -1564,7 +1564,16 @@ function connectsScreen(activeTab = 'discover') {
       h('button', { type: 'button', textContent: label, className: key === activeTab ? 'primary' : '', onclick: () => connectsScreen(key) }))));
     const [, , path, render, empty] = tabs.find(([key]) => key === activeTab);
     if (activeTab === 'discover') content.append(h('div', { className: 'hint', textContent: 'People from your native place come first. Tap a name to see their posts.' }));
-    pagedList(content, path, render, { empty });
+    const query = h('input', { type: 'search', placeholder: 'Search by name' });
+    const results = h('div', {});
+    const run = () => {
+      results.replaceChildren();
+      const term = query.value.trim();
+      pagedList(results, term ? `${path}?search=${encodeURIComponent(term)}` : path, render, { empty: term ? 'Nobody matches that name.' : empty });
+    };
+    query.addEventListener('keydown', (event) => { if (event.key === 'Enter') run(); });
+    content.append(h('div', { className: 'row' }, query, h('button', { type: 'button', textContent: 'Search', onclick: run })), results);
+    run();
   });
 }
 
@@ -2353,9 +2362,10 @@ function eventCommunityId(event) {
   return payload.community_id || (payload.message && payload.message.community_id);
 }
 
-function refreshOnCommunityEvent(eventType, communityId, reload) {
+function refreshOnCommunityEvent(eventTypes, communityId, reload) {
+  const types = [].concat(eventTypes);
   realtime.onEvent = (event) => {
-    if (event.type === eventType && eventCommunityId(event) === communityId) reload();
+    if (types.includes(event.type) && eventCommunityId(event) === communityId) reload();
   };
 }
 const COMMUNITY_TABS = ['Chat', 'Polls', 'Posts', 'Members'];
@@ -2581,7 +2591,7 @@ function pollsView(content, community) {
   const list = h('div', {});
   const reload = () => { list.replaceChildren(); pagedList(list, `/communities/${community.id}/polls`, (poll) => pollCard(community, poll, reload), { empty: 'No polls yet.' }); };
   content.append(h('details', {}, h('summary', { textContent: '+ New poll' }), pollForm(community, reload)), list);
-  refreshOnCommunityEvent('community.poll.created', community.id, reload);
+  refreshOnCommunityEvent(['community.poll.created', 'community.poll.voted'], community.id, reload);
   reload();
 }
 
@@ -8691,7 +8701,7 @@ const ADMIN_SECTIONS = [
         view: ['business.review'],
         path: '/admin/businesses',
         title: (i) => i.name,
-        subtitle: (i) => `${i.verification_status || ''} · ${i.status || ''} · owner ${i.owner.name}`,
+        subtitle: (i) => `${i.verification_status || ''} · ${i.status || ''} · owner ${i.owner.name} · ${businessLocationText(i)}`,
         toolbar: [
           toolbarButton('+ New business for owner', ['business.create_any'], 'New business', 'POST', () => '/admin/businesses', BUSINESS_CREATE_FIELDS),
           { label: 'Counts', perm: ['business.review'], show: '/admin/businesses/counts' },
@@ -8699,6 +8709,7 @@ const ADMIN_SECTIONS = [
         ],
         actions: [
           { label: 'Documents', perm: ['business.review'], documents: true },
+          { label: 'Open map', perm: ['business.review'], link: (i) => `https://www.google.com/maps?q=${i.latitude},${i.longitude}`, when: (i) => i.latitude != null },
           { ...approve(['business.review'], (i) => `/admin/businesses/${i.id}/approve`), when: isAwaitingReview },
           { ...reject(['business.review'], (i) => `/admin/businesses/${i.id}/reject`), when: isAwaitingReview },
           { ...reject(['business.escalate'], (i) => `/admin/businesses/${i.id}/escalate`, 'escalation_note'), label: 'Escalate', when: (i) => isAwaitingReview(i) && !i.escalated_at },
@@ -9061,6 +9072,12 @@ async function downloadFile(path, filename) {
   return true;
 }
 
+function businessLocationText(business) {
+  if (business.latitude == null) return 'no location: reject so the owner pins one';
+  const place = business.place ? ` · ${business.place.village_name}` : '';
+  return `pin ${business.latitude}, ${business.longitude}${place}`;
+}
+
 function adminCard(entry, item, can, reload) {
   const title = entry.title ? entry.title(item) : item.name || item.title || item.key || item.slug || item.id;
   const subtitle = entry.subtitle ? entry.subtitle(item) : item.description || '';
@@ -9087,6 +9104,10 @@ function adminCard(entry, item, can, reload) {
         }
         if (action.documents) {
           adminDocumentsScreen(entry, can, item);
+          return;
+        }
+        if (action.link) {
+          window.open(action.link(item), '_blank', 'noopener');
           return;
         }
         if (action.body === 'note') {
