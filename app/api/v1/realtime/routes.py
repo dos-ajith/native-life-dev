@@ -31,6 +31,7 @@ from app.realtime.events import (
     ServerMessageType,
     TypingMessage,
 )
+from app.services.community_chat_service import CommunityChatService
 from app.services.delivery_tracking_service import (
     DeliveryTrackingService,
     LocationErrorCode,
@@ -91,7 +92,10 @@ async def realtime_socket(
 def _forward_typing(user_id: UUID, typing: TypingMessage) -> None:
     try:
         with SessionLocal() as db:
-            DirectChatService(db).typing(user_id, typing.user_id, typing.is_typing)
+            if typing.community_id is not None:
+                CommunityChatService(db).typing(typing.community_id, user_id, typing.is_typing)
+            elif typing.user_id is not None:
+                DirectChatService(db).typing(user_id, typing.user_id, typing.is_typing)
     except Exception:
         logger.exception("Failed to forward typing for user %s", user_id)
 

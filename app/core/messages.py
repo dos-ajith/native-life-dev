@@ -1025,6 +1025,7 @@ class RealtimeMessages:
     SERVER_SHUTDOWN = "Server shutting down"
     TOKEN_REVOKED = "Token revoked"
     SIGNED_IN_ELSEWHERE = "Signed in on another device"
+    TYPING_TARGET_REQUIRED = "Send exactly one of user_id or community_id"
 
 
 class LiveLocationMessages:

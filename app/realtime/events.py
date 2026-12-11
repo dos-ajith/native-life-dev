@@ -1,10 +1,11 @@
 import enum
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID, uuid4
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+from app.core.messages import RealtimeMessages
 from app.core.timezone import app_now
 from app.schemas.delivery_route import LocationAccuracy
 from app.schemas.post import Latitude, Longitude
@@ -44,6 +45,7 @@ class RealtimeEventType(enum.StrEnum):
     COMMUNITY_POST_CREATED = "community.post.created"
     COMMUNITY_POLL_CREATED = "community.poll.created"
     COMMUNITY_READ = "community.read"
+    COMMUNITY_TYPING = "community.typing"
     DELIVERY_LOCATION_UPDATED = "delivery.location.updated"
 
 
@@ -54,8 +56,15 @@ class AuthMessage(BaseModel):
 
 class TypingMessage(BaseModel):
     type: Literal[ClientMessageType.TYPING]
-    user_id: UUID
+    user_id: UUID | None = None
+    community_id: UUID | None = None
     is_typing: bool
+
+    @model_validator(mode="after")
+    def target_exactly_one(self) -> Self:
+        if (self.user_id is None) == (self.community_id is None):
+            raise ValueError(RealtimeMessages.TYPING_TARGET_REQUIRED)
+        return self
 
 
 class DeliveryLocationMessage(BaseModel):

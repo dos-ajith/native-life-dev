@@ -56,6 +56,7 @@ Wait for `auth.ok` before treating the connection as ready. No auth message with
 | `community.post.created` | A post was published in a community you belong to | Fetch the post and add it to the timeline |
 | `community.poll.created` | The owner created a poll in a community you belong to | Fetch the poll and add it to the timeline |
 | `community.read` | You opened a community on another device | Set that community's unread badge to 0 |
+| `community.typing` | Another member is typing in a community chat | Show "<name> is typing…" for about 5 seconds |
 | `direct_message.created` | A one-to-one message was sent to you (or by you on another device) | Append to that chat, or bump the unread badge |
 | `direct_message.deleted` | A message in one of your chats was deleted for everyone | Replace it with "This message was deleted" |
 | `direct_message.hidden` | You deleted a message for yourself on another device | Remove it from that chat |
@@ -594,13 +595,41 @@ Members chat with each other inside a community. Messages are sent and loaded ov
 }
 ```
 
+### `community.typing`
+
+Send while the user types in a community chat:
+
+```json
+{ "type": "typing", "community_id": "<community id>", "is_typing": true }
+```
+
+Same rules as [direct chat typing](#typing-indicator): repeat `true` at most every 3 seconds while they keep typing, and send `false` when the input becomes empty, the message is sent, or the field loses focus. Send exactly one of `community_id` or `user_id`; a typing message with both or neither closes the socket with `1008`. The server sends no reply, and silently drops typing from anyone who is not an active member of a published community.
+
+**Who receives it:** Every other active member of that community who has a connection open. The person typing never receives their own event.
+
+```json
+{
+  "type": "community.typing",
+  "id": "...",
+  "occurred_at": "...",
+  "data": {
+    "community_id": "...",
+    "user_id": "<who is typing>",
+    "name": "Asha Nair",
+    "is_typing": true
+  }
+}
+```
+
+**Frontend action:** If that community's chat is open, show "<name> is typing…" (several members can type at once, so track them by `user_id`). Hide a member on `is_typing: false`, when their `community.message.created` arrives, or after about 5 seconds without another `true`.
+
 ### Unread badges
 
 `GET /api/v1/communities/mine` (and every other community response) includes `unread_count`: the chat messages plus published posts from other members since the user last marked the community read. A new member starts at 0. Your own messages and posts, removed posts and posts from blocked authors are never counted. While a community is closed, add 1 for each `community.message.created` or `community.post.created` from someone else; call `POST /api/v1/communities/{id}/read` when the user opens it.
 
 ### Opening a community
 
-Load `GET /api/v1/communities/{id}/timeline` once. It returns chat messages, posts and polls mixed in time order, newest first (each item has `type` `message`, `post` or `poll`). Scroll back with `before=<next_before>` while `has_more` is true. Then keep the screen up to date from `community.message.created`, `community.message.deleted`, `community.post.created` and `community.poll.created`.
+Load `GET /api/v1/communities/{id}/timeline` once. It returns chat messages, posts and polls mixed in time order, newest first (each item has `type` `message`, `post` or `poll`). Scroll back with `before=<next_before>` while `has_more` is true. Then keep the screen up to date from `community.message.created`, `community.message.deleted`, `community.post.created` and `community.poll.created`, and show `community.typing` while members type.
 
 > If the socket was disconnected, reload the latest timeline with `GET /api/v1/communities/{id}/timeline` after reconnecting.
 
@@ -703,7 +732,7 @@ Who may message whom is decided by the server on every send and typing event: th
 
 Typing is the only thing the client sends over the socket besides `auth` and `ping`. It is never stored.
 
-Send while the user types in a chat:
+Send while the user types in a one-to-one chat (for community chats see [`community.typing`](#communitytyping)):
 
 ```json
 { "type": "typing", "user_id": "<the other person's id>", "is_typing": true }

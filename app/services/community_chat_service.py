@@ -15,6 +15,7 @@ from app.realtime.publisher import RealtimePublisher, get_realtime_publisher
 from app.repositories.community_member_repository import CommunityMemberRepository
 from app.repositories.community_message_repository import CommunityMessageRepository
 from app.repositories.community_repository import CommunityRepository
+from app.repositories.user_repository import UserRepository
 from app.schemas.community_message import CommunityMessageRead
 from app.services.activity_log_service import ActivityLogService
 
@@ -27,6 +28,7 @@ class CommunityChatService:
         self._communities = CommunityRepository(db)
         self._members = CommunityMemberRepository(db)
         self._messages = CommunityMessageRepository(db)
+        self._users = UserRepository(db)
         self._activity_logs = ActivityLogService(db)
 
     def send(
@@ -81,6 +83,29 @@ class CommunityChatService:
             lambda: {"community_id": str(community.id), "message_id": str(message_id)},
         )
 
+    def typing(self, community_id: UUID, actor_id: UUID, is_typing: bool) -> None:
+        community = self._communities.get_by_id(community_id)
+        if (
+            community is None
+            or not self._communities.is_published(community)
+            or not self._members.is_active_member(community.id, actor_id)
+        ):
+            return
+        actor = self._users.get_by_id(actor_id)
+        if actor is None:
+            return
+        self._broadcast(
+            community.id,
+            RealtimeEventType.COMMUNITY_TYPING,
+            lambda: {
+                "community_id": str(community.id),
+                "user_id": str(actor.id),
+                "name": f"{actor.first_name} {actor.last_name}",
+                "is_typing": is_typing,
+            },
+            exclude_user_id=actor.id,
+        )
+
     def _member_community(self, community_id: UUID, actor: User) -> Community:
         community = self._communities.get_by_id(community_id)
         if community is None or not self._communities.is_published(community):
@@ -94,11 +119,12 @@ class CommunityChatService:
         community_id: UUID,
         event_type: RealtimeEventType,
         build_data: Callable[[], dict[str, object]],
+        exclude_user_id: UUID | None = None,
     ) -> None:
         try:
             data = build_data()
             for user_id in self._members.list_active_user_ids(community_id):
-                if self._publisher.has_connections(user_id):
+                if user_id != exclude_user_id and self._publisher.has_connections(user_id):
                     self._publisher.publish_to_user(
                         user_id, RealtimeEvent(type=event_type, data=data)
                     )

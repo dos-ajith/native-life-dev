@@ -8557,6 +8557,23 @@ const POST_FIELDS = [
   { name: 'tags', label: 'Tags (comma separated)', type: 'repeat', initial: (i) => (i.tags || []).map((t) => t.name).join(', ') },
   { name: 'images', label: 'Images (optional)', type: 'file', multiple: true },
 ];
+const EVENT_FIELDS = [
+  { name: 'category_id', label: 'Category', type: 'choice', optionsPath: '/categories?parent_slug=events', initial: (i) => i.category?.id },
+  { name: 'title', label: 'Title' },
+  { name: 'description', label: 'Description', type: 'textarea' },
+  { name: 'venue_name', label: 'Venue' },
+  { name: 'latitude', label: 'Latitude', type: 'number' },
+  { name: 'longitude', label: 'Longitude', type: 'number' },
+  { name: 'starts_at', label: 'Starts at', type: 'datetime-local', initial: (i) => dateTimeLocalValue(i.starts_at) },
+  { name: 'ends_at', label: 'Ends at', type: 'datetime-local', initial: (i) => dateTimeLocalValue(i.ends_at) },
+  { name: 'organizer_name', label: 'Organizer name (optional, defaults to you)', initial: (i) => i.organizer?.name },
+  { name: 'organizer_phone', label: 'Organizer phone (optional)', initial: (i) => i.organizer?.phone },
+];
+const EVENT_CREATE_FIELDS = [
+  ...EVENT_FIELDS,
+  { name: 'images', label: 'Images (optional, up to 6)', type: 'file', multiple: true },
+];
+const isScheduledEvent = (i) => i.status === 'scheduled';
 const BUSINESS_CREATE_FIELDS = [
   { name: 'owner_id', label: 'Owner user ID (copy from Users → Raw)' },
   { name: 'name', label: 'Name' },
@@ -8896,6 +8913,21 @@ const ADMIN_SECTIONS = [
             confirm: true,
             when: (i) => i.status === 'published' && i.joined_count === 0,
           },
+        ],
+      },
+      {
+        label: 'Events',
+        view: ['events.view'],
+        path: '/events',
+        title: (i) => `${i.title}${i.is_featured ? ' ★' : ''}`,
+        subtitle: (i) => `${i.status} · ${i.category?.name || ''} · ${i.venue_name} · ${formatDate(i.starts_at)} · by ${i.author?.name || ''}`,
+        toolbar: [toolbarButton('+ New event', ['events.create'], 'New event', 'POST', () => '/events', EVENT_CREATE_FIELDS)],
+        actions: [
+          { ...formAction('Edit', ['events.update_any', 'events.create'], 'Edit event', 'PATCH', (i) => `/events/${i.id}`, EVENT_FIELDS, 'json'), when: isScheduledEvent },
+          { label: 'Cancel event', perm: ['events.update_any', 'events.create'], method: 'POST', path: (i) => `/events/${i.id}/cancel`, body: 'none', confirm: true, when: isScheduledEvent },
+          { label: 'Feature', perm: ['events.feature'], method: 'POST', path: (i) => `/events/${i.id}/feature`, body: 'none', when: (i) => isScheduledEvent(i) && !i.is_featured },
+          { label: 'Unfeature', perm: ['events.feature'], method: 'DELETE', path: (i) => `/events/${i.id}/feature`, body: 'none', when: (i) => i.is_featured },
+          remove(['events.delete_any', 'events.create'], (i) => `/events/${i.id}`),
         ],
       },
       {
