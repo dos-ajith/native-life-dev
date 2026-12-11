@@ -10,6 +10,7 @@ class UpdateAreaSource(enum.StrEnum):
     PRIMARY = "primary"
     SECONDARY = "secondary"
     TEMPORARY = "temporary"
+    COMMUNITY = "community"
 
 
 class UpdateFeedQuery(BaseModel):
@@ -25,12 +26,12 @@ class UpdateFeedQuery(BaseModel):
 
 
 class UpdateFeedItem(PostDetailRead):
-    distance_km: float
+    distance_km: float | None
     area: UpdateAreaSource
 
     @classmethod
     def from_detail(
-        cls, detail: PostDetailRead, area: UpdateAreaSource, distance_km: float
+        cls, detail: PostDetailRead, area: UpdateAreaSource, distance_km: float | None
     ) -> "UpdateFeedItem":
         return cls(
             **{name: getattr(detail, name) for name in PostDetailRead.model_fields},

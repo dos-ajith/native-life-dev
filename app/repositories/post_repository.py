@@ -18,7 +18,7 @@ from sqlalchemy import (
     true,
     update,
 )
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased
 
 from app.core.timezone import app_now
 from app.models.collection_post import CollectionPost
@@ -516,40 +516,53 @@ class PostRepository:
         scope: PostVisibilityScope,
         areas: Sequence[AreaPoint],
         radius_meters: float,
-    ) -> tuple[Sequence[tuple[Post, int, float]], int]:
-        anchor = as_geography(func.coalesce(Post.location, func.ST_PointOnSurface(GisVillage.geom)))
+        joined_by: UUID,
+    ) -> tuple[Sequence[tuple[Post, int | None, float | None]], int]:
+        post_village = aliased(GisVillage)
+        community_village = aliased(GisVillage)
+        anchor = as_geography(
+            func.coalesce(
+                Post.location,
+                func.ST_PointOnSurface(post_village.geom),
+                func.ST_PointOnSurface(community_village.geom),
+            )
+        )
         points = [as_geography(point_from_coordinates(a.latitude, a.longitude)) for a in areas]
         within = [func.ST_DWithin(anchor, point, radius_meters) for point in points]
-        rank = case(*((condition, index) for index, condition in enumerate(within)), else_=-1)
+        rank = case(*((condition, index) for index, condition in enumerate(within)))
         distance = case(
             *(
                 (condition, func.ST_Distance(anchor, point))
                 for condition, point in zip(within, points, strict=True)
-            )
+            ),
+            else_=func.ST_Distance(anchor, points[0]),
+        )
+        joined_communities = select(CommunityMember.community_id).where(
+            CommunityMember.user_id == joined_by,
+            CommunityMember.status == CommunityMemberStatus.ACTIVE,
         )
         conditions: list[ColumnElement[bool]] = [
             _visible_in(scope),
             Post.status == PostStatus.PUBLISHED,
             or_(Post.community_id.is_(None), Community.status == CommunityStatus.PUBLISHED),
-            or_(*within),
+            or_(*within, Post.community_id.in_(joined_communities)),
         ]
-        total = (
-            self._db.scalar(
-                select(func.count())
-                .select_from(Post)
-                .outerjoin(Community, Community.id == Post.community_id)
-                .outerjoin(GisVillage, GisVillage.id == Community.village_id)
+
+        def with_anchor_joins(statement: Select[Any]) -> Select[Any]:
+            return (
+                statement.outerjoin(Community, Community.id == Post.community_id)
+                .outerjoin(post_village, post_village.id == Post.village_id)
+                .outerjoin(community_village, community_village.id == Community.village_id)
                 .where(*conditions)
             )
-            or 0
-        )
+
+        total = self._db.scalar(with_anchor_joins(select(func.count()).select_from(Post))) or 0
         offset = (params.page - 1) * params.page_size
         rows = self._db.execute(
-            select(Post, rank.label("area_rank"), distance.label("distance_meters"))
-            .outerjoin(Community, Community.id == Post.community_id)
-            .outerjoin(GisVillage, GisVillage.id == Community.village_id)
-            .where(*conditions)
-            .order_by(rank, Post.created_at.desc(), Post.id)
+            with_anchor_joins(
+                select(Post, rank.label("area_rank"), distance.label("distance_meters"))
+            )
+            .order_by(rank.asc().nulls_last(), Post.created_at.desc(), Post.id)
             .offset(offset)
             .limit(params.page_size)
         ).all()
