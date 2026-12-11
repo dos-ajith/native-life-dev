@@ -29,7 +29,6 @@ class UpdateFeedService:
         scope = PostVisibilityScope(
             owner_id=viewer.id,
             include_adult_content=self._settings.shows_adult_content(viewer),
-            member_id=viewer.id,
         )
         rows, total = self._posts.list_for_areas(
             params, scope, [area.point for area in areas], radius_meters, joined_by=viewer.id
