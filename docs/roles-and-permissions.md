@@ -81,6 +81,11 @@ keeps full access even if a new permission is added before the seeder runs.
 | `post.comment` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `post.share` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `post.save` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `events.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `events.create` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `events.update_any` | ✓ | ✓ |  |  |  |  |  |
+| `events.delete_any` | ✓ | ✓ |  |  |  |  |  |
+| `events.feature` | ✓ | ✓ |  |  |  |  |  |
 | `comment.delete_any` | ✓ |  |  |  |  |  |  |
 | `category.suggest` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `category.view_pending` | ✓ |  |  |  |  |  |  |

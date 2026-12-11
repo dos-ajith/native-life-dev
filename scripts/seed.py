@@ -80,6 +80,7 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.USER_VIEW,
     PermissionName.LOST_FOUND_VIEW,
     PermissionName.EVENTS_VIEW,
+    PermissionName.EVENTS_CREATE,
     PermissionName.EVENTS_UPDATE_ANY,
     PermissionName.EVENTS_DELETE_ANY,
     PermissionName.EVENTS_FEATURE,
