@@ -299,8 +299,10 @@ class DirectChatService:
         return recipient
 
     def _ensure_can_message(self, actor: User, recipient: User) -> None:
-        if self._blocks.exists_between(actor.id, recipient.id):
-            raise AuthorizationError(DirectChatMessages.BLOCKED)
+        if self._blocks.exists(actor.id, recipient.id):
+            raise AuthorizationError(DirectChatMessages.BLOCKED_BY_YOU)
+        if self._blocks.exists(recipient.id, actor.id):
+            raise AuthorizationError(DirectChatMessages.BLOCKED_BY_RECIPIENT)
         settings = self._privacy.get_by_user_id(recipient.id)
         allow_messages = (
             settings.allow_messages if settings else UserSettingsDefaults.ALLOW_MESSAGES

@@ -327,13 +327,30 @@ python -m scripts.expire_deals
 
 ### Scheduled jobs
 
-Run this every minute on each server, so a request nobody answers moves on, a
-route's run is offered to Delivery Partners before its start time, and a
-Delivery Partner whose location stopped updating goes offline
-(Laravel's scheduler, as one cron line):
+Run the scheduler every minute on each server (Laravel's `schedule:run`, as
+one cron line). Each run decides which jobs are due, in the app timezone:
 
 ```
-* * * * * cd /path/to/native-life-api && .venv/bin/python -m scripts.process_offer_timeouts
+* * * * * cd /path/to/native-life-api && flock -n /tmp/nativelife-scheduler.lock .venv/bin/python -m scripts.run_scheduler
+```
+
+| Job | When |
+|---|---|
+| Offer timeouts: schedule route runs, move on unanswered requests, take silent Delivery Partners offline | every minute |
+| Expire deals past their acceptance deadline | every hour, on the hour |
+| COD dues statements | 09:00 on Monday (weekly `payout_frequency`) or on the 1st (monthly) |
+| Remind owners of businesses without a location | daily at 10:00 |
+
+A failing job is logged and the rest still run; the run then exits with
+status 1. Each job's script still works on its own, e.g.
+`python -m scripts.expire_deals`.
+
+Locally (no cron), run it in a loop that wakes at the start of each minute, so
+the hourly and daily jobs aren't skipped. See
+[docs/scheduler.md](docs/scheduler.md) for running it locally and on a server.
+
+```powershell
+while ($true) { python -m scripts.run_scheduler; Start-Sleep -Seconds (60 - (Get-Date).Second) }
 ```
 
 ### Reset local database

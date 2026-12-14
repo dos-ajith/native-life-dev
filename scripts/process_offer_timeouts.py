@@ -29,16 +29,17 @@ def take_silent_partners_offline() -> int:
         return PartnerAvailabilityService(db).take_stale_offline()
 
 
+def run_offer_jobs() -> None:
+    print(f"Scheduled {schedule_route_runs()} route run(s)")
+    print(f"Moved on {process_offer_timeouts()} unanswered request(s)")
+    print(f"Took {take_silent_partners_offline()} silent Delivery Partner(s) offline")
+
+
 def main() -> None:
     try:
-        scheduled = schedule_route_runs()
-        advanced = process_offer_timeouts()
-        offline = take_silent_partners_offline()
+        run_offer_jobs()
     finally:
         get_push_publisher().shutdown()
-    print(f"Scheduled {scheduled} route run(s)")
-    print(f"Moved on {advanced} unanswered request(s)")
-    print(f"Took {offline} silent Delivery Partner(s) offline")
 
 
 if __name__ == "__main__":
