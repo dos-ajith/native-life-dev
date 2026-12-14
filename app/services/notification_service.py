@@ -206,6 +206,9 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_CASH_RECEIVED: NotificationMessages.DELIVERY_CASH_RECEIVED,
     NotificationType.DELIVERY_REJECTED: NotificationMessages.DELIVERY_REJECTED,
     NotificationType.DELIVERY_EXPIRED: NotificationMessages.DELIVERY_EXPIRED,
+    NotificationType.DELIVERY_WAITING_FOR_PARTNER: (
+        NotificationMessages.DELIVERY_WAITING_FOR_PARTNER
+    ),
     NotificationType.LOST_FOUND_NEARBY: NotificationMessages.LOST_FOUND_NEARBY,
     NotificationType.LOST_FOUND_RESOLVED: NotificationMessages.LOST_FOUND_RESOLVED,
     NotificationType.LOST_FOUND_FOUND: NotificationMessages.LOST_FOUND_FOUND,

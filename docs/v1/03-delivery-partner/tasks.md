@@ -34,3 +34,4 @@ Step 3. Flows: [workflow.md](workflow.md). Status: [progress.md](../progress.md)
 | DP-16 | 4E | **Pay per km** from the admin rate, replacing per-delivery pay. | DP-4, DP-15, [Q10](../open-questions.md) |
 | DP-17 | 4E | **Dues and limits.** Instant cash dues netted at payout, online payment of the balance, cash-in-hand limit, statement. | DP-16 |
 | DP-18 | — | **Remove the Delivery Team.** Team endpoints, Promoter vehicles, courier pay field, admin team permissions. | DP-17 |
+| DP-19 | 4B | **Offer again when a partner comes online.** Same-day instant orders that expired with nobody online are searched again when a partner goes online; the buyer is told the order is waiting for a partner. | DP-8, [Q55](../open-questions.md) |

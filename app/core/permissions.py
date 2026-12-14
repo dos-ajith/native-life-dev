@@ -138,6 +138,7 @@ class PermissionName:
     ROLE_UPGRADE_REQUEST_REJECT = "role_upgrade_request.reject"
 
     DELIVERY_PARTNER_REVIEW = "delivery_partner.review"
+    DELIVERY_CASH_MARK_RECEIVED = "delivery_cash.mark_received"
 
     ROLE_MANAGEMENT_VIEW = "role_management.view"
     ROLE_MANAGEMENT_UPGRADE = "role_management.upgrade"

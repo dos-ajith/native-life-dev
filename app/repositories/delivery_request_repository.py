@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.models.delivery_attempt import DeliveryAttempt
 from app.models.delivery_request import (
@@ -14,7 +14,7 @@ from app.models.delivery_request import (
 )
 from app.models.delivery_route import DeliveryRoute, coverage_path
 from app.models.delivery_route_run import DeliveryRouteRun
-from app.models.order import DeliveryOption, Order
+from app.models.order import DeliveryOption, Order, OrderStatus
 from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 
 OPEN_ROUTE_STATUSES = ACTIVE_REQUEST_STATUSES | {DeliveryRequestStatus.AWAITING_PAYMENT}
@@ -108,6 +108,27 @@ class DeliveryRequestRepository:
                     DeliveryRequest.status.in_(statuses),
                 )
                 .order_by(DeliveryRequest.created_at.desc())
+            )
+        )
+
+    def list_waiting_for_partner(self, since: datetime) -> list[DeliveryRequest]:
+        newer = aliased(DeliveryRequest)
+        return list(
+            self._db.scalars(
+                select(DeliveryRequest)
+                .join(Order, Order.id == DeliveryRequest.order_id)
+                .where(
+                    _partner_matched(),
+                    DeliveryRequest.status == DeliveryRequestStatus.EXPIRED,
+                    DeliveryRequest.decided_at >= since,
+                    Order.status == OrderStatus.CONFIRMED,
+                    Order.delivery_option == DeliveryOption.INSTANT,
+                    ~exists().where(
+                        newer.order_id == DeliveryRequest.order_id,
+                        newer.created_at > DeliveryRequest.created_at,
+                    ),
+                )
+                .order_by(DeliveryRequest.decided_at)
             )
         )
 
@@ -299,6 +320,13 @@ class DeliveryRequestRepository:
         return self._cash_in_hand(
             DeliveryRequest.promoter_id == promoter_id,
             DeliveryRequest.delivered_by_id != promoter_id,
+        )
+
+    def list_cash_owed_to_promoters(self) -> list[DeliveryRequest]:
+        return self._cash_in_hand(
+            DeliveryRequest.promoter_id.is_not(None),
+            DeliveryRequest.delivered_by_id.is_not(None),
+            DeliveryRequest.delivered_by_id != DeliveryRequest.promoter_id,
         )
 
     def run_cash_in_hand(

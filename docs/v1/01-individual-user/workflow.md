@@ -21,7 +21,7 @@ flowchart TD
   IN --> A{Delivery Partner accepted?}
   RT --> A
   A -->|yes| TR["Track live → give OTP at the door"]
-  A -->|no one left| N["Native Admin + me notified"]
+  A -->|no one left| N["Native Admin + me notified<br/>offered again today when a partner comes online"]
   N -->|self pickup| SP
   N -->|cancel| CA["Cancel, refund if paid online"] --> E1([End: order cancelled])
   SP --> RA["Rate and review: deal · Promoter · Delivery Partner · Business<br/>reason for a low rating"]

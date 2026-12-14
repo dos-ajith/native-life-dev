@@ -1,10 +1,10 @@
 # v1 progress
 
-Last updated: 2026-12-11
+Last updated: 2026-12-14
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 4, Business / Service Provider. **Done:** 38 of 52 tasks. Steps 1 to 3 are complete.
+**Current step:** 4, Business / Service Provider. **Done:** 39 of 53 tasks. Steps 1 to 3 are complete.
 
 **Next:** BIZ-4, participation settings.
 
@@ -14,7 +14,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 |---|---|---|---|---|
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
-| 3 | Delivery Partner | 18 | 18 | Done |
+| 3 | Delivery Partner | 19 | 19 | Done |
 | 4 | Business / Service Provider | 10 | 3 | In progress |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
@@ -69,6 +69,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | DP-16 | Pay per km | Done |
 | DP-17 | Dues and limits | Done |
 | DP-18 | Remove the Delivery Team | Done |
+| DP-19 | Offer again when a partner comes online | Done |
 
 ## Step 4: [Business / Service Provider](04-business/tasks.md)
 
@@ -131,6 +132,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - DP-16 needs migration `c6d2f8a1e4b7` on each server. Partner pay is created only while `partner_rate_per_km` is above 0; the Promoter's `courier_pay_per_delivery` no longer applies to new deliveries.
 - DP-17 has no migration. Instant COD cash a partner collects becomes their dues (counted against `partner_cash_in_hand_limit` until paid online or netted in a paid payout), and the seller of such an order is paid by payout instead of owing COD dues. `/me/courier/cash/in-hand` now lists route cash only.
 - DP-18 needs migration `e8b4c1d7f2a6` and `python -m scripts.seed` on each server. It drops `users.promoter_id`, `users.courier_pay_per_delivery`, `delivery_routes.courier_id` and `delivery_routes.vehicle_id` and deletes the `delivery_team.*` permissions; the `/delivery-team` endpoints are gone, so the mobile and admin team screens must go with this release.
+- DP-19 needs migrations `a4d8e2c6f1b9` (admin cash received, outside the role steps) and `b7e3a9d5c2f4` (notification type `delivery_waiting_for_partner`) on each server. An unanswered offer still moves on only when the every-minute `scripts.process_offer_timeouts` job runs.
 - NL-76 needs migration `9efa46940f5f` on each server. It adds the role document lists, with the starting set for Promoter, Club / Community, Business and Delivery Partner, and `document_key` on uploaded role documents. A Super Admin can edit the lists under Users & Access → Account Role Documents.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
@@ -191,3 +193,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-10 | NL-76 (outside the role steps): each verified role has an admin-managed list of verification documents (`/admin/account-roles/{role_id}/documents`, new permission `account_role_document.manage`). `GET /account-roles` and `GET /upgrade-requests/roles` return them (English `label` and `hint`; the app translates), and registration, role upgrade and re-upload take `documents[<key>]` files checked for required, format, size and count; after a rejection only the replaced documents are sent. The old single `document` field still works. 13 new tests pass and the flow was run through the flow tester in a browser; unit and integration runs have the same 66 failing names with and without the change. Migration `9efa46940f5f` applied to the local database and checked against `schema.dbml`; `python -m scripts.seed` added `account_role_document.manage` for Super Admin. |
 | 2026-12-11 | BIZ-2 done: Q53 and Q54 answered (refuse submit for a business without a location, replacing Q23's sent-coordinates fallback; notify owners once plus an app banner). `POST /deals/{deal_id}/submit` returns 422 for a deal whose business has no location, checked before the product checks; drafts are unaffected. New `business_location_required` notification (migration `d4a7c2e9b1f3` adds the enum value) sent by `scripts/remind_business_locations.py`, which skips businesses with a `BUSINESS_LOCATION_REMINDED` activity log entry. 4 new tests pass; run through the flow tester in a browser. The full run's 63 failures are unrelated: 56 fail on HEAD too, and 7 PostGIS tests fail on stale code (native place `slot`, product `price`, post audience, missing `verification_status`). |
 | 2026-12-11 | BIZ-3 done: `POST /admin/businesses/{business_id}/approve` returns 422 for a business without a map location (Native and Super Admins, escalated included); reject and escalate still work, so the owner pins it and resubmits as in BIZ-1. Pinned locations always sit in a supported village, so no separate village check. No migration, endpoint shape or permission change. The flow tester's admin Businesses list shows the pin and village or "no location", with an Open map action. 2 new tests pass; the committed plugin approval test now pins its business. Run through the flow tester in a browser. The full run's 63 failures all fail on HEAD too; 113 errors as in BIZ-2. |
+| 2026-12-14 | DP-19 done: Q55 answered (same day only; buyer told the order is waiting; escalation stays open). An instant search with nobody left now tells the buyer `delivery_waiting_for_partner` instead of `delivery_expired`, and going online (`PUT /me/courier/availability`) restarts the search, as a system re-request, for each order whose instant search expired today and is still confirmed and instant, when the partner is free, in range, under the cash limit, not the buyer or seller and was not offered that request. No new endpoints. Tested (7 integration tests) and run through the flow tester, which now refreshes offers after going online; migration `b7e3a9d5c2f4` (with the admin cash migration `a4d8e2c6f1b9`) applied to the local database and checked against `schema.dbml`. Full run: 58 failed and 111 errors, all in files this change does not touch or stale against earlier tasks, after fixing the one it caused (`test_delivery_distance_km` called the renamed `search_again`). Run with `PUSH_PROVIDER=disabled` because the local `.env` points FCM at a Render-only file. A partner who becomes free while already online is not offered waiting orders. |

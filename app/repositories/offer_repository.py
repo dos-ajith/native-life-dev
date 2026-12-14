@@ -33,6 +33,19 @@ class OfferRepository:
             )
         )
 
+    def was_offered(self, kind: OfferKind, subject_id: UUID, candidate_id: UUID) -> bool:
+        return bool(
+            self._db.scalar(
+                select(
+                    exists().where(
+                        Offer.kind == kind,
+                        Offer.subject_id == subject_id,
+                        Offer.candidate_id == candidate_id,
+                    )
+                )
+            )
+        )
+
     def list_pending_for_candidate(
         self, kind: OfferKind, candidate_id: UUID, now: datetime
     ) -> list[Offer]:

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
@@ -14,6 +15,7 @@ from app.repositories.order_repository import OrderRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.date_range import DateRange
 from app.schemas.delivery_cash import (
+    AdminCashHandoverCreate,
     CashHandoverCreate,
     CashHandoverListQuery,
     CashHandoverRead,
@@ -26,6 +28,14 @@ from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "delivery_cash_handover"
 ZERO = Decimal(0)
+
+
+def _handover_metadata(handover: DeliveryCashHandover) -> dict[str, object]:
+    return {
+        "courier_id": str(handover.courier_id),
+        "amount": str(handover.amount),
+        "collection_count": handover.collection_count,
+    }
 
 
 def _received_within(period: DateRange) -> list[ColumnElement[bool]]:
@@ -49,7 +59,35 @@ class DeliveryCashHandoverService:
         self._notifications = NotificationService(db)
 
     def receive(self, payload: CashHandoverCreate, actor: User) -> CashHandoverRead:
-        requests = self._requests.lock_cash_in_hand(actor.id, payload.courier_id)
+        handover = self._record(actor.id, payload, actor, reason=None)
+        self._activity_logs.log(
+            actor=actor,
+            action=ActivityAction.DELIVERY_CASH_RECEIVED,
+            entity_type=ENTITY_TYPE,
+            entity_id=handover.id,
+            metadata=_handover_metadata(handover),
+        )
+        self._notify_courier(handover, actor)
+        return self._read(handover)
+
+    def receive_for_promoter(
+        self, payload: AdminCashHandoverCreate, reviewer: User
+    ) -> CashHandoverRead:
+        handover = self._record(payload.promoter_id, payload, reviewer, reason=payload.reason)
+        self._activity_logs.log(
+            actor=reviewer,
+            action=ActivityAction.DELIVERY_CASH_MARKED_RECEIVED_BY_ADMIN,
+            entity_type=ENTITY_TYPE,
+            entity_id=handover.id,
+            metadata={**_handover_metadata(handover), "promoter_id": str(payload.promoter_id)},
+        )
+        self._notify_courier(handover, reviewer)
+        return self._read(handover)
+
+    def _record(
+        self, promoter_id: UUID, payload: CashHandoverCreate, actor: User, reason: str | None
+    ) -> DeliveryCashHandover:
+        requests = self._requests.lock_cash_in_hand(promoter_id, payload.courier_id)
         if not requests:
             raise BusinessRuleError(DeliveryRequestMessages.NO_CASH_IN_HAND)
         total = sum((request.cash_collected_amount or ZERO for request in requests), ZERO)
@@ -60,36 +98,31 @@ class DeliveryCashHandoverService:
             raise NotFoundError(DeliveryRequestMessages.NOT_FOUND)
         handover = self._handovers.add(
             DeliveryCashHandover(
-                promoter_id=actor.id,
+                promoter_id=promoter_id,
                 courier_id=payload.courier_id,
                 amount=total,
                 currency=order.currency,
                 collection_count=len(requests),
                 received_at=deal_clock_now(),
+                recorded_by_id=None if reason is None else actor.id,
+                record_reason=reason,
             )
         )
         for request in requests:
             request.cash_handover_id = handover.id
         self._db.commit()
-        self._activity_logs.log(
-            actor=actor,
-            action=ActivityAction.DELIVERY_CASH_RECEIVED,
-            entity_type=ENTITY_TYPE,
-            entity_id=handover.id,
-            metadata={
-                "courier_id": str(payload.courier_id),
-                "amount": str(total),
-                "collection_count": len(requests),
-            },
-        )
+        return handover
+
+    def _notify_courier(self, handover: DeliveryCashHandover, actor: User) -> None:
+        if handover.courier_id is None:
+            return
         self._notifications.notify_cash_received(
-            payload.courier_id,
+            handover.courier_id,
             actor.id,
             handover.id,
-            f"{total} {handover.currency}",
-            len(requests),
+            f"{handover.amount} {handover.currency}",
+            handover.collection_count,
         )
-        return self._read(handover)
 
     def list_for_promoter(
         self, actor: User, query: CashHandoverListQuery, params: PaginationParams
@@ -126,4 +159,6 @@ class DeliveryCashHandoverService:
             currency=handover.currency,
             collection_count=handover.collection_count,
             received_at=handover.received_at,
+            recorded_by_id=handover.recorded_by_id,
+            record_reason=handover.record_reason,
         )

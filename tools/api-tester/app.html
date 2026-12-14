@@ -5450,7 +5450,7 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
 
 function instantSearchText(delivery, orderStatus) {
   if (delivery.status === 'requested') return orderStatus === 'pending' ? 'Looking for a Delivery Partner. The search starts when the seller confirms the order.' : 'Looking for a Delivery Partner.';
-  if (delivery.status === 'expired') return 'No Delivery Partner accepted this delivery.';
+  if (delivery.status === 'expired') return 'Waiting for a Delivery Partner. It is offered again today when one comes online.';
   return '';
 }
 
@@ -6458,8 +6458,8 @@ async function courierSummary(box, range = {}) {
     ...(summary.routes.length ? summary.routes.map(courierRouteSummaryCard) : [h('div', { className: 'hint', textContent: 'No routes with stops on this day.' })]));
 }
 
-async function courierAvailability(box) {
-  const reload = () => courierAvailability(box);
+async function courierAvailability(box, onChange = () => {}) {
+  const reload = () => courierAvailability(box, onChange);
   const [status, vehicles] = await Promise.all([api('GET', '/me/courier/availability'), api('GET', '/me/delivery-vehicles')]);
   if (!status.ok) {
     box.replaceChildren(h('div', { className: 'err', textContent: errorText(status) }));
@@ -6470,8 +6470,10 @@ async function courierAvailability(box) {
   const run = async (request) => {
     message.textContent = '';
     const res = await request();
-    if (res.ok) reload();
-    else message.textContent = errorText(res);
+    if (res.ok) {
+      reload();
+      onChange();
+    } else message.textContent = errorText(res);
   };
   const latitude = h('input', { type: 'number', step: 'any', placeholder: 'Latitude', value: data.latitude ?? 8.5241 });
   const longitude = h('input', { type: 'number', step: 'any', placeholder: 'Longitude', value: data.longitude ?? 76.9366 });
@@ -6579,7 +6581,7 @@ async function courierScreen() {
     action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', courierScreen)),
     action('My vehicles', () => myVehiclesScreen(courierScreen)),
     action('Settings', () => mySettingsScreen(courierScreen)));
-  courierAvailability(availabilityBox);
+  courierAvailability(availabilityBox, () => courierOffers(offersBox));
   courierOffers(offersBox);
   const [res] = await Promise.all([api('GET', '/me/courier/profile'), courierSummary(summaryBox)]);
   if (!res.ok) {
@@ -8659,6 +8661,20 @@ const ADMIN_SECTIONS = [
         ],
       },
       {
+        label: 'Delivery cash to mark received',
+        view: ['delivery_cash.mark_received'],
+        path: '/admin/delivery-cash/owed',
+        title: (i) => `${i.courier_name || 'Delivery Partner'} → Promoter ${i.promoter_name || '—'}`,
+        subtitle: (i) => `${i.total} ${i.currency} cash in hand · ${i.count} orders`,
+        actions: [
+          {
+            ...reject(['delivery_cash.mark_received'], () => '/admin/delivery-cash/handovers', 'reason'),
+            label: 'Mark cash received',
+            extra: (i) => ({ promoter_id: i.promoter_id, courier_id: i.courier_id, amount: i.total }),
+          },
+        ],
+      },
+      {
         label: 'Native place suggestions',
         view: ['native_place.view_pending'],
         path: '/admin/native-place-suggestions/pending',
@@ -9041,7 +9057,7 @@ function permissionChecker(user) {
 function adminRequest(action, item, note) {
   const path = action.path(item);
   if (action.body === 'note' && action.encoding === 'form') return api(action.method, path, { form: formOf({ [action.field]: note }) });
-  if (action.body === 'note') return api(action.method, path, { json: { [action.field]: note } });
+  if (action.body === 'note') return api(action.method, path, { json: { ...(action.extra ? action.extra(item) : {}), [action.field]: note } });
   if (action.body === 'form') return api(action.method, path, { form: new FormData() });
   if (action.body === 'json') return api(action.method, path, { json: action.json(item) });
   return api(action.method, path);

@@ -315,24 +315,25 @@ always run it after migrating. Seeded users all use the password
 `Password123!`, e.g. `dev@nativelife.com` for the Super Admin role.
 
 The seeder also deletes the retired `deal_accepting_roles` and
-`deal_acceptance_timeout_hours` setting rows if they exist. Only a verified
-Promoter can accept a deal.
-
-Delivery timing settings (also editable under `/api/v1/admin/settings`; if a row
-is missing the default is used):
-
-- `delivery_response_minutes` — how long the deal's own promoter has to answer
-  a delivery request (default `30`, allowed 1–1440). If they reject it or the
-  time runs out, the request opens to the other promoters serving that area.
-- `delivery_claim_minutes` — how long the other promoters have to claim an
-  opened request, first to accept wins (default `60`, allowed 1–1440). After
-  that the request expires and the customer is notified.
+`deal_acceptance_timeout_hours` settings. Only verified Promoters accept deals,
+and the publication settings control how long they have to answer.
 
 Expired deals are enforced at request time; to also mark them expired and notify
 creators without waiting for traffic, schedule this (e.g. hourly cron):
 
 ```powershell
 python -m scripts.expire_deals
+```
+
+### Scheduled jobs
+
+Run this every minute on each server, so a request nobody answers moves on, a
+route's run is offered to Delivery Partners before its start time, and a
+Delivery Partner whose location stopped updating goes offline
+(Laravel's scheduler, as one cron line):
+
+```
+* * * * * cd /path/to/native-life-api && .venv/bin/python -m scripts.process_offer_timeouts
 ```
 
 ### Reset local database

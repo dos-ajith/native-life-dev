@@ -73,10 +73,18 @@ class InstantDeliverySearch:
         ranked = self._ranking.rank(distances, self._cancellation_histories(distances.keys()))
         return [candidate.id for candidate in ranked]
 
+    def can_offer_to(self, order: Order, partner_id: UUID) -> bool:
+        pickup = self.pickup_for(order)
+        if pickup is None or partner_id in self._involved_user_ids(order):
+            return False
+        return partner_id in self._eligibility.instant_distances_km(
+            pickup.latitude, pickup.longitude
+        )
+
     def window(self) -> timedelta:
         return timedelta(minutes=self._settings.current().offer_timeout_minutes)
 
-    def start_for_order(self, order: Order, actor: User) -> None:
+    def start_for_order(self, order: Order, actor: User | None) -> None:
         if order.delivery_option != DeliveryOption.INSTANT:
             return
         request = self._requests.latest_for_order(order.id)
@@ -133,7 +141,7 @@ class InstantDeliverySearch:
         self._notifications.notify_delivery(
             order.customer_id,
             None,
-            NotificationType.DELIVERY_EXPIRED,
+            NotificationType.DELIVERY_WAITING_FOR_PARTNER,
             request.id,
             order.order_number,
         )

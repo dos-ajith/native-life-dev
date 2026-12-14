@@ -118,6 +118,7 @@ keeps full access even if a new permission is added before the seeder runs.
 | `role_upgrade_request.approve` | ✓ |  |  |  |  |  |  |
 | `role_upgrade_request.reject` | ✓ |  |  |  |  |  |  |
 | `delivery_partner.review` | ✓ | ✓ |  |  |  |  |  |
+| `delivery_cash.mark_received` | ✓ |  |  |  |  |  |  |
 | `role_management.view` | ✓ | ✓ |  |  |  |  |  |
 | `role_management.upgrade` | ✓ | ✓ |  |  |  |  |  |
 | `role_management.downgrade` | ✓ | ✓ |  |  |  |  |  |
@@ -179,6 +180,11 @@ upgrade one to a verified role, or downgrade back to Individual User. The four
 - The same permission and village scope let them list route runs whose Promoter
   has not received the run's cash and finish such a run with a reason
   (`/admin/delivery-route-runs`).
+- `delivery_cash.mark_received` lets an admin list a Delivery Partner's
+  unreceived COD cash per Promoter and mark it received on the Promoter's
+  behalf with a reason (`/admin/delivery-cash`). It uses the same village
+  scope. No role but Super Admin has it by default; Super Admin grants it to a
+  role such as Native Admin with `PUT /admin/roles/update/{role_id}/permissions`.
 - Courier endpoints need the approved role. Promoters no longer add delivery
   team accounts; the `delivery_team.*` permissions were removed in DP-18.
 

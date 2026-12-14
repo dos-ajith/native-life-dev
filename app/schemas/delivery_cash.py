@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.core.messages import DeliveryRequestMessages
 from app.schemas.base import BaseReadSchema
 from app.schemas.date_range import DateRange
+from app.schemas.route_run_admin import OverrideReason
 
 
 class CashCollectedQuery(BaseModel):
@@ -93,6 +94,21 @@ class CashHandoverListQuery(CashHandoverDateQuery):
     courier_id: UUID | None = None
 
 
+class AdminCashHandoverCreate(CashHandoverCreate):
+    promoter_id: UUID
+    reason: OverrideReason
+
+
+class CashInHandPairRead(BaseModel):
+    promoter_id: UUID
+    promoter_name: str | None
+    courier_id: UUID
+    courier_name: str | None
+    total: Decimal
+    currency: str
+    count: int
+
+
 class CashHandoverRead(BaseReadSchema):
     id: UUID
     promoter_id: UUID | None
@@ -102,3 +118,5 @@ class CashHandoverRead(BaseReadSchema):
     currency: str
     collection_count: int
     received_at: datetime
+    recorded_by_id: UUID | None = None
+    record_reason: str | None = None

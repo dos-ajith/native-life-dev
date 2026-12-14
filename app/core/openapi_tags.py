@@ -78,6 +78,7 @@ class ApiTag:
     ADMIN_ROLE_UPGRADE_REVIEW = "2.3 Reviews & Approvals · Role Upgrade Requests"
     ADMIN_DELIVERY_VEHICLE_REVIEW = "2.3 Reviews & Approvals · Delivery Partner Vehicles"
     ADMIN_ROUTE_RUNS_AWAITING_CASH = "2.3 Reviews & Approvals · Route Runs Awaiting Cash"
+    ADMIN_DELIVERY_CASH = "2.3 Reviews & Approvals · Delivery Cash Received"
     ADMIN_NATIVE_PLACE_REVIEW = "2.3 Reviews & Approvals · Native Place Review"
     ADMIN_COMMUNITY_REVIEW = "2.3 Reviews & Approvals · Community Review"
     ADMIN_CATEGORY_REVIEW = "2.3 Reviews & Approvals · Category Review"

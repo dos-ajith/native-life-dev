@@ -63,6 +63,7 @@ class NotificationType(enum.StrEnum):
     DELIVERY_ACCEPTED = "delivery_accepted"
     DELIVERY_REJECTED = "delivery_rejected"
     DELIVERY_EXPIRED = "delivery_expired"
+    DELIVERY_WAITING_FOR_PARTNER = "delivery_waiting_for_partner"
     DELIVERY_STARTED = "delivery_started"
     DELIVERY_DELIVERED = "delivery_delivered"
     DELIVERY_ATTEMPT_FAILED = "delivery_attempt_failed"

@@ -20037,6 +20037,67 @@
               ]
             },
             {
+              "name": "Delivery Cash Received",
+              "item": [
+                {
+                  "name": "List cash waiting for the Promoter's receipt",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-cash/owed",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-cash",
+                        "owed"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Mark cash as received for the Promoter",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"promoter_id\": \"\",\n  \"courier_id\": \"\",\n  \"amount\": \"1200.00\",\n  \"reason\": \"Promoter confirmed receipt by phone\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-cash/handovers",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-cash",
+                        "handovers"
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
               "name": "Native Place Review",
               "item": [
                 {

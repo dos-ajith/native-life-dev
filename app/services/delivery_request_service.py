@@ -132,12 +132,16 @@ class DeliveryRequestService:
         self._db.commit()
         self._log_requested(request, order, actor)
 
-    def announce(self, request: DeliveryRequest | None, order: Order, actor: User) -> None:
+    def announce(
+        self, request: DeliveryRequest | None, order: Order, actor: User | None
+    ) -> None:
         if request is None:
             return
         self._log_requested(request, order, actor)
 
-    def _log_requested(self, request: DeliveryRequest, order: Order, actor: User) -> None:
+    def _log_requested(
+        self, request: DeliveryRequest, order: Order, actor: User | None
+    ) -> None:
         self._activity_logs.log(
             actor=actor,
             action=ActivityAction.DELIVERY_REQUESTED,
@@ -231,7 +235,7 @@ class DeliveryRequestService:
         ):
             raise BusinessRuleError(DeliveryRequestMessages.ORDER_CLOSED)
         if previous.option == DeliveryOption.INSTANT:
-            return self._search_again(order, previous, actor)
+            return self.search_again(order, previous, actor)
         plan = self._plans.plan(
             previous.option,
             DeliveryTarget.from_order(order),
@@ -265,8 +269,8 @@ class DeliveryRequestService:
             updated_at=availability.location_updated_at,
         )
 
-    def _search_again(
-        self, order: Order, previous: DeliveryRequest, actor: User
+    def search_again(
+        self, order: Order, previous: DeliveryRequest, actor: User | None
     ) -> DeliveryRequestRead:
         now = deal_clock_now()
         plan = DeliveryPlan(

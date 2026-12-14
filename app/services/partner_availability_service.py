@@ -21,6 +21,7 @@ from app.schemas.partner_availability import GoOnline, PartnerAvailabilityRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.delivery_partner_settings_service import DeliveryPartnerSettingsService
 from app.services.delivery_vehicle_service import DeliveryVehicleService
+from app.services.instant_delivery_retry import InstantDeliveryRetry
 from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "partner_availability"
@@ -28,6 +29,7 @@ ENTITY_TYPE = "partner_availability"
 
 class PartnerAvailabilityService:
     def __init__(self, db: Session, settings: Settings | None = None) -> None:
+        self._db = db
         self._settings = settings or get_settings()
         self._availability = PartnerAvailabilityRepository(db)
         self._partner_settings = DeliveryPartnerSettingsService(db)
@@ -58,6 +60,7 @@ class PartnerAvailabilityService:
             actor.id,
             {"vehicle_id": str(vehicle.id)},
         )
+        InstantDeliveryRetry(self._db).offer_waiting_to(actor)
         return self.status(actor)
 
     def go_offline(self, actor: User) -> PartnerAvailabilityRead:

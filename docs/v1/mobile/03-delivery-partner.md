@@ -650,3 +650,26 @@ None new.
 | Promoter menus | remove "My delivery team", "Team vehicles" and courier pay screens |
 | Partner profile | stop reading `promoter` and `courier_pay_per_delivery`. There is no per-delivery pay rate any more: pay is per km (DP-16), and each job's pay is the `net_amount` of its `GET /me/earnings` item. Keep `GET /me/earnings/summary` for earnings totals; the balance card (dues, net, pay or next payout) uses `GET /me/courier/statement` (DP-17) |
 | Buyer route options | stop reading `vehicle_type` and `vehicle_name` |
+
+## DP-19: Offer again when a partner comes online
+
+Base `/api/v1`, Bearer token. No new endpoints or fields.
+
+### What changes
+
+- When no Delivery Partner is left in an instant search (nobody online, or everyone declined or let the offer time out), the delivery still ends as `expired`, but the buyer now gets `delivery_waiting_for_partner` instead of `delivery_expired` (entity `delivery_request`, metadata `order_number`).
+- If a partner goes online the same day (`PUT /me/courier/availability`) and can take it (pickup within their service radius, free, under the cash limit, not the buyer or seller, not already offered that request), the backend searches again by itself. The order gets a new delivery request with status `requested`, and the offer reaches a partner as a normal `delivery_offered`.
+- Searches that expired before today, and orders switched to self pickup or cancelled, are not searched again. The buyer's choices from DP-8 (request again, self pickup, cancel) still work while the status is `expired`.
+
+### Errors
+
+None new.
+
+### What the backend needs from the app
+
+| When | Do |
+|---|---|
+| Buyer gets `delivery_waiting_for_partner` | show "Waiting for a Delivery Partner. We'll offer it again today when one comes online", keep the DP-8 choices, and refresh `GET /me/orders/{order_id}/delivery` |
+| Buyer order delivery is `expired` | use the same waiting text instead of "nobody accepted" |
+| Buyer order delivery goes back to `requested` | show "Looking for a Delivery Partner" again; hide the DP-8 choices |
+| Partner taps Go online | nothing new to send; refresh `GET /me/courier/offers` on `delivery_offered` as before |

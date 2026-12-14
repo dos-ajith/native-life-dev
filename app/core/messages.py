@@ -658,6 +658,8 @@ class DeliveryRequestMessages:
     CASH_HANDOVER_RECORDED = "Cash received from the courier"
     CASH_HANDOVERS_RETRIEVED = "Cash handovers retrieved"
     NO_CASH_IN_HAND = "This courier has no cash to hand over"
+    CASH_OWED_RETRIEVED = "Cash waiting for the Promoter's receipt retrieved"
+    CASH_MARKED_RECEIVED = "Cash marked as received for the Promoter"
     CASH_AMOUNT_CHANGED = (
         "The courier's cash in hand has changed; refresh and confirm the new total"
     )
@@ -1009,6 +1011,10 @@ class NotificationMessages:
     DELIVERY_EXPIRED = (
         "Nobody accepted the delivery of your order {order_number} in time. "
         "Please request the delivery again."
+    )
+    DELIVERY_WAITING_FOR_PARTNER = (
+        "Your order {order_number} is waiting for a Delivery Partner. We'll offer it again "
+        "today when one comes online, or you can collect it yourself or cancel."
     )
     LOST_FOUND_NEARBY = "{actor} reported a {item_kind} item near you: '{item_title}'"
     LOST_FOUND_RESOLVED = "Your {item_kind} report '{item_title}' was marked as resolved by {actor}"
