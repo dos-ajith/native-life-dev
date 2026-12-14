@@ -96,6 +96,8 @@ class OrderRead(BaseReadSchema):
     pickup_awaiting: bool = False
     pickup_locked: bool = False
     pickup_attempts_left: int | None = None
+    handover_otp: str | None = None
+    handover_otp_expires_at: datetime | None = None
     order_number: str
     order_type: OrderType
     deal_id: UUID | None
