@@ -69,13 +69,12 @@ class OrderItemRead(BaseModel):
     product_name: str
     unit_price: Decimal
     quantity: int
-    sets: int | None
     line_total: Decimal
     tax_percent: Decimal
     tax_amount: Decimal
 
     @classmethod
-    def from_item(cls, item: "OrderItem", sets: int | None) -> "OrderItemRead":
+    def from_item(cls, item: "OrderItem") -> "OrderItemRead":
         return cls(
             id=item.id,
             deal_item_id=item.deal_item_id,
@@ -83,7 +82,6 @@ class OrderItemRead(BaseModel):
             product_name=item.product_name,
             unit_price=item.unit_price,
             quantity=item.quantity,
-            sets=sets,
             line_total=item.line_total,
             tax_percent=item.tax_percent,
             tax_amount=item.tax_amount,
@@ -209,7 +207,7 @@ class OrderRead(OrderHandoverRead):
             gateway_charge_percent=order.gateway_charge_percent,
             cancellation_reason=order.cancellation_reason,
             cancelled_at=order.cancelled_at,
-            items=[OrderItemRead.from_item(item, order.deal_sets) for item in order.items],
+            items=[OrderItemRead.from_item(item) for item in order.items],
             payment=(
                 OrderPaymentRead.model_validate(order.payment)
                 if order.payment is not None
@@ -247,7 +245,7 @@ class HostedOrderRead(OrderHandoverRead):
             currency=order.currency,
             total_amount=order.total_amount,
             cancellation_reason=order.cancellation_reason,
-            items=[OrderItemRead.from_item(item, order.deal_sets) for item in order.items],
+            items=[OrderItemRead.from_item(item) for item in order.items],
             created_at=order.created_at,
         )
 
@@ -298,6 +296,6 @@ class RepresentedOrderRead(OrderCollectionRead):
             pickup_longitude=pickup.hub_longitude if pickup else None,
             currency=order.currency,
             total_amount=order.total_amount,
-            items=[OrderItemRead.from_item(item, order.deal_sets) for item in order.items],
+            items=[OrderItemRead.from_item(item) for item in order.items],
             created_at=order.created_at,
         )

@@ -2983,7 +2983,7 @@ function lostFoundImagesScreen(item) {
 
 const POST_TEXT_LIMIT = 500;
 const POST_MAX_IMAGES = 5;
-const DEAL_SOLD_AS_SET = 'all_together';
+const DEAL_MAX_IMAGES = 4;
 const DEAL_CATEGORY_SLUG = 'deals';
 const PERCENT = 100;
 const DEAL_STATUS_CHIPS = [
@@ -3212,18 +3212,11 @@ function deliveryOptionPicker(selected) {
   return { el, values };
 }
 
-function purchaseModePicker(selected) {
-  return h('select', {},
-    h('option', { value: 'individual', textContent: 'Item by item' }),
-    h('option', { value: DEAL_SOLD_AS_SET, textContent: 'All together, as one set (needs 2 items)', selected: selected === DEAL_SOLD_AS_SET }));
-}
-
 function dealItemRow(state, onRemove) {
   const productMode = Boolean(state.businessId);
   const nameInput = h('input', { type: 'text', placeholder: 'Item name' });
   const unitInput = h('input', { type: 'text', placeholder: 'Unit (kg, pack…)' });
   const quantityInput = h('input', { type: 'number', min: '1', placeholder: 'Quantity' });
-  const minimumInput = h('input', { type: 'number', min: '1', placeholder: 'Minimum per buyer (1)' });
   const originalInput = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Original price (optional)' });
   const dealInput = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Deal price' });
   const discount = h('span', { className: 'meta', textContent: 'Discount 0%' });
@@ -3243,19 +3236,23 @@ function dealItemRow(state, onRemove) {
   };
   originalInput.oninput = updateDiscount;
   dealInput.oninput = updateDiscount;
+  const descriptionInput = h('input', { type: 'text', placeholder: 'Item description (optional)' });
+  const photoInput = h('input', { type: 'file', accept: 'image/*' });
   const remove = h('button', { type: 'button', textContent: 'Remove item', onclick: onRemove });
   const layout = productMode
     ? [productSelect, h('div', { className: 'row' }, quantityInput, dealInput)]
     : [nameInput, h('div', { className: 'row' }, unitInput, quantityInput), h('div', { className: 'row' }, originalInput, dealInput), discount];
-  const el = h('div', { className: 'card stack' }, ...layout, minimumInput, remove);
+  const el = h('div', { className: 'card stack' }, ...layout, descriptionInput, h('label', { textContent: 'Item photo (optional)' }), photoInput, remove);
+  const photo = () => photoInput.files[0];
   const read = () => {
-    const item = { quantity: Number(quantityInput.value), min_quantity: Number(minimumInput.value) || 1, deal_price: dealInput.value };
+    const item = { quantity: Number(quantityInput.value), deal_price: dealInput.value };
+    if (descriptionInput.value.trim()) item.description = descriptionInput.value.trim();
     if (productMode) return { ...item, product_id: productSelect.value };
     const manualItem = { ...item, name: nameInput.value, unit: unitInput.value };
     if (originalInput.value !== '') manualItem.original_price = originalInput.value;
     return manualItem;
   };
-  return { el, read };
+  return { el, read, photo };
 }
 
 function promotableLabel(business) {
@@ -3266,8 +3263,7 @@ function promotableLabel(business) {
 
 function dealCreateScreen() {
   const state = { businessId: '', isMine: true };
-  const images = h('input', { type: 'file', accept: 'image/*' });
-  const purchaseMode = purchaseModePicker();
+  const images = h('input', { type: 'file', multiple: true, accept: 'image/*' });
   const title = h('input', { type: 'text', placeholder: 'eg. fresh vegetable bulk deal' });
   const category = h('select', {}, h('option', { value: '', textContent: 'Loading…' }));
   loadAllOptions(`/categories?parent_slug=${DEAL_CATEGORY_SLUG}`).then(async (children) => {
@@ -3332,14 +3328,13 @@ function dealCreateScreen() {
   const error = h('div', { className: 'err' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Publish Deal' });
   const el = h('form', { className: 'stack' },
-    h('label', { textContent: 'Cover photo *' }), images,
+    h('label', { textContent: `Cover images (up to ${DEAL_MAX_IMAGES}) — the first one is the thumbnail` }), images,
     h('label', { textContent: 'Deal title *' }), title,
     h('label', { textContent: 'Category *' }), category,
     h('label', { textContent: 'Description' }), description,
     sellAs, businessBox,
     h('label', { textContent: 'Items & prices *' }), itemsBox,
     h('button', { type: 'button', textContent: '+ Add item', onclick: addRow }),
-    h('label', { textContent: 'How it is sold' }), purchaseMode,
     h('label', { textContent: 'Target & progress' }), minJoiners,
     h('label', { textContent: 'Start date & time *' }), startsAt,
     h('label', { textContent: 'End date & time *' }), validUntil,
@@ -3352,6 +3347,10 @@ function dealCreateScreen() {
   el.onsubmit = async (event) => {
     event.preventDefault();
     error.textContent = '';
+    if (images.files.length > DEAL_MAX_IMAGES) {
+      error.textContent = `You can add up to ${DEAL_MAX_IMAGES} photos.`;
+      return;
+    }
     if (!startsAt.value || !validUntil.value) {
       error.textContent = 'Choose a start and an end date.';
       return;
@@ -3370,6 +3369,11 @@ function dealCreateScreen() {
       return;
     }
     button.disabled = true;
+    const itemPhotos = [];
+    const items = rows.map((row) => {
+      const photo = row.photo();
+      return photo ? { ...row.read(), image_index: itemPhotos.push(photo) - 1 } : row.read();
+    });
     const body = formOf({
       name: title.value,
       category_id: category.value,
@@ -3382,10 +3386,10 @@ function dealCreateScreen() {
       pickup_latitude: pin.latitude.value,
       pickup_longitude: pin.longitude.value,
       delivery_details: delivery.value,
-      purchase_mode: purchaseMode.value,
-      items: JSON.stringify(rows.map((r) => r.read())),
+      items: JSON.stringify(items),
     });
     [...images.files].forEach((file) => body.append('images', file));
+    itemPhotos.forEach((file) => body.append('item_images', file));
     deliveryOptions.forEach((option) => body.append('delivery_options', option));
     const created = await api('POST', '/deals', { form: body });
     if (!created.ok) {
@@ -3432,10 +3436,18 @@ function dateTimeLocalValue(text) {
   return `${year}-${month}-${day}T${String(hours24).padStart(2, '0')}:${minute}`;
 }
 
-function setPriceLine(deal) {
-  if (deal.purchase_mode !== DEAL_SOLD_AS_SET) return '';
-  const was = deal.set_original_price ? ` (was ${deal.set_original_price})` : '';
-  return h('div', { className: 'meta', textContent: `Sold as a set: ${deal.set_price ?? 'price missing'}${was} per set` });
+function dealItemDetails(item) {
+  const photo = item.image_url ? privateImage(item.image_url) : '';
+  if (photo) photo.className = 'thumb fit';
+  const unit = item.unit ? ` ${item.unit}` : '';
+  const was = item.original_price ? ` (was ${item.original_price}${item.discount_percent != null ? `, ${item.discount_percent}% off` : ''})` : '';
+  return h('div', { className: 'row' },
+    photo,
+    h('div', {},
+      h('strong', { textContent: item.name }),
+      item.description ? h('div', { textContent: item.description }) : '',
+      h('div', { className: 'meta', textContent: `${item.deal_price ?? 'No price'}${item.unit ? ` / ${item.unit}` : ''}${was}` }),
+      item.quantity != null ? h('div', { className: 'meta', textContent: `${item.remaining_quantity} of ${item.quantity}${unit} left` }) : ''));
 }
 
 async function dealPreviewScreen(dealId) {
@@ -3456,11 +3468,7 @@ async function dealPreviewScreen(dealId) {
     line(`By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''}`),
     participationLine(deal),
     deal.description ? h('div', { textContent: deal.description }) : '',
-    setPriceLine(deal),
-    h('div', { style: 'margin-top:8px' }, deal.items.map((item) => h('div', { className: 'row' },
-      item.image_url ? privateImage(item.image_url) : '',
-      h('span', { textContent: `${item.name}${item.unit ? ` (${item.unit})` : ''}${item.quantity ? ` × ${item.quantity}` : ''} · minimum ${item.min_quantity}` }),
-      h('span', { className: 'meta', textContent: `${item.deal_price ?? ''}${item.original_price ? ` (was ${item.original_price}${item.discount_percent != null ? `, ${item.discount_percent}% off` : ''})` : ''}` })))),
+    h('div', { style: 'margin-top:8px' }, deal.items.map(dealItemDetails)),
     line(`${deal.joined_count}${deal.min_joiners ? ` / ${deal.min_joiners}` : ''} joined`),
     line(`Starts ${formatDate(deal.starts_at)} · valid until ${formatDate(deal.valid_until)}`),
     deal.pickup_location ? line(`Pickup: ${deal.pickup_location}`) : '',
@@ -3473,6 +3481,8 @@ async function dealPreviewScreen(dealId) {
 function dealItemEditor(deal, item, reload) {
   const message = h('div', { className: 'err' });
   const name = h('input', { type: 'text', value: item.name, disabled: Boolean(item.product_id) });
+  const description = h('input', { type: 'text', placeholder: 'Item description (optional)', value: item.description ?? '' });
+  const photoInput = h('input', { type: 'file', accept: 'image/*' });
   const unit = h('input', { type: 'text', placeholder: 'Unit', value: item.unit ?? '' });
   const quantity = h('input', { type: 'number', min: '1', placeholder: 'Quantity', value: item.quantity ?? '' });
   const original = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Original price', value: item.original_price ?? '' });
@@ -3483,29 +3493,25 @@ function dealItemEditor(deal, item, reload) {
     if (res.ok) reload(res.data);
     else message.textContent = errorText(res);
   };
-  const minimum = h('input', { type: 'number', min: '1', placeholder: 'Minimum', value: item.min_quantity });
-  const photo = h('input', { type: 'file', accept: 'image/*' });
-  photo.onchange = () => {
-    const body = formOf({});
-    body.append('file', photo.files[0]);
-    return run(() => api('POST', `/deals/${deal.id}/items/${item.id}/image`, { form: body }));
-  };
   const save = () => {
-    const json = { quantity: Number(quantity.value) || null, min_quantity: Number(minimum.value) || 1, deal_price: price.value };
+    const json = { description: description.value.trim() || null, quantity: Number(quantity.value) || null, deal_price: price.value };
     if (!item.product_id) Object.assign(json, { name: name.value, unit: unit.value || null, original_price: original.value || null });
     return run(() => api('PATCH', `/deals/${deal.id}/items/${item.id}`, { json }));
   };
+  const photoPath = `/deals/${deal.id}/items/${item.id}/image`;
+  photoInput.onchange = () => run(() => api('POST', photoPath, { form: formOf({ file: photoInput.files[0] }) }));
+  const photo = item.image_url ? privateImage(item.image_url) : '';
+  if (photo) photo.className = 'thumb fit';
   return h('div', { className: 'card stack' },
-    name,
+    photo,
+    h('label', { textContent: item.image_url ? 'Replace item photo' : 'Add item photo' }), photoInput,
+    item.image_url ? h('button', { type: 'button', textContent: 'Remove item photo', onclick: () => run(() => api('DELETE', photoPath)) }) : '',
+    name, description,
     item.product_id ? '' : h('div', { className: 'row' }, unit, quantity),
     item.product_id ? quantity : '',
     item.product_id ? '' : h('div', { className: 'row' }, original, price),
     item.product_id ? price : '',
-    h('label', { textContent: 'Minimum per buyer' }), minimum,
-    item.image_url ? privateImage(item.image_url) : '',
-    h('label', { textContent: item.image_url ? 'Replace item photo' : 'Add item photo' }), photo,
     h('div', { className: 'row wrap' },
-      item.image_url ? h('button', { type: 'button', textContent: 'Remove item photo', onclick: () => run(() => api('DELETE', `/deals/${deal.id}/items/${item.id}/image`)) }) : '',
       h('button', { type: 'button', textContent: 'Save item', onclick: save }),
       h('button', { type: 'button', textContent: 'Remove item', onclick: () => run(() => api('DELETE', `/deals/${deal.id}/items/${item.id}`)) })),
     message);
@@ -3534,7 +3540,6 @@ async function dealEditScreen(dealId) {
   const delivery = h('input', { type: 'text', placeholder: 'Delivery details', value: deal.delivery_details ?? '' });
   const pin = pickupPin(deal);
   const deliveryPicker = deliveryOptionPicker(deal.delivery_options);
-  const purchaseMode = purchaseModePicker(deal.purchase_mode);
   const error = h('div', { className: 'err' });
   const ok = h('div', { className: 'ok' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Save changes' });
@@ -3546,7 +3551,6 @@ async function dealEditScreen(dealId) {
     h('label', { textContent: 'Start date & time' }), startsAt,
     h('label', { textContent: 'End date & time' }), validUntil,
     h('label', { textContent: 'Delivery options offered *' }), deliveryPicker.el,
-    h('label', { textContent: 'How it is sold' }), purchaseMode,
     h('label', { textContent: 'Pickup / delivery details (at least one)' }), pickup, delivery,
     pin.el,
     button, error, ok);
@@ -3568,7 +3572,6 @@ async function dealEditScreen(dealId) {
         pickup_longitude: pin.longitude.value ? Number(pin.longitude.value) : null,
         delivery_details: delivery.value || null,
         delivery_options: deliveryPicker.values(),
-        purchase_mode: purchaseMode.value,
       },
     });
     button.disabled = false;
@@ -3580,7 +3583,6 @@ async function dealEditScreen(dealId) {
   };
   const itemsBox = h('div', {});
   const drawItems = (current) => {
-    purchaseMode.value = current.purchase_mode;
     itemsBox.replaceChildren(...current.items.map((item) => dealItemEditor(current, item, drawItems)));
     if (!current.items.length) itemsBox.append(h('div', { className: 'hint', textContent: 'No items. A deal needs at least one item to be submitted.' }));
   };
@@ -3616,8 +3618,8 @@ async function dealEditScreen(dealId) {
     addPhoto.value = '';
   };
   drawPhotos(deal);
-  content.append(form, h('h3', { textContent: 'Cover photo', style: 'margin:16px 0 0' }), photosBox,
-    h('label', { textContent: 'Choose a cover photo (replaces the current one)' }), addPhoto, photoMessage,
+  content.append(form, h('h3', { textContent: 'Photos', style: 'margin:16px 0 0' }), photosBox,
+    h('label', { textContent: 'Add a photo' }), addPhoto, photoMessage,
     h('h3', { textContent: 'Items', style: 'margin:16px 0 0' }), itemsBox,
     h('div', { className: 'hint', textContent: 'Only drafts can be edited. The business cannot be changed here.' }),
     linkButton('Back to My deals', myDealsScreen));
@@ -4039,8 +4041,7 @@ function newMap(container) {
 
 function quantityPicker(item) {
   const remaining = item.remaining_quantity;
-  const minimum = item.min_quantity ?? 1;
-  const input = h('input', { type: 'number', min: String(minimum), value: String(minimum), style: 'width:72px' });
+  const input = h('input', { type: 'number', min: '1', value: '1', style: 'width:72px' });
   if (remaining != null) input.max = String(remaining);
   const all = h('button', {
     type: 'button',
@@ -4049,26 +4050,7 @@ function quantityPicker(item) {
     onclick: () => { input.value = String(remaining); },
   });
   const left = remaining != null ? h('span', { className: 'meta', textContent: `${remaining} of ${item.quantity} left` }) : '';
-  return { el: h('div', { className: 'row wrap' }, input, all, left), read: () => Number(input.value) || minimum };
-}
-
-function setsPicker(sets, label, save) {
-  const input = h('input', { type: 'number', min: '1', value: String(sets), style: 'width:72px' });
-  return h('div', { className: 'row wrap' }, input, h('span', { textContent: 'sets' }),
-    h('button', { className: 'fit', type: 'button', textContent: label, onclick: () => save(Number(input.value) || 1) }));
-}
-
-function cartSetLines(deal, reload) {
-  const message = h('div', { className: 'err' });
-  const save = async (sets) => {
-    const res = await api('PATCH', `/me/cart/deals/${deal.deal_id}`, { json: { sets } });
-    if (res.ok) reload();
-    else message.textContent = errorText(res);
-  };
-  return h('div', { className: 'stack' },
-    deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} × ${item.quantity}${item.unit ? ` ${item.unit}` : ''} = ${item.line_total}` })),
-    setsPicker(deal.sets, 'Update sets', save),
-    message);
+  return { el: h('div', { className: 'row wrap' }, input, all, left), read: () => Number(input.value) || 1 };
 }
 
 function cartLine(item, reload) {
@@ -4159,7 +4141,7 @@ function cartScreen() {
     res.data.deals.forEach((deal) => content.append(h('div', { className: 'card stack' },
       h('strong', { textContent: deal.deal_name }),
       deal.business_name ? h('div', { className: 'meta', textContent: deal.business_name }) : '',
-      deal.purchase_mode === DEAL_SOLD_AS_SET ? cartSetLines(deal, load) : deal.items.map((item) => cartLine(item, load)),
+      deal.items.map((item) => cartLine(item, load)),
       h('div', { className: 'meta', style: 'font-weight:600', textContent: `Subtotal ${deal.subtotal}` }),
       h('div', { className: 'row wrap' },
         h('button', { className: 'primary', type: 'button', textContent: 'Continue to order', onclick: () => checkoutScreen(deal) }),
@@ -7407,26 +7389,10 @@ function dealCard(deal) {
   const card = h('div', {});
   const draw = (current) => {
     const message = h('div', { className: 'ok' });
-    const addSets = async (sets) => {
-      const res = await api('POST', '/me/cart/deals', { json: { deal_id: current.id, sets } });
-      message.className = res.ok ? 'ok' : 'err';
-      if (!res.ok) {
-        message.textContent = errorText(res);
-        return;
-      }
-      message.replaceChildren(
-        h('div', { textContent: `${sets} × ${current.name} in your cart.` }),
-        h('button', { className: 'primary', type: 'button', textContent: 'Go to cart', onclick: cartScreen }));
-    };
-    const setItems = () => [
-      setPriceLine(current),
-      ...current.items.map((item) => h('div', { className: 'meta', textContent: `${item.name}: ${item.min_quantity}${item.unit ? ` ${item.unit}` : ''} in each set` })),
-      setsPicker(1, 'Add the whole deal', addSets),
-    ];
-    const items = current.purchase_mode === DEAL_SOLD_AS_SET ? setItems() : current.items.map((item) => {
+    const items = current.items.map((item) => {
       const picker = quantityPicker(item);
       return h('div', { className: 'stack', style: 'margin-top:6px' },
-        h('div', { textContent: `${item.name}${item.unit ? ` (${item.unit})` : ''} — ${item.deal_price ?? ''}${item.original_price ? ` (was ${item.original_price})` : ''}` }),
+        dealItemDetails(item),
         h('div', { className: 'row wrap' }, picker.el,
           h('button', {
             className: 'fit',

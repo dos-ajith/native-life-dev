@@ -5,18 +5,16 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.messages import DealMessages
-from app.core.storage import delete_private_document
-from app.models.deal import Deal
+from app.core.storage import delete_private_document, save_deal_image
 from app.models.deal_image import DealImage
 from app.models.user import User
 from app.repositories.deal_repository import DealRepository
-from app.schemas.deal import DealRead
+from app.schemas.deal import MAX_DEAL_IMAGES, DealRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import DealAccessPolicy, get_deal
 from app.services.deal_expiry_service import DealExpiryService
-from app.services.deal_image_storage import delete_image_files, store_deal_cover
 from app.services.deal_service import DealService
 
 ENTITY_TYPE = "deal_image"
@@ -29,15 +27,6 @@ def _find_image(images: Iterable[DealImage], image_id: UUID) -> DealImage:
     return image
 
 
-def _retire_cover(deal: Deal, cover: DealImage) -> list[str]:
-    if any(item.image_id == cover.id for item in deal.items):
-        cover.is_thumbnail = False
-        cover.is_item_photo = True
-        return []
-    deal.images.remove(cover)
-    return [cover.storage_path]
-
-
 class DealImageService:
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -47,27 +36,38 @@ class DealImageService:
         self._expiry = DealExpiryService(db)
         self._activity_logs = ActivityLogService(db)
 
-    def set_cover(
-        self, deal_id: UUID, file: UploadFile, private_upload_dir: str, actor: User
+    def add(
+        self,
+        deal_id: UUID,
+        file: UploadFile,
+        is_thumbnail: bool,
+        private_upload_dir: str,
+        actor: User,
     ) -> DealRead:
         deal = self._deal_service.get_owned_draft(deal_id, actor)
-        cover = store_deal_cover(file, private_upload_dir)
-        storage_path = cover.storage_path
-        current = next((image for image in deal.images if image.is_thumbnail), None)
-        replaced_files: list[str] = []
+        if len(deal.images) >= MAX_DEAL_IMAGES:
+            raise BusinessRuleError(DealMessages.TOO_MANY_IMAGES.format(limit=MAX_DEAL_IMAGES))
+        storage_path, content_type, size_bytes = save_deal_image(file, private_upload_dir)
+        current_thumbnail = next((image for image in deal.images if image.is_thumbnail), None)
+        becomes_thumbnail = is_thumbnail or current_thumbnail is None
         try:
-            if current is not None:
-                cover.sort_order = current.sort_order
-                replaced_files = _retire_cover(deal, current)
+            if becomes_thumbnail and current_thumbnail is not None:
+                current_thumbnail.is_thumbnail = False
                 self._db.flush()
-            deal.images.append(cover)
+            image = DealImage(
+                storage_path=storage_path,
+                content_type=content_type,
+                file_size_bytes=size_bytes,
+                is_thumbnail=becomes_thumbnail,
+                sort_order=max((image.sort_order for image in deal.images), default=-1) + 1,
+            )
+            deal.images.append(image)
             saved = self._deals.save(deal)
         except Exception:
             self._db.rollback()
             delete_private_document(storage_path)
             raise
-        delete_image_files(replaced_files)
-        self._log(actor, ActivityAction.DEAL_IMAGE_ADDED, cover.id, deal.id)
+        self._log(actor, ActivityAction.DEAL_IMAGE_ADDED, image.id, deal.id)
         return DealRead.from_deal(saved, actor)
 
     def remove(self, deal_id: UUID, image_id: UUID, actor: User) -> DealRead:

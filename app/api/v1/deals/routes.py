@@ -8,7 +8,6 @@ from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep, Sett
 from app.api.v1.deals.permissions import DealCreateDep, DealUnpublishDep
 from app.core.messages import DealMessages
 from app.core.openapi_tags import ApiTag
-from app.models.deal import DealPurchaseMode
 from app.models.order import DeliveryOption
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.deal import (
@@ -52,8 +51,8 @@ def create_deal(
     pickup_latitude: Annotated[float | None, Form()] = None,
     pickup_longitude: Annotated[float | None, Form()] = None,
     delivery_details: Annotated[str | None, Form()] = None,
-    purchase_mode: Annotated[DealPurchaseMode, Form()] = DealPurchaseMode.INDIVIDUAL,
     images: Annotated[list[UploadFile] | None, File()] = None,
+    item_images: Annotated[list[UploadFile] | None, File()] = None,
 ) -> SuccessResponse[DealRead]:
     payload = DealCreate(
         name=name,
@@ -68,11 +67,10 @@ def create_deal(
         pickup_longitude=pickup_longitude,
         delivery_details=delivery_details,
         delivery_options=delivery_options,
-        purchase_mode=purchase_mode,
         items=parse_deal_items(items),
     )
     deal = DealService(db, registry).create(
-        payload, images or [], settings.private_upload_dir, current_user
+        payload, images or [], settings.private_upload_dir, current_user, item_images or []
     )
     return SuccessResponse(message=DealMessages.CREATED, data=deal)
 

@@ -11061,7 +11061,7 @@
                         "deals"
                       ]
                     },
-                    "description": "Multipart form. `items` is a JSON array. Without `business_id`, each item is manual: `name`, `unit`, `quantity`, `original_price`, `deal_price`. With `business_id` (your own business with a commerce plugin such as E-commerce enabled), every item must be a product: `{\"product_id\": \"{{product_id}}\", \"deal_price\": \"199.00\", \"quantity\": 100}`. Name, description, unit and original_price come from the product (original_price is its selling price), `deal_price` cannot exceed the selling price, `quantity` is how many units the deal offers, and a product can appear once. Placing an order takes stock from the product. A promoter (holds an accepting role such as promoter) may also pass the `business_id` of another user's active business whose owner has the same primary native village; pick one from List businesses I can create deals for. When the creator is a promoter, submitting publishes the deal straight away and the business owner is notified; the owner can then block it. `images` takes one cover photo (422 `deal_cover_limit` for more). Each item may carry `min_quantity` (default 1, not above `quantity`). `purchase_mode` is `individual` (default) or `all_together`, which sells every item as one set and needs at least 2 items.",
+                    "description": "Multipart form. `items` is a JSON array. Without `business_id`, each item is manual: `name`, `unit`, `quantity`, `original_price`, `deal_price`. With `business_id` (your own business with a commerce plugin such as E-commerce enabled), every item must be a product: `{\"product_id\": \"{{product_id}}\", \"deal_price\": \"199.00\", \"quantity\": 100}`. Name, description, unit and original_price come from the product (original_price is its selling price), `deal_price` cannot exceed the selling price, `quantity` is how many units the deal offers, and a product can appear once. Placing an order takes stock from the product. A promoter (holds an accepting role such as promoter) may also pass the `business_id` of another user's active business whose owner has the same primary native village; pick one from List businesses I can create deals for. When the creator is a promoter, submitting publishes the deal straight away and the business owner is notified; the owner can then block it. Each item can also have a `description`. To give an item its own photo, add the file under `item_images` and set the item's `image_index` to its position in `item_images` (0 is the first). Every file in `item_images` must be used by an item.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -11092,7 +11092,7 @@
                         },
                         {
                           "key": "items",
-                          "value": "[{\"name\": \"Tomato\", \"unit\": \"kg\", \"quantity\": 100, \"min_quantity\": 2, \"original_price\": \"250.00\", \"deal_price\": \"199.00\"}]",
+                          "value": "[{\"name\": \"Tomato\", \"description\": \"Freshly picked\", \"unit\": \"kg\", \"quantity\": 100, \"original_price\": \"250.00\", \"deal_price\": \"199.00\"}]",
                           "type": "text"
                         },
                         {
@@ -11156,15 +11156,22 @@
                           "description": "Your own business, or as a promoter a business owned by someone with the same primary native village."
                         },
                         {
-                          "key": "purchase_mode",
-                          "value": "individual",
-                          "type": "text",
-                          "description": "individual or all_together"
+                          "key": "images",
+                          "type": "file",
+                          "src": []
                         },
                         {
                           "key": "images",
                           "type": "file",
-                          "src": []
+                          "src": [],
+                          "disabled": true
+                        },
+                        {
+                          "key": "item_images",
+                          "type": "file",
+                          "src": [],
+                          "disabled": true,
+                          "description": "Item photos (JPEG, PNG or WebP, max 5MB each). Point an item at one with image_index."
                         }
                       ]
                     }
@@ -11325,7 +11332,7 @@
                         "{{deal_id}}"
                       ]
                     },
-                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list). Items and images are managed in their own folders. `purchase_mode` (`individual` or `all_together`) can be changed while the deal is a draft; later it is 409 `deal_purchase_mode_locked`.",
+                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list). Items and images are managed in their own folders.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"name\": \"Weekend combo (updated)\",\n  \"pickup_latitude\": 9.9816,\n  \"pickup_longitude\": 76.2999\n}"
@@ -11481,7 +11488,7 @@
                         "items"
                       ]
                     },
-                    "description": "Owner only, draft only. Deal without a business: manual item with `name` (required), `description`, `unit`, `quantity` (>0), `original_price`, `deal_price` (\u2264 original_price), `image_id` (an image of this deal). Deal with a business: send `product_id`, `deal_price` and `quantity` instead (name, unit and original_price come from the product; see Create deal). Returns the whole deal; saves the new item's id as `deal_item_id`. `min_quantity` (default 1) is the least a buyer can order.",
+                    "description": "Owner only, draft only. Deal without a business: manual item with `name` (required), `description`, `unit`, `quantity` (>0), `original_price`, `deal_price` (\u2264 original_price), `image_id` (an image of this deal). Deal with a business: send `product_id`, `deal_price` and `quantity` instead (name, unit and original_price come from the product; see Create deal). Returns the whole deal; saves the new item's id as `deal_item_id`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"name\": \"Dessert\",\n  \"original_price\": \"80.00\",\n  \"deal_price\": \"60.00\"\n}"
@@ -11527,7 +11534,7 @@
                         "{{deal_item_id}}"
                       ]
                     },
-                    "description": "Owner only, draft only. Send only changed fields; optional fields can be cleared with null. Prices are checked against the item's stored values. Product items only accept `description`, `quantity`, `min_quantity`, `deal_price` and `image_id`. `min_quantity` above `quantity` is 422 `deal_item_min_above_quantity`.",
+                    "description": "Owner only, draft only. Send only changed fields; optional fields can be cleared with null. Prices are checked against the item's stored values. Product items only accept `description`, `quantity`, `deal_price` and `image_id`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"quantity\": 1\n}"
@@ -11556,7 +11563,7 @@
                         "{{deal_item_id}}"
                       ]
                     },
-                    "description": "Owner only, draft only. An `all_together` deal left with one item becomes `individual`."
+                    "description": "Owner only, draft only."
                   }
                 },
                 {
@@ -11627,7 +11634,7 @@
               "name": "Deal Images",
               "item": [
                 {
-                  "name": "Set deal cover photo",
+                  "name": "Add deal image",
                   "request": {
                     "method": "POST",
                     "header": [
@@ -11647,7 +11654,7 @@
                         "images"
                       ]
                     },
-                    "description": "Owner only, draft only, multipart. `file` (JPEG, PNG or WebP, max 5MB) becomes the deal's cover and replaces the current one. Images are stored privately; use each image's `file_url`. Saves `deal_image_id`.",
+                    "description": "Owner only, draft only, multipart. `file` (JPEG, PNG or WebP, max 5MB, up to 6 per deal) and optional `is_thumbnail`. The first image becomes the thumbnail. Images are stored privately; use each image's `file_url`. Saves `deal_image_id`.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -11655,6 +11662,11 @@
                           "key": "file",
                           "type": "file",
                           "src": []
+                        },
+                        {
+                          "key": "is_thumbnail",
+                          "value": "true",
+                          "type": "text"
                         }
                       ]
                     }
@@ -11666,7 +11678,7 @@
                         "type": "text/javascript",
                         "exec": [
                           "const body = pm.response.json();",
-                          "const value = body && body.success ? body.data.images.find((image) => image.is_thumbnail).id : null;",
+                          "const value = body && body.success ? body.data.images[body.data.images.length - 1].id : null;",
                           "if (value) { pm.collectionVariables.set('deal_image_id', value); }"
                         ]
                       }
@@ -12291,7 +12303,7 @@
                         "orders"
                       ]
                     },
-                    "description": "Any signed-in user who has joined the published deal (see Participation). `address_id` (optional) is one of your saved delivery addresses; it is copied onto the order as `shipping_address`, together with its map pin (`shipping_latitude`, `shipping_longitude`, `shipping_village_id`), so later edits to the address don't change the order. `items` is a list of `{deal_item_id, quantity}` (each deal item once). Product stock is taken immediately and the order starts as `pending` with `order_type` `deal`. Fails if the deal is not published or running, the quantity exceeds what is left in the deal or in stock, or the deal price is above the product's current selling price. Saves `order_id`. `delivery_option` is required: `instant`, `route` or `self_pickup` (see Delivery > List deal delivery options). Instant and route need `address_id`; self_pickup ignores it. The order stores the option, the fee (`delivery_fee`, added to `total_amount`) and the deal's accepting promoter (`promoter_id`). For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found). For a deal with `purchase_mode` `all_together`, send `sets` (1 or more) instead of `items`: 422 `deal_all_together` otherwise, 409 `deal_out_of_stock` when an item runs short. An item below its `min_quantity` is 422 `deal_item_below_min`.",
+                    "description": "Any signed-in user who has joined the published deal (see Participation). `address_id` (optional) is one of your saved delivery addresses; it is copied onto the order as `shipping_address`, together with its map pin (`shipping_latitude`, `shipping_longitude`, `shipping_village_id`), so later edits to the address don't change the order. `items` is a list of `{deal_item_id, quantity}` (each deal item once). Product stock is taken immediately and the order starts as `pending` with `order_type` `deal`. Fails if the deal is not published or running, the quantity exceeds what is left in the deal or in stock, or the deal price is above the product's current selling price. Saves `order_id`. `delivery_option` is required: `instant`, `route` or `self_pickup` (see Delivery > List deal delivery options). Instant and route need `address_id`; self_pickup ignores it. The order stores the option, the fee (`delivery_fee`, added to `total_amount`) and the deal's accepting promoter (`promoter_id`). For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\",\n  \"items\": [\n    {\n      \"deal_item_id\": \"{{deal_item_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
@@ -12872,7 +12884,7 @@
                         "items"
                       ]
                     },
-                    "description": "Requires having joined the deal and the deal being open. Adding an item already in the cart increases its quantity. Saves `cart_item_id` from the first line. A total below the item's `min_quantity` is 422 `deal_item_below_min`; an item of an `all_together` deal is 422 `deal_all_together`.",
+                    "description": "Requires having joined the deal and the deal being open. Adding an item already in the cart increases its quantity. Saves `cart_item_id` from the first line.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"deal_item_id\": \"{{deal_item_id}}\",\n  \"quantity\": 2\n}"
@@ -12918,7 +12930,7 @@
                         "{{cart_item_id}}"
                       ]
                     },
-                    "description": "Sets the quantity of one cart line. A total below the item's `min_quantity` is 422 `deal_item_below_min`; an item of an `all_together` deal is 422 `deal_all_together`.",
+                    "description": "Sets the quantity of one cart line.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"quantity\": 3\n}"
@@ -12947,72 +12959,7 @@
                         "{{cart_item_id}}"
                       ]
                     },
-                    "description": "Removes one cart line and returns the updated cart. An item of an `all_together` deal is 422 `deal_all_together`; remove the deal instead."
-                  }
-                },
-                {
-                  "name": "Add deal sets to cart",
-                  "request": {
-                    "method": "POST",
-                    "header": [
-                      {
-                        "key": "Authorization",
-                        "value": "Bearer {{access_token}}"
-                      },
-                      {
-                        "key": "Content-Type",
-                        "value": "application/json"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{base_url}}/me/cart/deals",
-                      "host": [
-                        "{{base_url}}"
-                      ],
-                      "path": [
-                        "me",
-                        "cart",
-                        "deals"
-                      ]
-                    },
-                    "description": "For deals with `purchase_mode` `all_together`. Puts every item in the cart at its `min_quantity` x `sets`. If the deal is already in the cart, the number of sets is replaced. 409 `deal_out_of_stock` when an item runs short.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"deal_id\": \"{{deal_id}}\",\n  \"sets\": 1\n}"
-                    }
-                  }
-                },
-                {
-                  "name": "Update deal sets in cart",
-                  "request": {
-                    "method": "PATCH",
-                    "header": [
-                      {
-                        "key": "Authorization",
-                        "value": "Bearer {{access_token}}"
-                      },
-                      {
-                        "key": "Content-Type",
-                        "value": "application/json"
-                      }
-                    ],
-                    "url": {
-                      "raw": "{{base_url}}/me/cart/deals/{{deal_id}}",
-                      "host": [
-                        "{{base_url}}"
-                      ],
-                      "path": [
-                        "me",
-                        "cart",
-                        "deals",
-                        "{{deal_id}}"
-                      ]
-                    },
-                    "description": "Sets how many sets of an `all_together` deal are in the cart. 404 if the deal is not in the cart.",
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"sets\": 2\n}"
-                    }
+                    "description": "Removes one cart line and returns the updated cart."
                   }
                 },
                 {

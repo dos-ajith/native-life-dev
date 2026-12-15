@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.messages import DealMessages
-from app.models.deal import Deal, DealPurchaseMode
+from app.models.deal import Deal
 from app.models.deal_item import DealItem
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
@@ -13,7 +13,6 @@ from app.repositories.deal_repository import DealRepository
 from app.repositories.order_repository import OrderRepository
 from app.schemas.deal import (
     MAX_DEAL_ITEMS,
-    MIN_SET_ITEMS,
     DealItemCreate,
     DealItemUpdate,
     DealRead,
@@ -23,7 +22,6 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_image_storage import delete_image_files, detach_unused_item_photos
 from app.services.deal_product_item_service import DealProductItemService
 from app.services.deal_service import DealService
-from app.services.deal_sets import ensure_min_within_quantity
 
 ENTITY_TYPE = "deal_item"
 CLEARABLE_FIELDS = frozenset(
@@ -96,11 +94,6 @@ class DealItemService:
             )
         except ValueError as exc:
             raise BusinessRuleError(str(exc)) from exc
-        ensure_min_within_quantity(
-            changes.get("name", item.name),
-            changes.get("min_quantity", item.min_quantity),
-            changes.get("quantity", item.quantity),
-        )
         for field, value in changes.items():
             setattr(item, field, value)
         unused_files = detach_unused_item_photos(deal)
@@ -121,8 +114,6 @@ class DealItemService:
         if self._orders.deal_item_has_orders(item.id):
             raise BusinessRuleError(DealMessages.ITEM_HAS_ORDERS)
         deal.items.remove(item)
-        if len(deal.items) < MIN_SET_ITEMS:
-            deal.purchase_mode = DealPurchaseMode.INDIVIDUAL
         unused_files = detach_unused_item_photos(deal)
         saved = self._deals.save(deal)
         delete_image_files(unused_files)

@@ -8,8 +8,6 @@ from app.core.openapi_tags import ApiTag
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.cart import (
     CartCheckout,
-    CartDealAdd,
-    CartDealUpdate,
     CartItemAdd,
     CartItemUpdate,
     CartProductAdd,
@@ -65,31 +63,6 @@ def remove_cart_item(
 ) -> SuccessResponse[CartRead]:
     cart = CartService(db, registry).remove_item(cart_item_id, current_user)
     return SuccessResponse(message=CartMessages.ITEM_REMOVED, data=cart)
-
-
-@router.post(
-    "/deals", response_model=SuccessResponse[CartRead], status_code=status.HTTP_201_CREATED
-)
-def add_cart_deal(
-    payload: CartDealAdd,
-    db: DbSessionDep,
-    registry: PluginRegistryDep,
-    current_user: CurrentActiveUserDep,
-) -> SuccessResponse[CartRead]:
-    cart = CartService(db, registry).add_deal(payload, current_user)
-    return SuccessResponse(message=CartMessages.DEAL_ADDED, data=cart)
-
-
-@router.patch("/deals/{deal_id}", response_model=SuccessResponse[CartRead])
-def update_cart_deal(
-    deal_id: UUID,
-    payload: CartDealUpdate,
-    db: DbSessionDep,
-    registry: PluginRegistryDep,
-    current_user: CurrentActiveUserDep,
-) -> SuccessResponse[CartRead]:
-    cart = CartService(db, registry).update_deal(deal_id, payload, current_user)
-    return SuccessResponse(message=CartMessages.DEAL_UPDATED, data=cart)
 
 
 @router.delete("/deals/{deal_id}", response_model=SuccessResponse[CartRead])

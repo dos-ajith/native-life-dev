@@ -5,11 +5,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models.deal import DealPurchaseMode, DealStatus
+from app.models.deal import DealStatus
 from app.plugins.deal_commerce import DealProduct
 from app.schemas.base import BaseReadSchema
-from app.schemas.deal import MAX_ORDER_LINE_QUANTITY, deal_image_file_url
-from app.schemas.deal_order import DealSets, OrderDetails
+from app.schemas.deal import deal_image_file_url
+from app.schemas.deal_order import MAX_ORDER_LINE_QUANTITY, OrderDetails
 from app.services.order_tax import tax_for
 
 if TYPE_CHECKING:
@@ -27,15 +27,6 @@ class CartItemAdd(BaseModel):
 
 class CartItemUpdate(BaseModel):
     quantity: CartQuantity
-
-
-class CartDealAdd(BaseModel):
-    deal_id: UUID
-    sets: DealSets
-
-
-class CartDealUpdate(BaseModel):
-    sets: DealSets
 
 
 class CartCheckout(OrderDetails):
@@ -69,12 +60,6 @@ class CartItemRead(BaseModel):
         )
 
 
-def cart_deal_sets(deal: "Deal", lines: list["CartItem"]) -> int | None:
-    if deal.purchase_mode != DealPurchaseMode.ALL_TOGETHER:
-        return None
-    return max(line.quantity // line.deal_item.min_quantity for line in lines)
-
-
 class CartDealGroupRead(BaseReadSchema):
     deal_id: UUID
     deal_name: str
@@ -84,16 +69,11 @@ class CartDealGroupRead(BaseReadSchema):
     business_name: str | None
     seller_name: str
     valid_until: datetime | None
-    purchase_mode: DealPurchaseMode
-    sets: int | None
     items: list[CartItemRead]
     subtotal: Decimal
 
     @classmethod
     def from_lines(cls, deal: "Deal", lines: list["CartItem"]) -> "CartDealGroupRead":
-        sets = cart_deal_sets(deal, lines)
-        if sets is not None:
-            lines = sorted(lines, key=lambda line: line.deal_item.sort_order)
         items = [CartItemRead.from_cart_item(line) for line in lines]
         thumbnail = next((image for image in deal.images if image.is_thumbnail), None)
         return cls(
@@ -111,8 +91,6 @@ class CartDealGroupRead(BaseReadSchema):
                 else f"{deal.creator.first_name} {deal.creator.last_name}"
             ),
             valid_until=deal.valid_until,
-            purchase_mode=deal.purchase_mode,
-            sets=sets,
             items=items,
             subtotal=sum((item.line_total or Decimal(0) for item in items), Decimal(0)),
         )

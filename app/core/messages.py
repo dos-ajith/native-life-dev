@@ -223,7 +223,9 @@ class BusinessMessages:
     INVALID_CATEGORY = "Category does not exist or is not active"
     LOCATION_INCOMPLETE = "latitude and longitude must be provided together"
     OUTSIDE_COVERAGE = "The business location must be inside a supported village"
-    LOCATION_REQUIRED = "Pin the business location on the map before submitting it for verification"
+    LOCATION_REQUIRED = (
+        "Pin the business location on the map before submitting it for verification"
+    )
     APPROVE_NEEDS_LOCATION = (
         "This business has no map location. Reject it so the owner pins one and resubmits"
     )
@@ -350,6 +352,10 @@ class DealMessages:
     ITEM_ADDED = "Deal item added"
     ITEM_UPDATED = "Deal item updated"
     ITEM_DELETED = "Deal item deleted"
+    ITEM_PHOTO_SET = "Item photo saved"
+    ITEM_PHOTO_REMOVED = "Item photo removed"
+    ITEM_PHOTO_NOT_FOUND = "This item has no photo"
+    ITEM_IMAGES_MISMATCH = "Each item image must be used by an item through image_index"
     IMAGE_ADDED = "Deal image added"
     IMAGE_DELETED = "Deal image deleted"
     THUMBNAIL_SET = "Deal thumbnail updated"
@@ -373,22 +379,7 @@ class DealMessages:
     ITEMS_REQUIRED = "Add at least one item before submitting the deal"
     THUMBNAIL_REQUIRED = "Add a thumbnail image before submitting the deal"
     TOO_MANY_ITEMS = "A deal can have at most {limit} items"
-    COVER_LIMIT = "A deal has one cover photo. Choose a single photo."
-    ITEM_PHOTO_SET = "Item photo saved"
-    ITEM_PHOTO_REMOVED = "Item photo removed"
-    ITEM_PHOTO_NOT_FOUND = "This item has no photo"
-    MIN_ABOVE_QUANTITY = (
-        "The minimum for {name} can't be more than the {quantity} available in the deal."
-    )
-    ITEM_BELOW_MIN = "Minimum {minimum} for {name}."
-    SOLD_AS_SET = "This deal is sold as a set. Add the whole deal."
-    SOLD_BY_ITEM = "This deal is sold item by item. Add its items instead."
-    ORDER_ITEMS_REQUIRED = "Choose at least one item to order."
-    SET_NEEDS_ITEMS = "A deal sold as a set needs at least {minimum} items."
-    SET_NEEDS_PRICES = "Add a deal price for {name}. Every item in a set needs one."
-    PURCHASE_MODE_LOCKED = "This deal was already submitted, so how it is sold can't be changed."
-    SET_OUT_OF_STOCK = "Not enough {name} left: this order needs {needed}, only {remaining} left."
-    TOO_MANY_SETS = "You can order at most {limit} sets of this deal."
+    TOO_MANY_IMAGES = "A deal can have at most {limit} images"
     DEAL_PRICE_ABOVE_ORIGINAL = "deal_price cannot be higher than original_price"
     VALID_UNTIL_IN_PAST = "valid_until must be in the future"
     END_BEFORE_START = "valid_until must be after starts_at"
@@ -755,8 +746,6 @@ class CartMessages:
     ITEM_ADDED = "Item added to cart"
     ITEM_UPDATED = "Cart item updated"
     ITEM_REMOVED = "Item removed from cart"
-    DEAL_ADDED = "Deal added to cart"
-    DEAL_UPDATED = "Cart deal updated"
     DEAL_REMOVED = "Deal removed from cart"
     DEAL_NOT_IN_CART = "Your cart has no items for this deal"
     BUSINESS_NOT_IN_CART = "Your cart has no products from this business"
@@ -929,7 +918,8 @@ class NotificationMessages:
         "{actor}'s business is taking part in the deal '{deal_name}'. You can publish it now."
     )
     DEAL_ACCEPTANCE_CANCELLED = (
-        "The deal '{deal_name}' went back to its creator's drafts, so you are no longer part of it."
+        "The deal '{deal_name}' went back to its creator's drafts, "
+        "so you are no longer part of it."
     )
     DEAL_NO_BUSINESS_ACCEPTED = (
         "No business nearby agreed to take part in your deal '{deal_name}'. "

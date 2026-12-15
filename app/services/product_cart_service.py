@@ -21,8 +21,7 @@ from app.schemas.cart import (
     CartProductAdd,
     CartProductItemRead,
 )
-from app.schemas.deal import MAX_ORDER_LINE_QUANTITY
-from app.schemas.deal_order import OrderDetails
+from app.schemas.deal_order import MAX_ORDER_LINE_QUANTITY, OrderDetails
 from app.schemas.direct_order import DirectOrderCreate, DirectOrderLineCreate
 from app.schemas.order import OrderRead
 from app.services.activity_log_service import ActivityLogService

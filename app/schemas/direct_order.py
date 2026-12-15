@@ -3,8 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.schemas.deal import MAX_ORDER_LINE_QUANTITY
-from app.schemas.deal_order import OrderDetails
+from app.schemas.deal_order import MAX_ORDER_LINE_QUANTITY, OrderDetails
 
 MAX_DIRECT_ORDER_ITEMS = 50
 

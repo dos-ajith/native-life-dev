@@ -23,7 +23,6 @@ from app.services.deal_participation_search import DealParticipationSearch
 from app.services.deal_product_item_service import DealProductItemService
 from app.services.deal_publication_search import DealPublicationSearch
 from app.services.deal_service import DealContentValidator, promoted_hub
-from app.services.deal_sets import ensure_enough_items_for_set, ensure_set_is_priced
 from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "deal"
@@ -125,8 +124,6 @@ class DealSubmissionService:
     def _ensure_ready(self, deal: Deal, actor: User) -> UUID:
         if not deal.items:
             raise BusinessRuleError(DealMessages.ITEMS_REQUIRED)
-        ensure_enough_items_for_set(deal.purchase_mode, len(deal.items))
-        ensure_set_is_priced(deal)
         if not any(image.is_thumbnail for image in deal.images):
             raise BusinessRuleError(DealMessages.THUMBNAIL_REQUIRED)
         if deal.valid_until is not None and deal.valid_until <= deal_clock_now():

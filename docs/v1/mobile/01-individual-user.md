@@ -301,3 +301,37 @@ Sessions ended before this change have no recorded reason; those devices still g
 | Any call returns `401` | `POST /auth/refresh` | the stored refresh token, as today |
 | Refresh returns 401 with code `signed_in_elsewhere` | clear local tokens and go to sign-in | show the "signed out because the account was used on another device" message, as for the WebSocket close `4401` |
 | Refresh returns 401 with no code | clear local tokens and go to sign-in | show "Session expired" |
+
+## Deal item photos
+
+Base `/api/v1`. A deal item can have its own photo. Everything else about creating, editing and submitting a deal works as before, so an app that sends none of these fields keeps working. Applies to every deal creator, including promoters and business owners.
+
+### Endpoint changes
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals` (multipart) | new optional file field `item_images` (repeat the key for each photo), and a new optional `image_index` on each object in `items` |
+| `POST /deals/{deal_id}/items/{item_id}/image` | new. Multipart `file`. Adds the item's photo or replaces the current one. Returns 200 and the deal |
+| `DELETE /deals/{deal_id}/items/{item_id}/image` | new. Removes the item's photo. Returns 200 and the deal |
+
+- `image_index` is the position of the photo in `item_images`, starting at 0. Leave it out for an item without a photo.
+- Photos are JPEG, PNG or WebP, max 5 MB each. They don't count towards the 4 deal images and are never in the deal's `images`.
+- The two new endpoints work only for the deal's creator, while the deal is a draft.
+- To show the photo, use the item's `image_url` (`null` without a photo). It needs the Bearer token, like the deal images.
+- `description` on an item is not new: it is accepted on `POST /deals`, `POST` and `PATCH` of deal items, and returned on every item.
+
+Example `items` for two photos in `item_images`:
+
+```json
+[
+  {"name": "Tomato", "description": "Freshly picked", "unit": "kg", "quantity": 100, "deal_price": "40.00", "image_index": 0},
+  {"name": "Onion", "unit": "kg", "quantity": 50, "deal_price": "30.00", "image_index": 1}
+]
+```
+
+### New errors
+
+| Status | Message | When |
+|---|---|---|
+| 422 | `Each item image must be used by an item through image_index` | `image_index` points to no file, or a file in `item_images` is not used by any item |
+| 404 | `This item has no photo` | removing a photo from an item that has none |

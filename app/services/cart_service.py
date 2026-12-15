@@ -17,29 +17,23 @@ from app.repositories.deal_participant_repository import DealParticipantReposito
 from app.repositories.deal_repository import DealRepository
 from app.schemas.cart import (
     CartCheckout,
-    CartDealAdd,
     CartDealGroupRead,
-    CartDealUpdate,
     CartItemAdd,
     CartItemUpdate,
     CartProductAdd,
     CartRead,
-    cart_deal_sets,
 )
-from app.schemas.deal import MAX_ORDER_LINE_QUANTITY
-from app.schemas.deal_order import DealOrderCreate, DealOrderLineCreate, OrderDetails
+from app.schemas.deal_order import (
+    MAX_ORDER_LINE_QUANTITY,
+    DealOrderCreate,
+    DealOrderLineCreate,
+    OrderDetails,
+)
 from app.schemas.order import OrderRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import get_deal
 from app.services.deal_availability import ensure_deal_open
 from app.services.deal_order_service import DealOrderService
-from app.services.deal_sets import (
-    ensure_reaches_minimum,
-    ensure_sets_allowed,
-    ensure_sold_as_set,
-    ensure_sold_by_item,
-    set_out_of_stock_error,
-)
 from app.services.product_cart_service import ProductCartService
 
 ENTITY_TYPE = "cart_item"
@@ -107,13 +101,11 @@ class CartService:
         deal = get_deal(self._deals, item.deal_id)
         self._ensure_joined(deal, actor)
         ensure_deal_open(deal)
-        ensure_sold_by_item(deal)
         if item.deal_price is None or (deal.business_id is not None and item.product_id is None):
             raise BusinessRuleError(DealMessages.ORDER_ITEM_NOT_ORDERABLE.format(name=item.name))
         existing = self._carts.find(actor.id, item.id)
         quantity = payload.quantity + (existing.quantity if existing else 0)
         _ensure_quantity_allowed(quantity)
-        ensure_reaches_minimum(item, quantity)
         _ensure_quantity_available(item, quantity)
         if existing is None:
             line = self._carts.add(
@@ -130,8 +122,6 @@ class CartService:
 
     def update_item(self, cart_item_id: UUID, payload: CartItemUpdate, actor: User) -> CartRead:
         line = self._owned(cart_item_id, actor)
-        ensure_sold_by_item(get_deal(self._deals, line.deal_item.deal_id))
-        ensure_reaches_minimum(line.deal_item, payload.quantity)
         _ensure_quantity_available(line.deal_item, payload.quantity)
         line.quantity = payload.quantity
         self._commit()
@@ -140,7 +130,6 @@ class CartService:
 
     def remove_item(self, cart_item_id: UUID, actor: User) -> CartRead:
         line = self._owned(cart_item_id, actor)
-        self._ensure_removable(line)
         metadata = _log_metadata(line)
         self._carts.delete(line)
         self._commit()
@@ -151,22 +140,6 @@ class CartService:
             entity_id=cart_item_id,
             metadata=metadata,
         )
-        return self.get(actor)
-
-    def add_deal(self, payload: CartDealAdd, actor: User) -> CartRead:
-        deal = get_deal(self._deals, payload.deal_id)
-        lines = self._deal_lines(deal.id, actor)
-        action = ActivityAction.CART_DEAL_UPDATED if lines else ActivityAction.CART_DEAL_ADDED
-        self._store_sets(deal, lines, payload.sets, actor)
-        self._log_sets(actor, action, deal.id, payload.sets)
-        return self.get(actor)
-
-    def update_deal(self, deal_id: UUID, payload: CartDealUpdate, actor: User) -> CartRead:
-        lines = self._deal_lines(deal_id, actor)
-        if not lines:
-            raise NotFoundError(CartMessages.DEAL_NOT_IN_CART)
-        self._store_sets(get_deal(self._deals, deal_id), lines, payload.sets, actor)
-        self._log_sets(actor, ActivityAction.CART_DEAL_UPDATED, deal_id, payload.sets)
         return self.get(actor)
 
     def remove_deal(self, deal_id: UUID, actor: User) -> CartRead:
@@ -184,65 +157,21 @@ class CartService:
         return self.get(actor)
 
     def checkout(self, payload: CartCheckout, actor: User) -> OrderRead:
-        lines = self._deal_lines(payload.deal_id, actor)
-        if not lines:
-            raise BusinessRuleError(CartMessages.NOTHING_TO_CHECK_OUT)
-        sets = cart_deal_sets(get_deal(self._deals, payload.deal_id), lines)
-        items = [
-            DealOrderLineCreate(deal_item_id=line.deal_item_id, quantity=line.quantity)
-            for line in lines
-        ]
-        order = DealOrderCreate(
-            **payload.model_dump(exclude={"deal_id"}),
-            items=items if sets is None else None,
-            sets=sets,
-        )
-        return self._orders.place(payload.deal_id, order, actor)
-
-    def _deal_lines(self, deal_id: UUID, actor: User) -> list[CartItem]:
-        return [
+        lines = [
             line
             for line in self._carts.list_for_user(actor.id)
-            if line.deal_item.deal_id == deal_id
+            if line.deal_item.deal_id == payload.deal_id
         ]
-
-    def _store_sets(self, deal: Deal, lines: list[CartItem], sets: int, actor: User) -> None:
-        self._ensure_joined(deal, actor)
-        ensure_deal_open(deal)
-        ensure_sold_as_set(deal)
-        ensure_sets_allowed(deal, sets)
-        for item in deal.items:
-            needed = item.min_quantity * sets
-            remaining = _remaining_quantity(item)
-            if remaining is not None and needed > remaining:
-                raise set_out_of_stock_error(item, needed, remaining)
-        existing = {line.deal_item_id: line for line in lines}
-        try:
-            for item in deal.items:
-                quantity = item.min_quantity * sets
-                if item.id in existing:
-                    existing[item.id].quantity = quantity
-                else:
-                    self._carts.add(
-                        CartItem(user_id=actor.id, deal_item_id=item.id, quantity=quantity)
-                    )
-            self._db.commit()
-        except IntegrityError as exc:
-            self._db.rollback()
-            raise ConflictError(CartMessages.CONFLICT) from exc
-
-    def _ensure_removable(self, line: CartItem) -> None:
-        deal = self._deals.get_by_ids([line.deal_item.deal_id])[line.deal_item.deal_id]
-        ensure_sold_by_item(deal)
-
-    def _log_sets(self, actor: User, action: str, deal_id: UUID, sets: int) -> None:
-        self._activity_logs.log(
-            actor=actor,
-            action=action,
-            entity_type=DEAL_ENTITY_TYPE,
-            entity_id=deal_id,
-            metadata={"sets": sets},
+        if not lines:
+            raise BusinessRuleError(CartMessages.NOTHING_TO_CHECK_OUT)
+        order = DealOrderCreate(
+            **payload.model_dump(exclude={"deal_id"}),
+            items=[
+                DealOrderLineCreate(deal_item_id=line.deal_item_id, quantity=line.quantity)
+                for line in lines
+            ],
         )
+        return self._orders.place(payload.deal_id, order, actor)
 
     def _ensure_joined(self, deal: Deal, actor: User) -> None:
         if not self._participants.exists(deal.id, actor.id):
@@ -282,15 +211,11 @@ def _ensure_quantity_allowed(quantity: int) -> None:
         )
 
 
-def _remaining_quantity(item: DealItem) -> int | None:
-    if item.quantity is None:
-        return None
-    return max(item.quantity - item.ordered_quantity, 0)
-
-
 def _ensure_quantity_available(item: DealItem, quantity: int) -> None:
-    remaining = _remaining_quantity(item)
-    if remaining is not None and quantity > remaining:
+    if item.quantity is None:
+        return
+    remaining = max(item.quantity - item.ordered_quantity, 0)
+    if quantity > remaining:
         raise BusinessRuleError(
             DealMessages.ORDER_ITEM_LIMIT_EXCEEDED.format(remaining=remaining, name=item.name)
         )

@@ -111,7 +111,6 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "business_id IS NOT NULL OR order_type = 'deal'",
             name="ck_orders_business_required_unless_deal",
         ),
-        CheckConstraint("deal_sets IS NULL OR deal_sets > 0", name="ck_orders_deal_sets_positive"),
         Index("ix_orders_customer_id", "customer_id"),
         Index("ix_orders_business_id", "business_id"),
         Index("ix_orders_representative_id", "representative_id"),
@@ -121,7 +120,6 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     deal_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("deals.id", ondelete="RESTRICT"), default=None
     )
-    deal_sets: Mapped[int | None] = mapped_column(Integer(), default=None)
     order_type: Mapped[OrderType] = mapped_column(
         Enum(
             OrderType,

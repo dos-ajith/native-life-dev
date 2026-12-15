@@ -38,14 +38,6 @@ from app.services.deal_commerce_resolver import DealCommerceResolver
 from app.services.deal_delivery_service import DealDeliveryService
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
 from app.services.deal_order_notifier import DealOrderNotifier
-from app.services.deal_sets import (
-    ensure_reaches_minimum,
-    ensure_sets_allowed,
-    ensure_sold_as_set,
-    is_sold_as_set,
-    set_out_of_stock_error,
-    sold_as_set_error,
-)
 from app.services.delivery_plan_service import DeliveryTarget, expected_delivery_fields
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.earning_ledger import EarningLedger
@@ -76,22 +68,6 @@ class OrderLine:
     quantity: int
 
 
-def _requested_lines(deal: Deal, payload: DealOrderCreate) -> list[DealOrderLineCreate]:
-    if is_sold_as_set(deal):
-        if payload.sets is None or payload.items is not None:
-            raise sold_as_set_error()
-        ensure_sets_allowed(deal, payload.sets)
-        return [
-            DealOrderLineCreate(deal_item_id=item.id, quantity=item.min_quantity * payload.sets)
-            for item in deal.items
-        ]
-    if payload.sets is not None:
-        ensure_sold_as_set(deal)
-    if payload.items is None:
-        raise BusinessRuleError(DealMessages.ORDER_ITEMS_REQUIRED)
-    return payload.items
-
-
 def _order_lines(deal: Deal, requested: list[DealOrderLineCreate]) -> list[OrderLine]:
     requested_ids = [line.deal_item_id for line in requested]
     if len(set(requested_ids)) != len(requested_ids):
@@ -104,7 +80,6 @@ def _order_lines(deal: Deal, requested: list[DealOrderLineCreate]) -> list[Order
             raise NotFoundError(DealMessages.ITEM_NOT_FOUND)
         if item.deal_price is None or (deal.business_id is not None and item.product_id is None):
             raise BusinessRuleError(DealMessages.ORDER_ITEM_NOT_ORDERABLE.format(name=item.name))
-        ensure_reaches_minimum(item, line.quantity)
         lines.append(OrderLine(item=item, product_id=item.product_id, quantity=line.quantity))
     return lines
 
@@ -186,7 +161,7 @@ class DealOrderService:
             deal_clock_now(),
         )
         shipped_to = address if plan.option != DeliveryOption.SELF_PICKUP else None
-        lines = _order_lines(deal, _requested_lines(deal, payload))
+        lines = _order_lines(deal, payload.items)
         if business_id is not None and provider is not None:
             _ensure_products_orderable(
                 lines,
@@ -195,14 +170,13 @@ class DealOrderService:
                 ),
             )
         self._orders.lock_deal_items([line.item.id for line in lines])
-        self._ensure_within_deal_limits(lines, sold_as_set=is_sold_as_set(deal))
+        self._ensure_within_deal_limits(lines)
         online = payload.payment_method == PaymentMethod.ONLINE
         order = self._orders.add(
             Order(
                 order_number=new_order_number(self._db),
                 order_type=OrderType.DEAL,
                 deal_id=deal.id,
-                deal_sets=payload.sets,
                 business_id=business_id,
                 customer_id=actor.id,
                 promoter_id=self._delivery.accepted_promoter_id(deal),
@@ -279,15 +253,13 @@ class DealOrderService:
             return None
         return self._addresses.get_owned(address_id, actor)
 
-    def _ensure_within_deal_limits(self, lines: list[OrderLine], *, sold_as_set: bool) -> None:
+    def _ensure_within_deal_limits(self, lines: list[OrderLine]) -> None:
         for line in lines:
             limit = line.item.quantity
             if limit is None:
                 continue
             ordered = self._orders.deal_item_ordered_quantity(line.item.id)
             if ordered + line.quantity > limit:
-                if sold_as_set:
-                    raise set_out_of_stock_error(line.item, line.quantity, max(limit - ordered, 0))
                 raise BusinessRuleError(
                     DealMessages.ORDER_ITEM_LIMIT_EXCEEDED.format(
                         remaining=max(limit - ordered, 0), name=line.item.name

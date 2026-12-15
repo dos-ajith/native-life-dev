@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from decimal import Decimal
 from uuid import UUID
 
@@ -12,7 +12,6 @@ from app.plugins.deal_commerce import DealProduct
 from app.plugins.registry import PluginRegistry
 from app.schemas.deal import DealItemCreate
 from app.services.deal_commerce_resolver import DealCommerceResolver
-from app.services.deal_sets import ensure_min_within_quantity
 
 
 def _ensure_sellable(product: DealProduct | None, deal_price: Decimal | None) -> DealProduct:
@@ -33,7 +32,7 @@ class DealProductItemService:
     def build_items(
         self,
         business_id: UUID | None,
-        payloads: list[DealItemCreate],
+        payloads: Sequence[DealItemCreate],
         first_position: int = 0,
         taken_product_ids: Collection[UUID] = (),
     ) -> list[DealItem]:
@@ -41,12 +40,11 @@ class DealProductItemService:
         if business_id is None:
             if product_ids:
                 raise BusinessRuleError(DealMessages.PRODUCT_ITEMS_NEED_BUSINESS)
-            for payload in payloads:
-                ensure_min_within_quantity(
-                    payload.name or "", payload.min_quantity, payload.quantity
-                )
             return [
-                DealItem(sort_order=first_position + offset, **payload.model_dump())
+                DealItem(
+                    sort_order=first_position + offset,
+                    **payload.model_dump(exclude={"image_index"}),
+                )
                 for offset, payload in enumerate(payloads)
             ]
         if len(product_ids) != len(payloads):
@@ -83,7 +81,6 @@ class DealProductItemService:
         product = _ensure_sellable(
             products.get(payload.product_id) if payload.product_id else None, payload.deal_price
         )
-        ensure_min_within_quantity(product.name, payload.min_quantity, payload.quantity)
         return DealItem(
             sort_order=position,
             product_id=product.id,
@@ -91,7 +88,6 @@ class DealProductItemService:
             description=payload.description or product.description,
             unit=product.unit,
             quantity=payload.quantity,
-            min_quantity=payload.min_quantity,
             original_price=product.selling_price,
             deal_price=payload.deal_price,
             image_id=payload.image_id,
