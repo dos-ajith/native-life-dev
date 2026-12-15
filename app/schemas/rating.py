@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.models.rating import (
     COMMENT_LENGTH,
@@ -57,6 +57,13 @@ class RatingRead(BaseModel):
             invalid=rating.invalidated_at is not None,
             created_at=rating.created_at,
         )
+
+
+class RatingSummaryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    average: float | None
+    count: int
 
 
 class RatingOption(BaseModel):

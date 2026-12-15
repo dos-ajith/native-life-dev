@@ -3429,7 +3429,7 @@
                         }
                       ]
                     },
-                    "description": "Any signed-in user. Public profile of a business that appears in explore: name, description, category, location, address and images. 404 otherwise."
+                    "description": "Any signed-in user. Public profile of a business that appears in explore: name, description, category, location, address and images. 404 otherwise. `rating` has the `average` (1 to 5, 2 decimals, null without ratings) and `count` of valid ratings from orders and bookings."
                   }
                 }
               ]
@@ -7899,7 +7899,7 @@
                         "{{business_id}}"
                       ]
                     },
-                    "description": "Returns a business. Allowed for the owner or a user with `business.view_any`.\n\n**Path**\n- `business_id` (uuid)\n\nThe response includes `images` (public image URLs in display order), separate from private documents."
+                    "description": "Returns a business. Allowed for the owner or a user with `business.view_any`.\n\n**Path**\n- `business_id` (uuid)\n\nThe response includes `images` (public image URLs in display order), separate from private documents. `rating` has the `average` (1 to 5, 2 decimals, null without ratings) and `count` of valid ratings from orders and bookings."
                   }
                 },
                 {

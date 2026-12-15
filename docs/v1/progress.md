@@ -4,9 +4,9 @@ Last updated: 2026-12-15
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 4, Business / Service Provider. **Done:** 45 of 53 tasks. Steps 1 to 3 are complete.
+**Current step:** 6, Native Admin. **Done:** 46 of 53 tasks. Steps 1 to 4 are complete; step 5 has no tasks.
 
-**Next:** BIZ-10, ratings on the profile.
+**Next:** NA-1, escalation queue.
 
 ## By role
 
@@ -15,7 +15,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
 | 3 | Delivery Partner | 19 | 19 | Done |
-| 4 | Business / Service Provider | 10 | 9 | In progress |
+| 4 | Business / Service Provider | 10 | 10 | Done |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
 | 7 | Super Admin | 4 | 0 | Not started |
@@ -84,7 +84,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | BIZ-7 | Parallel submission | Done |
 | BIZ-8 | Handover at the business | Done |
 | BIZ-9 | Participation commission | Done |
-| BIZ-10 | Ratings on the profile | Not started |
+| BIZ-10 | Ratings on the profile | Done |
 
 ## Step 6: [Native Admin](06-native-admin/tasks.md)
 
@@ -206,3 +206,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-15 | BIZ-7 done: Q58 answered (a Promoter's own deal is published as soon as a business accepts). Submitting a deal without a business starts the participation and Promoter searches together; nobody is asked when either side has no candidate. Publishing gives 409 until a business accepts, then the Promoter gets `deal_ready_to_publish`. When either search ends with nobody (`DealDraftReturn`), the deal returns to draft from pending or review, the other request is withdrawn and anyone who had accepted gets `deal_acceptance_cancelled`. An ended deal can no longer be accepted by a business, and a Promoter whose own deal is waiting cannot be downgraded. Migration `a3e9c5b1d8f2` applied to the local database. 15 new tests pass and the older publication, review and self-publish tests were adapted; run through the flow tester in a browser. Only this task's and related tests were run, at the user's request; no full run. |
 | 2026-12-15 | BIZ-8 done: Q59 to Q62 answered. Every self pickup order is completed with a 6-digit collection OTP held by the buyer or representative (5 tries, renewable). The owner of a participating business lists the deal's orders under `/me/participating-deals/{deal_id}/orders` and enters the pickup code and the collection OTP; confirming and cancelling stay with the seller. A failed instant order stays open: once returned, it is collected with the OTP, or cancelled by the buyer or seller with the delivery fee kept; the seller's COD dues then include that fee. Migration `c4f8a2e6d9b1` applied to the local database and checked against `schema.dbml`. 11 new tests pass; related tests show no new failures; the full suite was not run. Run through the flow tester in a browser. |
 | 2026-12-15 | BIZ-9 done: Q63 and Q64 answered. A business that hosts a deal earns `participation_commission_percent` of the items total on each order, fixed at checkout and taken from the seller (new beneficiary `participating_business`, paid with the business's own payouts). When the hosting business enters the collection OTP of a cash order it owes the full cash, less its commission, and the seller is paid through payouts. Also fixed, for Delivery Partners too: a payout that netted dues left the earning on the same entry unsettled, and left it out when it became available after the cut-off. Migration `e5a9c3d7f2b8` applied to the local database and checked against `schema.dbml`. 11 new tests pass; run through the flow tester in a browser. Related tests: 12 remaining failures and 6 files that cannot be imported come from old tests, none from this change; the full suite was not run. |
+| 2026-12-15 | BIZ-10 done: `GET /explore/businesses/{business_id}` and `GET /businesses/{business_id}` return `rating` (`average`, `count`) from valid order and booking ratings. Participation ranking already used the average since BIZ-5; a test now covers it. Review text is not shown and a hosting business cannot be rated on the deals it hosts (Q65 and Q66, open, not blocking). No migration. 4 new tests pass; run through the flow tester in a browser. Related tests: 73 passed; 2 failures and 3 files that cannot be imported come from old tests that use removed code; the full suite was not run. |

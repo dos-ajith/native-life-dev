@@ -13,6 +13,7 @@ from app.schemas.base import BaseReadSchema
 from app.schemas.category import CategoryRef, CategoryWithParentRead
 from app.schemas.native_place import NativePlaceRead
 from app.schemas.post import Latitude, Longitude
+from app.schemas.rating import RatingSummaryRead
 from app.schemas.user_address import AddressLandmark, AddressLine, AddressPincode
 from app.schemas.validators import AlphanumericStr, NonBlankStr
 
@@ -125,15 +126,17 @@ class BusinessImageRead(BaseReadSchema):
 
 class BusinessDetailRead(BusinessRead):
     images: list[BusinessImageRead]
+    rating: RatingSummaryRead
 
     @classmethod
     def from_business_with_images(
-        cls, business: Business, images: list[BusinessImage]
+        cls, business: Business, images: list[BusinessImage], rating: RatingSummaryRead
     ) -> "BusinessDetailRead":
         base = BusinessRead.from_business(business)
         return cls(
             **{name: getattr(base, name) for name in BusinessRead.model_fields},
             images=[BusinessImageRead.model_validate(image) for image in images],
+            rating=rating,
         )
 
 
@@ -149,10 +152,11 @@ class BusinessPublicRead(BaseModel):
     pincode: str | None
     place: NativePlaceRead | None
     images: list[BusinessImageRead]
+    rating: RatingSummaryRead
 
     @classmethod
     def from_business_with_images(
-        cls, business: Business, images: list[BusinessImage]
+        cls, business: Business, images: list[BusinessImage], rating: RatingSummaryRead
     ) -> "BusinessPublicRead":
         return cls(
             id=business.id,
@@ -166,6 +170,7 @@ class BusinessPublicRead(BaseModel):
             pincode=business.pincode,
             place=NativePlaceRead.from_village(business.village) if business.village else None,
             images=[BusinessImageRead.model_validate(image) for image in images],
+            rating=rating,
         )
 
 
@@ -227,7 +232,9 @@ class BusinessCreatedRead(BusinessDetailRead):
         images: list[BusinessImage],
         documents: list[BusinessDocument],
     ) -> "BusinessCreatedRead":
-        base = BusinessDetailRead.from_business_with_images(business, images)
+        base = BusinessDetailRead.from_business_with_images(
+            business, images, RatingSummaryRead(average=None, count=0)
+        )
         return cls(
             **{name: getattr(base, name) for name in BusinessDetailRead.model_fields},
             documents=[BusinessDocumentRead.model_validate(document) for document in documents],

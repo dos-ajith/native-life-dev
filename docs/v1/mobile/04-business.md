@@ -299,3 +299,25 @@ If the commission covers the dues, `dues/pay` is refused with the existing `422`
 | Hosting business opens a cash order with `collection_awaiting: true` | show "Take {total_amount} in cash" before the OTP field, and say it becomes the business's dues | nothing |
 | Hosting business opens an order | show `participation_commission_amount` as what it earns | nothing |
 | Seller opens an order or an earnings entry | show the participation commission next to the platform fee and commission when it is above 0 | nothing |
+
+## BIZ-10: Ratings on the profile
+
+A business profile now shows its average rating. Order ratings and booking ratings count together; ratings marked invalid are left out. No new endpoints, no new request fields, no new errors.
+
+### New field
+
+| Field | Where | Meaning |
+|---|---|---|
+| `rating.average` | `GET /explore/businesses/{business_id}` and `GET /businesses/{business_id}` | number from 1 to 5 with up to 2 decimals, for example `4.33`; `null` when nobody has rated the business |
+| `rating.count` | the same two endpoints | how many ratings the average is made of; `0` without any |
+
+`POST /businesses` also returns `rating`, always `{"average": null, "count": 0}`. The business lists (`GET /explore/businesses`, `GET /businesses`) do not have it, and the text of reviews is not returned.
+
+The average also helps decide which business is asked first to host a deal. The app does nothing for that.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Anyone opens a business profile, or the owner opens their own business | show the stars, `rating.average` and `rating.count`; show "No ratings yet" when `count` is `0` | nothing |
+| A buyer has just rated a business | load the profile again if it is open | nothing |

@@ -1248,6 +1248,11 @@ function stars(score) {
   return '★'.repeat(score) + '☆'.repeat(5 - score);
 }
 
+function averageRatingText(rating) {
+  if (!rating || !rating.count) return 'No ratings yet';
+  return `${stars(Math.round(rating.average))} ${rating.average} (${rating.count} ${rating.count === 1 ? 'rating' : 'ratings'})`;
+}
+
 function ratingOptionRow(path, option, reload, withSubject) {
   const title = h('div', { className: 'row' },
     h('strong', { textContent: RATING_SUBJECT_LABELS[option.subject_type] || option.subject_type }),
@@ -4866,6 +4871,7 @@ function businessViewCard(detail, reload, message) {
     mediaSlider(images),
     h('strong', { textContent: detail.name }),
     detail.description ? h('div', { textContent: detail.description }) : '',
+    row('Rating', averageRatingText(detail.rating)),
     row('Category', category),
     row('Status', detail.status),
     row('Verification', detail.verification_status),
@@ -7378,6 +7384,19 @@ function productCard(product) {
 }
 
 function businessCard(business) {
+  const profile = h('div', { className: 'stack' });
+  const viewProfile = async () => {
+    const res = await api('GET', `/explore/businesses/${business.id}`);
+    if (!res.ok) {
+      profile.replaceChildren(h('div', { className: 'err', textContent: errorText(res) }));
+      return;
+    }
+    const detail = res.data;
+    profile.replaceChildren(
+      mediaSlider((detail.images || []).map((image) => ({ file_url: image.image_url }))),
+      h('div', { textContent: averageRatingText(detail.rating) }),
+      h('div', { className: 'meta', textContent: [detail.address_line, detail.pincode].filter(Boolean).join(', ') }));
+  };
   const category = business.category && business.category.parent
     ? `${business.category.parent.name} › ${business.category.name}`
     : (business.category && business.category.name) || '';
@@ -7385,7 +7404,9 @@ function businessCard(business) {
     business.image_url ? h('img', { src: mediaUrl(business.image_url), alt: '' }) : '',
     h('strong', { textContent: business.name }),
     h('div', { className: 'meta', textContent: [category, distanceText(null, business.distance_meters)].filter(Boolean).join(' · ') }),
-    business.description ? h('div', { textContent: business.description }) : '');
+    business.description ? h('div', { textContent: business.description }) : '',
+    h('button', { className: 'fit', type: 'button', textContent: 'View profile', onclick: viewProfile }),
+    profile);
 }
 
 function dealCard(deal) {

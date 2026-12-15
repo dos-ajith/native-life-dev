@@ -13,6 +13,7 @@ from app.api.deps import (
 from app.api.v1.businesses.permissions import BusinessSearchDep
 from app.core.messages import BusinessMessages
 from app.core.openapi_tags import ApiTag
+from app.models.rating import RatingSubject
 from app.schemas.business import (
     BusinessCreate,
     BusinessCreatedRead,
@@ -24,11 +25,13 @@ from app.schemas.business import (
 )
 from app.schemas.category import CategoryRead
 from app.schemas.pagination import Page
+from app.schemas.rating import RatingSummaryRead
 from app.schemas.response import SuccessResponse
 from app.services.business_attachment_storage import BusinessUploads
 from app.services.business_category_service import BusinessCategoryService
 from app.services.business_image_service import BusinessImageService
 from app.services.business_service import BusinessService
+from app.services.rating_service import RatingService
 
 router = APIRouter(prefix="/businesses", tags=[ApiTag.BUSINESSES])
 me_router = APIRouter(prefix="/me/businesses", tags=[ApiTag.BUSINESSES])
@@ -112,9 +115,12 @@ def get_business(
 ) -> SuccessResponse[BusinessDetailRead]:
     business = BusinessService(db).get_for_actor(business_id, current_user)
     images = BusinessImageService(db).list_for_business(business)
+    rating = RatingService(db).summary(RatingSubject.BUSINESS, business.id)
     return SuccessResponse(
         message=BusinessMessages.RETRIEVED,
-        data=BusinessDetailRead.from_business_with_images(business, images),
+        data=BusinessDetailRead.from_business_with_images(
+            business, images, RatingSummaryRead.model_validate(rating)
+        ),
     )
 
 
