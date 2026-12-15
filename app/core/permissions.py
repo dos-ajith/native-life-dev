@@ -66,6 +66,7 @@ class PermissionName:
     SETTING_DELETE = "setting.delete"
     PUBLICATION_SETTINGS_VIEW = "publication_settings.view"
     DELIVERY_PARTNER_SETTINGS_VIEW = "delivery_partner_settings.view"
+    PARTICIPATION_SETTINGS_VIEW = "participation_settings.view"
 
     GEOGRAPHY_IMPORT = "geography.import"
     GEOGRAPHY_MANAGE = "geography.manage"

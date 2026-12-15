@@ -69,6 +69,7 @@ keeps full access even if a new permission is added before the seeder runs.
 | `setting.delete` | ✓ |  |  |  |  |  |  |
 | `publication_settings.view` | ✓ | ✓ |  |  |  |  |  |
 | `delivery_partner_settings.view` | ✓ | ✓ |  |  |  |  |  |
+| `participation_settings.view` | ✓ | ✓ |  |  |  |  |  |
 | `geography.import` | ✓ |  |  |  |  |  |  |
 | `post.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `post.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -142,6 +143,17 @@ before one-at-a-time requests keep their invitations until their
 their primary native place, not be the deal's creator and hold an open
 invitation, rechecked on every accept or decline. Creating deals (`deal.create`)
 is independent of this rule.
+
+A deal without a business also needs a nearby business to take part. Its Promoter
+can publish it only after a business accepts; a Promoter's own deal is published
+by that acceptance.
+
+## Deal participation requests
+
+Answering a participation request is not a permission either. The deal is offered
+to one nearby business at a time, and only the owner of the business being asked
+can see, accept or decline the request. Once accepted, only that owner can list
+the deal under `/me/participating-deals` and mark the seller's stock as received.
 
 ## Role management
 

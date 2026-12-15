@@ -6,6 +6,7 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
+from app.core.deal_error_codes import DealErrorCode, deal_error
 from app.core.exceptions import (
     AuthorizationError,
     BusinessRuleError,
@@ -15,7 +16,7 @@ from app.core.exceptions import (
 from app.core.messages import DealMessages
 from app.core.timezone import to_naive_app_time
 from app.models.business import Business
-from app.models.deal import DEALS_ROOT_CATEGORY_NAME, Deal, DealStatus
+from app.models.deal import DEALS_ROOT_CATEGORY_NAME, Deal, DealPurchaseMode, DealStatus
 from app.models.deal_native import DealNative
 from app.models.order import DeliveryOption
 from app.models.user import User
@@ -44,8 +45,13 @@ from app.services.deal_access_policy import DealAccessPolicy, ensure_draft, get_
 from app.services.deal_delivery_service import DealDeliveryService
 from app.services.deal_eligibility_service import DealEligibilityService
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
-from app.services.deal_image_storage import discard_deal_images, store_deal_images
+from app.services.deal_image_storage import (
+    delete_image_files,
+    ensure_single_cover,
+    store_deal_cover,
+)
 from app.services.deal_product_item_service import DealProductItemService
+from app.services.deal_sets import ensure_enough_items_for_set
 
 ENTITY_TYPE = "deal"
 CLEARABLE_FIELDS = frozenset(
@@ -117,6 +123,8 @@ class DealService:
         private_upload_dir: str,
         actor: User,
     ) -> DealRead:
+        ensure_single_cover(files)
+        ensure_enough_items_for_set(payload.purchase_mode, len(payload.items))
         if any(item.image_id is not None for item in payload.items):
             raise NotFoundError(DealMessages.IMAGE_NOT_FOUND)
         village_id = self._content.primary_village_id(actor)
@@ -132,7 +140,8 @@ class DealService:
                 payload.pickup_latitude, payload.pickup_longitude, business
             )
         items = self._product_items.build_items(payload.business_id, payload.items)
-        images = store_deal_images(files, private_upload_dir)
+        images = [store_deal_cover(file, private_upload_dir) for file in files]
+        stored_files = [image.storage_path for image in images]
         try:
             deal = self._deals.add(
                 Deal(
@@ -148,6 +157,7 @@ class DealService:
                     delivery_options=[option.value for option in payload.delivery_options],
                     starts_at=_naive(payload.starts_at),
                     valid_until=_naive(payload.valid_until),
+                    purchase_mode=payload.purchase_mode,
                     natives=[DealNative(village_id=village_id, is_primary=True)],
                     items=items,
                     images=images,
@@ -155,7 +165,7 @@ class DealService:
             )
         except Exception:
             self._db.rollback()
-            discard_deal_images(images)
+            delete_image_files(stored_files)
             raise
         self._log(
             actor,
@@ -196,7 +206,10 @@ class DealService:
         return DealStatusCountsRead(total=sum(by_status.values()), by_status=by_status)
 
     def update(self, deal_id: UUID, payload: DealUpdate, actor: User) -> DealRead:
-        deal = self.get_owned_draft(deal_id, actor)
+        deal = get_deal(self._deals, deal_id)
+        self._access.ensure_owner(deal, actor)
+        _ensure_purchase_mode_open(deal, payload.purchase_mode)
+        ensure_draft(deal)
         data = payload.model_dump(exclude_unset=True)
         changes = {
             field: value
@@ -213,6 +226,8 @@ class DealService:
             else None
         )
         self._ensure_consistent(deal, changes)
+        if "purchase_mode" in changes:
+            ensure_enough_items_for_set(changes["purchase_mode"], len(deal.items))
         unchanged = changes.get("business_id", deal.business_id) == deal.business_id
         kept_business = deal.business if unchanged else None
         hub = promoted_hub(new_business or kept_business, actor)
@@ -315,6 +330,15 @@ class DealService:
             entity_id=deal_id,
             metadata=metadata,
         )
+
+
+def _ensure_purchase_mode_open(deal: Deal, requested: DealPurchaseMode | None) -> None:
+    if requested is None or requested == deal.purchase_mode or deal.status == DealStatus.DRAFT:
+        return
+    raise ConflictError(
+        DealMessages.PURCHASE_MODE_LOCKED,
+        errors=deal_error(DealErrorCode.PURCHASE_MODE_LOCKED),
+    )
 
 
 def _pickup_point(

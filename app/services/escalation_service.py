@@ -33,6 +33,16 @@ class EscalationService:
         )
         return escalation
 
+    def raise_for_deal_participation(
+        self, deal_id: UUID, deal_name: str, village_id: UUID, actor: User | None
+    ) -> Escalation:
+        escalation = self._record(OfferKind.DEAL_PARTICIPATION, deal_id, village_id, actor)
+        village = self._villages.get_by_id_without_geometry(village_id)
+        self._notifications.notify_deal_participation_escalated(
+            village.native_admin_id if village is not None else None, deal_id, deal_name
+        )
+        return escalation
+
     def raise_for_instant_delivery(
         self,
         request_id: UUID,

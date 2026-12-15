@@ -29,6 +29,7 @@ from app.services.delivery_schedule import next_working_day
 from app.services.notification_service import NotificationService
 from app.services.order_cancellation import OrderCancellation
 from app.services.order_refunds import refund_amount_due
+from app.services.returned_order_notifier import ReturnedOrderNotifier
 from app.utils.datetime_format import format_date
 
 ENTITY_TYPE = "delivery_request"
@@ -57,6 +58,7 @@ class DeliveryFailureService:
         self._cancellation = OrderCancellation(db, registry)
         self._notifications = NotificationService(db)
         self._activity_logs = ActivityLogService(db)
+        self._returned_orders = ReturnedOrderNotifier(db)
 
     def fail(self, request_id: UUID, attempt: FailedAttempt, actor: User) -> bool:
         if attempt.reason == DeliveryFailureReason.OTHER and not attempt.note:
@@ -94,7 +96,9 @@ class DeliveryFailureService:
                 )
             )
             request.started_at = None
-            if final:
+            if request.is_partner_matched:
+                self._send_back(request, order, actor)
+            elif final:
                 self._return(request, order, attempt.reason, actor)
             else:
                 self._reschedule(request, order, now.date(), actor)
@@ -150,6 +154,13 @@ class DeliveryFailureService:
                 order.order_number,
                 delivery_date=new_date,
             )
+
+    def _send_back(self, request: DeliveryRequest, order: Order, actor: User) -> None:
+        request.status = DeliveryRequestStatus.FAILED
+        request.decided_at = deal_clock_now()
+        self._db.commit()
+        self._log(request, order, actor, ActivityAction.DELIVERY_FAILED)
+        self._returned_orders.notify_returning(order)
 
     def _return(
         self,

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Text,
     func,
     select,
+    text,
 )
 from sqlalchemy.orm import Mapped, column_property, declared_attr, mapped_column
 
@@ -36,6 +37,10 @@ class DealItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "original_price IS NULL OR deal_price IS NULL OR deal_price <= original_price",
             name="ck_deal_items_deal_price_within_original",
         ),
+        CheckConstraint(
+            "min_quantity >= 1 AND (quantity IS NULL OR min_quantity <= quantity)",
+            name="ck_deal_items_min_quantity_within_quantity",
+        ),
         Index("ix_deal_items_deal_id", "deal_id"),
     )
 
@@ -45,6 +50,7 @@ class DealItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     description: Mapped[str | None] = mapped_column(Text())
     unit: Mapped[str | None] = mapped_column(String(50))
     quantity: Mapped[int | None] = mapped_column(Integer())
+    min_quantity: Mapped[int] = mapped_column(Integer(), server_default=text("1"), default=1)
     original_price: Mapped[Decimal | None] = mapped_column(Numeric(PRICE_PRECISION, PRICE_SCALE))
     deal_price: Mapped[Decimal | None] = mapped_column(Numeric(PRICE_PRECISION, PRICE_SCALE))
     image_id: Mapped[UUID | None] = mapped_column(ForeignKey("deal_images.id", ondelete="SET NULL"))

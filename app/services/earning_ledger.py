@@ -84,6 +84,7 @@ class SaleAmounts:
     commission: Decimal
     gateway_charge: Decimal
     cash: bool
+    partner_fee_collected: Decimal = ZERO
 
 
 def order_status_for_earnings(order: Order) -> EarningStatus | None:
@@ -194,7 +195,9 @@ def seller_entry(
         platform_fee_amount=sale.platform_fee,
         commission_amount=sale.commission,
         gateway_charge_amount=sale.gateway_charge,
-        dues_amount=sale.platform_fee + sale.commission if sale.cash else ZERO,
+        dues_amount=(
+            sale.platform_fee + sale.commission + sale.partner_fee_collected if sale.cash else ZERO
+        ),
     )
 
 
@@ -267,6 +270,7 @@ class EarningLedger:
                 percent_of(order.total_amount, order.gateway_charge_percent) if online else ZERO
             ),
             cash=not platform_collected,
+            partner_fee_collected=order.delivery_fee if order.returned_at else ZERO,
         )
         business = self._businesses.get_by_id(order.business_id) if order.business_id else None
         if business is not None:

@@ -47,6 +47,11 @@ class DealStatus(enum.StrEnum):
     EXPIRED = "expired"
 
 
+class DealPurchaseMode(enum.StrEnum):
+    INDIVIDUAL = "individual"
+    ALL_TOGETHER = "all_together"
+
+
 class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "deals"
     __table_args__ = (
@@ -57,6 +62,7 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ),
         Index("ix_deals_created_by", "created_by"),
         Index("ix_deals_business_id", "business_id"),
+        Index("ix_deals_participating_business_id", "participating_business_id"),
         Index("ix_deals_category_id", "category_id"),
         Index(
             "ix_deals_published_at",
@@ -74,6 +80,10 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     business_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("businesses.id", ondelete="CASCADE")
     )
+    participating_business_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("businesses.id", ondelete="SET NULL"), default=None
+    )
+    stock_received_at: Mapped[datetime | None] = mapped_column(default=None)
     category_id: Mapped[UUID] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"))
     name: Mapped[str] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text())
@@ -85,6 +95,16 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             values_callable=lambda enum_cls: [member.value for member in enum_cls],
         ),
         default=DealStatus.DRAFT,
+    )
+    purchase_mode: Mapped[DealPurchaseMode] = mapped_column(
+        Enum(
+            DealPurchaseMode,
+            name="deal_purchase_mode",
+            native_enum=True,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        server_default=text("'individual'"),
+        default=DealPurchaseMode.INDIVIDUAL,
     )
     max_acceptances: Mapped[int] = mapped_column(
         SmallInteger(), server_default=text("1"), default=1
@@ -109,7 +129,10 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     deleted_at: Mapped[datetime | None] = mapped_column(default=None)
 
     creator: Mapped["User"] = relationship(foreign_keys=[created_by])
-    business: Mapped[Business | None] = relationship()
+    business: Mapped[Business | None] = relationship(foreign_keys=[business_id])
+    participating_business: Mapped[Business | None] = relationship(
+        foreign_keys=[participating_business_id]
+    )
     category: Mapped[Category] = relationship()
     natives: Mapped[list["DealNative"]] = relationship(
         cascade="all, delete-orphan", order_by="DealNative.created_at"
@@ -118,11 +141,17 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         cascade="all, delete-orphan", order_by="[DealItem.sort_order, DealItem.created_at]"
     )
     images: Mapped[list["DealImage"]] = relationship(
-        cascade="all, delete-orphan", order_by="[DealImage.sort_order, DealImage.created_at]"
+        primaryjoin="and_(DealImage.deal_id == Deal.id, DealImage.is_item_photo.is_(False))",
+        cascade="all, delete-orphan",
+        order_by="[DealImage.sort_order, DealImage.created_at]",
+    )
+    item_photos: Mapped[list["DealImage"]] = relationship(
+        primaryjoin="and_(DealImage.deal_id == Deal.id, DealImage.is_item_photo.is_(True))",
+        cascade="all, delete-orphan",
+        overlaps="images",
     )
     accepted_invitation: Mapped["DealInvitation | None"] = relationship(
-        primaryjoin="and_(DealInvitation.deal_id == Deal.id, "
-        "DealInvitation.status == 'accepted')",
+        primaryjoin="and_(DealInvitation.deal_id == Deal.id, DealInvitation.status == 'accepted')",
         viewonly=True,
         uselist=False,
     )
@@ -140,3 +169,21 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     @property
     def pickup_longitude(self) -> float | None:
         return to_shape(self.pickup_point).x if self.pickup_point is not None else None
+
+    @property
+    def hub_location(self) -> str | None:
+        if self.participating_business is None:
+            return self.pickup_location
+        return self.participating_business.address_line or self.participating_business.name
+
+    @property
+    def hub_latitude(self) -> float | None:
+        if self.participating_business is None:
+            return self.pickup_latitude
+        return self.participating_business.latitude
+
+    @property
+    def hub_longitude(self) -> float | None:
+        if self.participating_business is None:
+            return self.pickup_longitude
+        return self.participating_business.longitude

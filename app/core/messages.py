@@ -134,6 +134,7 @@ class SettingMessages:
     KEY_TAKEN = "Setting key is already in use"
     PUBLICATION_RETRIEVED = "Publication settings retrieved"
     DELIVERY_PARTNER_RETRIEVED = "Delivery Partner settings retrieved"
+    PARTICIPATION_RETRIEVED = "Participation settings retrieved"
     AMOUNT_INVALID = "{key} must be an amount between 0 and {maximum} with at most 2 decimals"
     WHOLE_NUMBER_INVALID = "{key} must be a whole number between {minimum} and {maximum}"
     RANKING_WEIGHTS_INVALID = (
@@ -222,9 +223,7 @@ class BusinessMessages:
     INVALID_CATEGORY = "Category does not exist or is not active"
     LOCATION_INCOMPLETE = "latitude and longitude must be provided together"
     OUTSIDE_COVERAGE = "The business location must be inside a supported village"
-    LOCATION_REQUIRED = (
-        "Pin the business location on the map before submitting it for verification"
-    )
+    LOCATION_REQUIRED = "Pin the business location on the map before submitting it for verification"
     APPROVE_NEEDS_LOCATION = (
         "This business has no map location. Reject it so the owner pins one and resubmits"
     )
@@ -374,7 +373,22 @@ class DealMessages:
     ITEMS_REQUIRED = "Add at least one item before submitting the deal"
     THUMBNAIL_REQUIRED = "Add a thumbnail image before submitting the deal"
     TOO_MANY_ITEMS = "A deal can have at most {limit} items"
-    TOO_MANY_IMAGES = "A deal can have at most {limit} images"
+    COVER_LIMIT = "A deal has one cover photo. Choose a single photo."
+    ITEM_PHOTO_SET = "Item photo saved"
+    ITEM_PHOTO_REMOVED = "Item photo removed"
+    ITEM_PHOTO_NOT_FOUND = "This item has no photo"
+    MIN_ABOVE_QUANTITY = (
+        "The minimum for {name} can't be more than the {quantity} available in the deal."
+    )
+    ITEM_BELOW_MIN = "Minimum {minimum} for {name}."
+    SOLD_AS_SET = "This deal is sold as a set. Add the whole deal."
+    SOLD_BY_ITEM = "This deal is sold item by item. Add its items instead."
+    ORDER_ITEMS_REQUIRED = "Choose at least one item to order."
+    SET_NEEDS_ITEMS = "A deal sold as a set needs at least {minimum} items."
+    SET_NEEDS_PRICES = "Add a deal price for {name}. Every item in a set needs one."
+    PURCHASE_MODE_LOCKED = "This deal was already submitted, so how it is sold can't be changed."
+    SET_OUT_OF_STOCK = "Not enough {name} left: this order needs {needed}, only {remaining} left."
+    TOO_MANY_SETS = "You can order at most {limit} sets of this deal."
     DEAL_PRICE_ABOVE_ORIGINAL = "deal_price cannot be higher than original_price"
     VALID_UNTIL_IN_PAST = "valid_until must be in the future"
     END_BEFORE_START = "valid_until must be after starts_at"
@@ -415,6 +429,13 @@ class DealMessages:
     INVITATION_NOT_FOUND = "You have not been invited to accept this deal"
     INVITATION_CLOSED = "This invitation is no longer open"
     NO_PROMOTER_NEARBY = "No Promoter nearby could take this deal, so it is back in your drafts"
+    NO_BUSINESS_NEARBY = (
+        "No business nearby could take part in this deal, so it is back in your drafts"
+    )
+    SUBMITTED_AWAITING_BUSINESS = (
+        "Deal submitted. It is published as soon as a nearby business agrees to take part"
+    )
+    AWAITING_BUSINESS = "A business must agree to take part before this deal can be published"
     ORDER_PLACED = "Order placed"
     ITEM_NAME_REQUIRED = "Each item needs a name unless it references a product"
     PRODUCT_DEAL_PRICE_REQUIRED = "Product items need a deal_price"
@@ -521,6 +542,17 @@ class OrderMessages:
     DELIVERED_BY_COURIER = (
         "Delivered orders are completed by the delivery person with an OTP and a photo"
     )
+    DELIVERED_BY_COLLECTION_OTP = (
+        "Enter the collection OTP of the buyer or their representative to hand this order over"
+    )
+    COLLECTED = "Order handed over"
+    COLLECTION_OTP_RENEWED = "Collection OTP renewed"
+    COLLECTION_OTP_INVALID = "The collection OTP is not correct"
+    COLLECTION_OTP_LOCKED = (
+        "Too many wrong collection OTPs; ask the buyer or their representative for a new one"
+    )
+    COLLECTION_OTP_WITH_REPRESENTATIVE = "Your representative has the collection OTP for this order"
+    NOT_COLLECTABLE = "This order is not waiting to be collected"
     TRANSITION_INVALID = "An order cannot move from '{current}' to '{target}'"
     NOT_CANCELLABLE = "An order with status '{current}' cannot be cancelled"
     CONFLICT = "The order could not be saved; try again"
@@ -650,6 +682,7 @@ class DeliveryRequestMessages:
     CASH_NOT_CONFIRMED = "Confirm that you collected the cash for this order"
     ATTEMPT_RECORDED = "Delivery attempt recorded; it will be tried again"
     FAILED = "Delivery failed and the order was cancelled"
+    FAILED_RETURN_PARCEL = "Delivery failed; bring the parcel back to the pickup point"
     NOTE_REQUIRED = "Add a note when the reason is 'other'"
     CASH_RETRIEVED = "Cash collected retrieved"
     CASH_DATE_RANGE_INVALID = "date_from must be on or before date_to"
@@ -722,6 +755,8 @@ class CartMessages:
     ITEM_ADDED = "Item added to cart"
     ITEM_UPDATED = "Cart item updated"
     ITEM_REMOVED = "Item removed from cart"
+    DEAL_ADDED = "Deal added to cart"
+    DEAL_UPDATED = "Cart deal updated"
     DEAL_REMOVED = "Deal removed from cart"
     DEAL_NOT_IN_CART = "Your cart has no items for this deal"
     BUSINESS_NOT_IN_CART = "Your cart has no products from this business"
@@ -881,6 +916,25 @@ class NotificationMessages:
         "No Promoter nearby accepted your deal '{deal_name}'. "
         "It is back in your drafts; edit it and submit it again."
     )
+    DEAL_PARTICIPATION_REQUESTED = (
+        "{actor} asks your business to take part in the deal '{deal_name}'"
+    )
+    DEAL_PARTICIPATION_ESCALATED = "No business agreed to take part in the deal '{deal_name}'"
+    DEAL_PARTICIPATION_ACCEPTED = (
+        "{actor}'s business is taking part in your deal '{deal_name}'. "
+        "Drop your stock there; open the deal for the address."
+    )
+    DEAL_STOCK_RECEIVED = "{actor} received your stock for the deal '{deal_name}'"
+    DEAL_READY_TO_PUBLISH = (
+        "{actor}'s business is taking part in the deal '{deal_name}'. You can publish it now."
+    )
+    DEAL_ACCEPTANCE_CANCELLED = (
+        "The deal '{deal_name}' went back to its creator's drafts, so you are no longer part of it."
+    )
+    DEAL_NO_BUSINESS_ACCEPTED = (
+        "No business nearby agreed to take part in your deal '{deal_name}'. "
+        "It is back in your drafts; edit it and submit it again."
+    )
     DEAL_PUBLISHED = "{actor} accepted your deal '{deal_name}'. It is now published."
     DEAL_EXPIRED = "Your deal '{deal_name}' expired because it was not accepted in time"
     DEAL_PROMOTED_FOR_BUSINESS = "{actor} published the deal '{deal_name}' for your business"
@@ -910,7 +964,7 @@ class NotificationMessages:
     BOOKING_REFUND_COMPLETED = (
         "Booking {order_number} ('{plugin_item_name}') was refunded {amount} to the customer"
     )
-    COD_DUES_OWED = "You owe {amount} in platform fee and commission for cash order {order_number}"
+    COD_DUES_OWED = "You owe the platform {amount} for cash order {order_number}"
     DUES_STATEMENT = "You have {amount} in unpaid COD dues. Please pay them to the platform"
     DUES_PAID = "Your COD dues payment of {amount} was received"
     PAYOUT_PAID = "Payout {order_number} of {amount} has been sent to you"
@@ -963,6 +1017,26 @@ class NotificationMessages:
         "Share it with the delivery person only when you have your parcel"
     )
     DELIVERY_DELIVERED = "Your order {order_number} was delivered"
+    ORDER_RETURNING = (
+        "Your order {order_number} couldn't be delivered and is going back to the pickup point. "
+        "Once it is there you can collect it or cancel it"
+    )
+    ORDER_BACK_AT_PICKUP = (
+        "Your order {order_number} is back at the pickup point. Collect it there or cancel it"
+    )
+    REPRESENTED_ORDER_BACK_AT_PICKUP = (
+        "Order {order_number}, which you are receiving, is at the pickup point. "
+        "Collect it there with your collection OTP"
+    )
+    ORDER_COLLECTED = "Your order {order_number} was collected"
+    ORDER_HANDED_OVER = "{actor} handed over order {order_number} at the pickup point"
+    RETURNED_ORDER_CANCELLED = (
+        "Order {order_number} was cancelled after it came back to the pickup point"
+    )
+    RETURNED_ORDER_REFUND_DUE = (
+        "Your order {order_number} was cancelled. {amount} will be refunded; "
+        "the delivery fee is not refunded because the trip was made"
+    )
     ORDER_REPRESENTATIVE_NAMED = "{actor} named you to receive order {order_number}"
     DELIVERY_STARTED_WITH_REPRESENTATIVE = (
         "Your order {order_number} is out for delivery. Your representative has the handover OTP"
@@ -1837,6 +1911,23 @@ class DashboardMessages:
 class ActivityLogMessages:
     LIST_RETRIEVED = "Activity logs retrieved"
     DATE_RANGE_INVALID = "date_from must be on or before date_to"
+
+
+class ParticipationRequestMessages:
+    LIST_RETRIEVED = "Participation requests retrieved"
+    ACCEPTED = "Your business is taking part in this deal"
+    DECLINED = "Participation request declined"
+    NOT_FOUND = "Your business has not been asked to take part in this deal"
+    BUSINESS_NOT_ACTIVE = "The business must be active to take part in this deal"
+    DEAL_ENDED = "This deal has already ended"
+
+
+class ParticipatingDealMessages:
+    LIST_RETRIEVED = "Participating deals retrieved"
+    STOCK_RECEIVED = "Stock marked as received"
+    NOT_FOUND = "Your business is not taking part in this deal"
+    STOCK_ALREADY_RECEIVED = "The stock for this deal was already marked as received"
+    STOCK_NOT_EXPECTED = "This deal is no longer open, so no stock is expected"
 
 
 class OfferMessages:

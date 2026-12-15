@@ -32,7 +32,7 @@ class OfferTimeoutService:
         source = self._sources[kind]
         try:
             following = self._service.expire(
-                offer_id, source.ranked_candidate_ids(subject_id), source.window()
+                offer_id, source.ranked_candidates(subject_id), source.window()
             )
             if following is None:
                 source.exhausted(subject_id)

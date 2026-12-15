@@ -1,12 +1,12 @@
 # v1 progress
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 4, Business / Service Provider. **Done:** 39 of 53 tasks. Steps 1 to 3 are complete.
+**Current step:** 4, Business / Service Provider. **Done:** 43 of 53 tasks. Steps 1 to 3 are complete.
 
-**Next:** BIZ-4, participation settings.
+**Next:** BIZ-8, handover at the business.
 
 ## By role
 
@@ -15,7 +15,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
 | 3 | Delivery Partner | 19 | 19 | Done |
-| 4 | Business / Service Provider | 10 | 3 | In progress |
+| 4 | Business / Service Provider | 10 | 7 | In progress |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
 | 7 | Super Admin | 4 | 0 | Not started |
@@ -78,11 +78,11 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | BIZ-1 | Required location | Done |
 | BIZ-2 | Existing businesses without a location | Done |
 | BIZ-3 | Verification checks the location | Done |
-| BIZ-4 | Participation settings | Not started |
-| BIZ-5 | Participation requests | Not started |
-| BIZ-6 | Participant hub | Not started |
-| BIZ-7 | Parallel submission | Not started |
-| BIZ-8 | Handover at the business | Not started |
+| BIZ-4 | Participation settings | Done |
+| BIZ-5 | Participation requests | Done |
+| BIZ-6 | Participant hub | Done |
+| BIZ-7 | Parallel submission | Done |
+| BIZ-8 | Handover at the business | In progress |
 | BIZ-9 | Participation commission | Not started |
 | BIZ-10 | Ratings on the profile | Not started |
 
@@ -134,6 +134,10 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - DP-18 needs migration `e8b4c1d7f2a6` and `python -m scripts.seed` on each server. It drops `users.promoter_id`, `users.courier_pay_per_delivery`, `delivery_routes.courier_id` and `delivery_routes.vehicle_id` and deletes the `delivery_team.*` permissions; the `/delivery-team` endpoints are gone, so the mobile and admin team screens must go with this release.
 - DP-19 needs migrations `a4d8e2c6f1b9` (admin cash received, outside the role steps) and `b7e3a9d5c2f4` (notification type `delivery_waiting_for_partner`) on each server. An unanswered offer still moves on only when the every-minute `scripts.process_offer_timeouts` job runs.
 - NL-76 needs migration `9efa46940f5f` on each server. It adds the role document lists, with the starting set for Promoter, Club / Community, Business and Delivery Partner, and `document_key` on uploaded role documents. A Super Admin can edit the lists under Users & Access → Account Role Documents.
+- BIZ-4 needs `python -m scripts.seed` on each server (new permission `participation_settings.view` and two setting rows). No migration. `participation_commission_percent` starts at 0; a Super Admin sets it before BIZ-9 is released.
+- BIZ-5 needs migration `e4c8a1d7b3f6` and `python -m scripts.seed` (new setting `business_ranking_weights`) on each server. No participation request is sent until BIZ-7 starts the search.
+- BIZ-6 needs migration `f7b2d9c4a6e1` on each server. No seed change.
+- BIZ-7 needs migration `a3e9c5b1d8f2` on each server. From this release a deal without a business cannot go live unless an active, verified, located Product business is within `publication_max_distance_km`. Deals already with a Promoter when it is released can still be published without one.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -194,3 +198,7 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-11 | BIZ-2 done: Q53 and Q54 answered (refuse submit for a business without a location, replacing Q23's sent-coordinates fallback; notify owners once plus an app banner). `POST /deals/{deal_id}/submit` returns 422 for a deal whose business has no location, checked before the product checks; drafts are unaffected. New `business_location_required` notification (migration `d4a7c2e9b1f3` adds the enum value) sent by `scripts/remind_business_locations.py`, which skips businesses with a `BUSINESS_LOCATION_REMINDED` activity log entry. 4 new tests pass; run through the flow tester in a browser. The full run's 63 failures are unrelated: 56 fail on HEAD too, and 7 PostGIS tests fail on stale code (native place `slot`, product `price`, post audience, missing `verification_status`). |
 | 2026-12-11 | BIZ-3 done: `POST /admin/businesses/{business_id}/approve` returns 422 for a business without a map location (Native and Super Admins, escalated included); reject and escalate still work, so the owner pins it and resubmits as in BIZ-1. Pinned locations always sit in a supported village, so no separate village check. No migration, endpoint shape or permission change. The flow tester's admin Businesses list shows the pin and village or "no location", with an Open map action. 2 new tests pass; the committed plugin approval test now pins its business. Run through the flow tester in a browser. The full run's 63 failures all fail on HEAD too; 113 errors as in BIZ-2. |
 | 2026-12-14 | DP-19 done: Q55 answered (same day only; buyer told the order is waiting; escalation stays open). An instant search with nobody left now tells the buyer `delivery_waiting_for_partner` instead of `delivery_expired`, and going online (`PUT /me/courier/availability`) restarts the search, as a system re-request, for each order whose instant search expired today and is still confirmed and instant, when the partner is free, in range, under the cash limit, not the buyer or seller and was not offered that request. No new endpoints. Tested (7 integration tests) and run through the flow tester, which now refreshes offers after going online; migration `b7e3a9d5c2f4` (with the admin cash migration `a4d8e2c6f1b9`) applied to the local database and checked against `schema.dbml`. Full run: 58 failed and 111 errors, all in files this change does not touch or stale against earlier tasks, after fixing the one it caused (`test_delivery_distance_km` called the renamed `search_again`). Run with `PUSH_PROVIDER=disabled` because the local `.env` points FCM at a Render-only file. A partner who becomes free while already online is not offered waiting orders. |
+| 2026-12-15 | BIZ-4 done: two settings, `participation_timeout_minutes` (1 to 1440, starts at 30) and `participation_commission_percent` (0 to 100 with at most two decimals, starts at 0), edited in the Settings editor; read-only `GET /admin/participation-settings` for Super Admin and Native Admin (`participation_settings.view`). Nothing reads them yet (BIZ-5 and BIZ-9); business ranking weights and search distance are left to BIZ-5. Also fixed: a very large percent such as `1e40` in any percent setting returned 500, now 422. No migration. 31 new tests pass; run through the flow tester in a browser. The full run has the same 167 failing or erroring names with and without the change. |
+| 2026-12-15 | BIZ-5 done: Q56 answered (any Product business). `DealParticipationSearch` offers a deal to one active, verified, located Product business at a time, never the seller's own, within `publication_max_distance_km`; ranked by distance, rating and answered share with the new `business_ranking_weights` (50/30/20, shown in `GET /admin/participation-settings`). An owner is asked once per search, for their best-ranked business (`offers.business_id`). Owners use `/me/participation-requests` (list, accept, decline); the every-minute job moves unanswered requests on; nobody left returns the deal to draft, tells the seller and escalates. Migration `e4c8a1d7b3f6` applied to the local database and checked against `schema.dbml`. Run through the flow tester in a browser. Only this task's and related tests were run, at the user's request; no full run. BIZ-6 must handle the accepted offer (hub, access to the deal, telling the seller). BIZ-7 must call `DealParticipationSearch.start` on submit and cancel the other search when one fails, including when the deal is already `in_review`, which returning to draft does not cover. |
+| 2026-12-15 | BIZ-6 done: Q57 answered (the business confirms the stock; nothing is blocked). Accepting stores `deals.participating_business_id` and tells the seller; deal and self pickup order responses, Delivery Partner pickup and Promoter distance then use the business's address and pin. The seller's own pickup is kept and applies again when the deal returns to draft or is unpublished, which also clears the participant. Owners use `GET /me/participating-deals` and `POST /me/participating-deals/{deal_id}/stock-received`. A participating owner is never offered the delivery as a partner. Migration `f7b2d9c4a6e1` applied to the local database and checked against `schema.dbml`. 11 new tests pass; run through the flow tester in a browser. Related deal, order, delivery and cart tests: 39 fail or error, the same names as without the change; no full run, at the user's request. Left for BIZ-8: the participating owner cannot see the orders or enter the pickup code yet. Undecided: a published deal stays live if its participating business is deactivated. |
+| 2026-12-15 | BIZ-7 done: Q58 answered (a Promoter's own deal is published as soon as a business accepts). Submitting a deal without a business starts the participation and Promoter searches together; nobody is asked when either side has no candidate. Publishing gives 409 until a business accepts, then the Promoter gets `deal_ready_to_publish`. When either search ends with nobody (`DealDraftReturn`), the deal returns to draft from pending or review, the other request is withdrawn and anyone who had accepted gets `deal_acceptance_cancelled`. An ended deal can no longer be accepted by a business, and a Promoter whose own deal is waiting cannot be downgraded. Migration `a3e9c5b1d8f2` applied to the local database. 15 new tests pass and the older publication, review and self-publish tests were adapted; run through the flow tester in a browser. Only this task's and related tests were run, at the user's request; no full run. |

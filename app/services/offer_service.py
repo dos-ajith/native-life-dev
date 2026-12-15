@@ -1,4 +1,5 @@
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -20,6 +21,12 @@ RESPONSE_HISTORY_WINDOW = timedelta(days=90)
 ANSWERED_STATUSES = (OfferStatus.ACCEPTED, OfferStatus.REJECTED)
 
 
+@dataclass(frozen=True)
+class OfferCandidate:
+    user_id: UUID
+    business_id: UUID | None = None
+
+
 class OfferService:
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -30,14 +37,14 @@ class OfferService:
         self,
         kind: OfferKind,
         subject_id: UUID,
-        ranked_candidate_ids: Sequence[UUID],
+        ranked_candidates: Sequence[OfferCandidate],
         window: timedelta,
         actor: User | None,
     ) -> Offer | None:
         if self._offers.get_pending(kind, subject_id) is not None:
             raise ConflictError(OfferMessages.ALREADY_PENDING)
         try:
-            offer = self._offer_next(kind, subject_id, uuid4(), ranked_candidate_ids, window)
+            offer = self._offer_next(kind, subject_id, uuid4(), ranked_candidates, window)
             self._db.commit()
         except IntegrityError as exc:
             self._db.rollback()
@@ -55,28 +62,26 @@ class OfferService:
         self,
         kind: OfferKind,
         subject_id: UUID,
-        ranked_candidate_ids: Sequence[UUID],
+        ranked_candidates: Sequence[OfferCandidate],
         window: timedelta,
         actor: User,
     ) -> Offer | None:
         offer = self._answer(kind, subject_id, actor, OfferStatus.REJECTED)
-        next_offer = self._offer_next(
-            kind, subject_id, offer.search_id, ranked_candidate_ids, window
-        )
+        next_offer = self._offer_next(kind, subject_id, offer.search_id, ranked_candidates, window)
         self._db.commit()
         self._log(actor, ActivityAction.OFFER_REJECTED, offer)
         self._log_sent(next_offer, None)
         return next_offer
 
     def expire(
-        self, offer_id: UUID, ranked_candidate_ids: Sequence[UUID], window: timedelta
+        self, offer_id: UUID, ranked_candidates: Sequence[OfferCandidate], window: timedelta
     ) -> Offer | None:
         offer = self._offers.expire(offer_id, naive_app_now())
         if offer is None:
             self._db.rollback()
             raise ConflictError(OfferMessages.NOT_OPEN)
         next_offer = self._offer_next(
-            offer.kind, offer.subject_id, offer.search_id, ranked_candidate_ids, window
+            offer.kind, offer.subject_id, offer.search_id, ranked_candidates, window
         )
         self._db.commit()
         self._log(None, ActivityAction.OFFER_EXPIRED, offer)
@@ -130,14 +135,14 @@ class OfferService:
         kind: OfferKind,
         subject_id: UUID,
         search_id: UUID,
-        ranked_candidate_ids: Sequence[UUID],
+        ranked_candidates: Sequence[OfferCandidate],
         window: timedelta,
     ) -> Offer | None:
         offered = self._offers.offered_candidate_ids(search_id)
-        candidate_id = next(
-            (candidate for candidate in ranked_candidate_ids if candidate not in offered), None
+        candidate = next(
+            (ranked for ranked in ranked_candidates if ranked.user_id not in offered), None
         )
-        if candidate_id is None:
+        if candidate is None:
             return None
         now = naive_app_now()
         return self._offers.add(
@@ -145,7 +150,8 @@ class OfferService:
                 kind=kind,
                 subject_id=subject_id,
                 search_id=search_id,
-                candidate_id=candidate_id,
+                candidate_id=candidate.user_id,
+                business_id=candidate.business_id,
                 offered_at=now,
                 expires_at=now + window,
             )
@@ -156,14 +162,17 @@ class OfferService:
             self._log(actor, ActivityAction.OFFER_SENT, offer)
 
     def _log(self, actor: User | None, action: str, offer: Offer) -> None:
+        metadata = {
+            "kind": offer.kind.value,
+            "subject_id": str(offer.subject_id),
+            "candidate_id": str(offer.candidate_id),
+        }
+        if offer.business_id is not None:
+            metadata["business_id"] = str(offer.business_id)
         self._activity_logs.log(
             actor=actor,
             action=action,
             entity_type=ENTITY_TYPE,
             entity_id=offer.id,
-            metadata={
-                "kind": offer.kind.value,
-                "subject_id": str(offer.subject_id),
-                "candidate_id": str(offer.candidate_id),
-            },
+            metadata=metadata,
         )

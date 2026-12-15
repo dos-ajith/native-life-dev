@@ -9,6 +9,7 @@ from app.models.user import User
 from app.plugins.registry import PluginRegistry
 from app.repositories.order_repository import OrderRepository
 from app.schemas.order import (
+    CollectionOtpConfirm,
     OrderCancel,
     OrderRead,
     OrderStatusCountsRead,
@@ -20,6 +21,7 @@ from app.schemas.order import (
 from app.schemas.pagination import PaginationParams
 from app.services.instant_pickup_service import InstantPickupService
 from app.services.order_cancellation import OrderCancellation
+from app.services.order_collection_service import OrderCollectionService
 from app.services.order_fulfilment import OrderFulfilment
 
 
@@ -29,6 +31,7 @@ class SellerOrderService:
         self._cancellation = OrderCancellation(db, registry)
         self._fulfilment = OrderFulfilment(db)
         self._pickup = InstantPickupService(db)
+        self._collection = OrderCollectionService(db)
 
     def list_orders(
         self, query: SellerOrderListQuery, params: PaginationParams, actor: User
@@ -56,6 +59,10 @@ class SellerOrderService:
     def confirm_pickup(self, order_id: UUID, payload: PickupCodeConfirm, actor: User) -> OrderRead:
         order = self._order_of(order_id, actor, for_update=True)
         return OrderRead.from_order(self._pickup.confirm(order, payload.code, actor))
+
+    def collect(self, order_id: UUID, payload: CollectionOtpConfirm, actor: User) -> OrderRead:
+        order = self._order_of(order_id, actor, for_update=True)
+        return OrderRead.from_order(self._collection.collect(order, payload.code, actor))
 
     def cancel(self, order_id: UUID, payload: OrderCancel, actor: User) -> OrderRead:
         order = self._order_of(order_id, actor, for_update=True)

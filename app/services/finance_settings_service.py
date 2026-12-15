@@ -108,9 +108,9 @@ def parse_percent(key: str, raw: object) -> Decimal:
         percent = Decimal(str(raw if raw is not None else "").strip())
     except InvalidOperation as exc:
         raise BusinessRuleError(message) from exc
-    if not percent.is_finite() or percent != percent.quantize(PERCENT_STEP):
+    if not percent.is_finite() or not MIN_PERCENT <= percent <= MAX_PERCENT:
         raise BusinessRuleError(message)
-    if not MIN_PERCENT <= percent <= MAX_PERCENT:
+    if percent != percent.quantize(PERCENT_STEP):
         raise BusinessRuleError(message)
     return percent.quantize(PERCENT_STEP)
 

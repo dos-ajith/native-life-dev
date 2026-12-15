@@ -22,7 +22,7 @@ from app.services.delivery_partner_ranking_service import DeliveryPartnerRanking
 from app.services.delivery_partner_settings_service import DeliveryPartnerSettingsService
 from app.services.escalation_service import EscalationService
 from app.services.notification_service import NotificationService
-from app.services.offer_service import RESPONSE_HISTORY_WINDOW, OfferService
+from app.services.offer_service import RESPONSE_HISTORY_WINDOW, OfferCandidate, OfferService
 from app.services.pickup_point import PickupPoint, order_pickup
 from app.services.ranking import ResponseHistory
 
@@ -53,7 +53,7 @@ class InstantDeliverySearch:
         )
         return order_pickup(order, business)
 
-    def ranked_candidate_ids(self, subject_id: UUID) -> list[UUID]:
+    def ranked_candidates(self, subject_id: UUID) -> list[OfferCandidate]:
         self._availability.lock_offering()
         request = self._requests.get(subject_id)
         order = self._orders.get(request.order_id) if request is not None else None
@@ -71,7 +71,7 @@ class InstantDeliverySearch:
             if partner_id not in involved
         }
         ranked = self._ranking.rank(distances, self._cancellation_histories(distances.keys()))
-        return [candidate.id for candidate in ranked]
+        return [OfferCandidate(candidate.id) for candidate in ranked]
 
     def can_offer_to(self, order: Order, partner_id: UUID) -> bool:
         pickup = self.pickup_for(order)
@@ -95,13 +95,13 @@ class InstantDeliverySearch:
         ):
             return
         offer = self._offers.start(
-            KIND, request.id, self.ranked_candidate_ids(request.id), self.window(), actor
+            KIND, request.id, self.ranked_candidates(request.id), self.window(), actor
         )
         self._follow_up(request.id, offer)
 
     def decline(self, request_id: UUID, actor: User) -> None:
         following = self._offers.reject(
-            KIND, request_id, self.ranked_candidate_ids(request_id), self.window(), actor
+            KIND, request_id, self.ranked_candidates(request_id), self.window(), actor
         )
         self._follow_up(request_id, following)
 
@@ -167,6 +167,8 @@ class InstantDeliverySearch:
                 involved.add(business.owner_id)
         elif order.deal is not None:
             involved.add(order.deal.created_by)
+            if order.deal.participating_business is not None:
+                involved.add(order.deal.participating_business.owner_id)
         return involved
 
     def _cancellation_histories(

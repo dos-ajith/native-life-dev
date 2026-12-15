@@ -28,6 +28,8 @@ class OrderFulfilment:
     ) -> Order:
         if target == OrderStatus.CANCELLED:
             raise BusinessRuleError(OrderMessages.USE_CANCEL)
+        if target == OrderStatus.DELIVERED and order.is_collectable:
+            raise BusinessRuleError(OrderMessages.DELIVERED_BY_COLLECTION_OTP)
         if (
             target == OrderStatus.DELIVERED
             and not via_delivery
@@ -43,6 +45,18 @@ class OrderFulfilment:
             )
         if target == OrderStatus.SHIPPED:
             ensure_paid_if_online(order)
+        self._save_status(order, target, actor)
+        if target == OrderStatus.CONFIRMED:
+            self._instant_search.start_for_order(order, actor)
+        return order
+
+    def complete_collection(self, order: Order, actor: User) -> Order:
+        ensure_paid_if_online(order)
+        self._save_status(order, OrderStatus.DELIVERED, actor)
+        return order
+
+    def _save_status(self, order: Order, target: OrderStatus, actor: User) -> None:
+        current = order.status
         order.status = target
         self._db.commit()
         self._activity_logs.log(
@@ -53,9 +67,6 @@ class OrderFulfilment:
             metadata={"from": current.value, "to": target.value},
         )
         self._earnings.sync_order(order.id, actor)
-        if target == OrderStatus.CONFIRMED:
-            self._instant_search.start_for_order(order, actor)
-        return order
 
     def _awaits_pickup_code(self, order: Order) -> bool:
         if order.delivery_option != DeliveryOption.INSTANT:

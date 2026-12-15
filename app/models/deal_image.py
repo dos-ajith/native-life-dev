@@ -23,4 +23,7 @@ class DealImage(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     content_type: Mapped[str] = mapped_column(String(100))
     file_size_bytes: Mapped[int] = mapped_column(Integer())
     is_thumbnail: Mapped[bool] = mapped_column(Boolean(), default=False)
+    is_item_photo: Mapped[bool] = mapped_column(
+        Boolean(), server_default=text("false"), default=False
+    )
     sort_order: Mapped[int] = mapped_column(Integer(), default=0)

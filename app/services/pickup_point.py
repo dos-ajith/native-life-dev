@@ -21,10 +21,11 @@ def business_pickup(business: Business) -> PickupPoint | None:
 
 
 def deal_pickup(deal: Deal) -> PickupPoint | None:
-    latitude, longitude = deal.pickup_latitude, deal.pickup_longitude
+    latitude, longitude = deal.hub_latitude, deal.hub_longitude
     if latitude is not None and longitude is not None:
-        name = deal.business.name if deal.business is not None else deal.name
-        return PickupPoint(name, deal.pickup_location, latitude, longitude)
+        host = deal.participating_business or deal.business
+        name = host.name if host is not None else deal.name
+        return PickupPoint(name, deal.hub_location, latitude, longitude)
     return business_pickup(deal.business) if deal.business is not None else None
 
 

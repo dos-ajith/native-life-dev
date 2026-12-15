@@ -65,6 +65,7 @@ class DealCancellationService:
         self._invitations.close_open([deal.id])
         self._db.commit()
         self._offers.withdraw(OfferKind.DEAL_PUBLICATION, deal.id, actor)
+        self._offers.withdraw(OfferKind.DEAL_PARTICIPATION, deal.id, actor)
         cancelled_orders = self._cancel_open_orders(deal.id, actor)
         self._activity_logs.log(
             actor=actor,

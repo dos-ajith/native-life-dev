@@ -197,7 +197,12 @@ def fail_my_delivery(
         current_user,
     )
     request = CourierRequestService(db).get_for(request_id, current_user)
-    message = DeliveryRequestMessages.FAILED if final else DeliveryRequestMessages.ATTEMPT_RECORDED
+    if request.return_pending:
+        message = DeliveryRequestMessages.FAILED_RETURN_PARCEL
+    elif final:
+        message = DeliveryRequestMessages.FAILED
+    else:
+        message = DeliveryRequestMessages.ATTEMPT_RECORDED
     return SuccessResponse(message=message, data=request)
 
 

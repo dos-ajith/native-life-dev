@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import RoleSlug
+from app.models.business import Business
 from app.models.deal import Deal
 from app.models.promoter_location import PromoterLocation
 from app.models.role import Role
@@ -21,7 +22,8 @@ class PromoterLocationRepository:
 
     def distances_to_deal_km(self, deal_id: UUID, max_distance_km: int) -> dict[UUID, float]:
         promoter_point = as_geography(PromoterLocation.location)
-        hub = as_geography(Deal.pickup_point)
+        hub_point = func.coalesce(Business.location, Deal.pickup_point)
+        hub = as_geography(hub_point)
         statement = (
             select(
                 PromoterLocation.user_id,
@@ -31,13 +33,14 @@ class PromoterLocationRepository:
             .join(UserRoleAssignment, UserRoleAssignment.user_id == User.id)
             .join(Role, Role.id == UserRoleAssignment.role_id)
             .join(Deal, Deal.id == deal_id)
+            .outerjoin(Business, Business.id == Deal.participating_business_id)
             .where(
                 Role.slug == RoleSlug.PROMOTER,
                 UserRoleAssignment.verified_at.is_not(None),
                 User.status == UserStatus.ACTIVE,
                 User.deleted_at.is_(None),
                 User.id != Deal.created_by,
-                Deal.pickup_point.is_not(None),
+                hub_point.is_not(None),
                 func.ST_DWithin(promoter_point, hub, max_distance_km * METERS_PER_KM),
             )
         )

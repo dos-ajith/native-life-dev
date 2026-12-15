@@ -11,13 +11,14 @@ from app.models.business import Business, BusinessStatus, BusinessVerificationSt
 from app.models.business_document import BusinessDocument
 from app.models.business_image import BusinessImage
 from app.models.category import Category
+from app.models.deal import Deal
 from app.models.gis_district import GisDistrict
 from app.models.gis_state import GisState
 from app.models.gis_taluk import GisTaluk
 from app.models.gis_village import GisVillage
-from app.models.user import User
+from app.models.user import User, UserStatus
 from app.repositories.category_repository import category_subtree_ids, unavailable_category_tree_ids
-from app.repositories.spatial import as_geography, point_from_coordinates
+from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 from app.schemas.business import BusinessDiscoveryQuery
 from app.schemas.business_review import BusinessReviewQuery, BusinessReviewScope
 from app.schemas.pagination import PaginationParams
@@ -34,6 +35,13 @@ class BusinessDiscoveryRow:
     parent_category_name: str | None
     distance_meters: float | None = None
     image_url: str | None = None
+
+
+@dataclass(frozen=True)
+class NearbyBusiness:
+    id: UUID
+    owner_id: UUID
+    distance_km: float
 
 
 @dataclass(frozen=True)
@@ -131,6 +139,32 @@ class BusinessRepository:
         point = as_geography(point_from_coordinates(latitude, longitude))
         conditions = [*_listed_conditions(), _within_radius(point, radius_meters)]
         return bool(self._db.scalar(select(exists().where(*conditions))))
+
+    def list_participation_candidates(
+        self, deal_id: UUID, category_root_id: UUID, max_distance_km: int
+    ) -> list[NearbyBusiness]:
+        hub = as_geography(Deal.pickup_point)
+        statement = (
+            select(
+                Business.id,
+                Business.owner_id,
+                func.ST_Distance(as_geography(Business.location), hub) / METERS_PER_KM,
+            )
+            .join(Deal, Deal.id == deal_id)
+            .join(User, User.id == Business.owner_id)
+            .where(
+                *_listed_conditions(),
+                Business.verification_status == BusinessVerificationStatus.VERIFIED,
+                Business.category_id.in_(category_subtree_ids(category_root_id)),
+                Business.owner_id != Deal.created_by,
+                User.status == UserStatus.ACTIVE,
+                _within_radius(hub, max_distance_km * METERS_PER_KM),
+            )
+        )
+        return [
+            NearbyBusiness(id=business_id, owner_id=owner_id, distance_km=float(distance))
+            for business_id, owner_id, distance in self._db.execute(statement)
+        ]
 
     def list_active_without_location(self) -> list[Business]:
         return list(

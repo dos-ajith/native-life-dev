@@ -56,7 +56,7 @@ class DealDeliveryService:
                     window_end=settings.route_end_time,
                 )
             )
-        if DeliveryOption.SELF_PICKUP in offered and deal.pickup_location is not None:
+        if DeliveryOption.SELF_PICKUP in offered and deal.hub_location is not None:
             options.append(_open_option(DeliveryOption.SELF_PICKUP, Decimal(0)))
         return options
 

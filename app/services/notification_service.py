@@ -135,6 +135,19 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
         NotificationMessages.DEAL_PUBLICATION_ESCALATED
     ),
     NotificationType.DEAL_RETURNED_TO_DRAFT: NotificationMessages.DEAL_RETURNED_TO_DRAFT,
+    NotificationType.DEAL_PARTICIPATION_REQUESTED: (
+        NotificationMessages.DEAL_PARTICIPATION_REQUESTED
+    ),
+    NotificationType.DEAL_PARTICIPATION_ESCALATED: (
+        NotificationMessages.DEAL_PARTICIPATION_ESCALATED
+    ),
+    NotificationType.DEAL_NO_BUSINESS_ACCEPTED: NotificationMessages.DEAL_NO_BUSINESS_ACCEPTED,
+    NotificationType.DEAL_PARTICIPATION_ACCEPTED: (
+        NotificationMessages.DEAL_PARTICIPATION_ACCEPTED
+    ),
+    NotificationType.DEAL_STOCK_RECEIVED: NotificationMessages.DEAL_STOCK_RECEIVED,
+    NotificationType.DEAL_READY_TO_PUBLISH: NotificationMessages.DEAL_READY_TO_PUBLISH,
+    NotificationType.DEAL_ACCEPTANCE_CANCELLED: NotificationMessages.DEAL_ACCEPTANCE_CANCELLED,
     NotificationType.DEAL_PUBLISHED: NotificationMessages.DEAL_PUBLISHED,
     NotificationType.DEAL_EXPIRED: NotificationMessages.DEAL_EXPIRED,
     NotificationType.DEAL_PROMOTED_FOR_BUSINESS: NotificationMessages.DEAL_PROMOTED_FOR_BUSINESS,
@@ -154,6 +167,15 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.BOOKING_REFUND_REQUESTED: NotificationMessages.BOOKING_REFUND_REQUESTED,
     NotificationType.BOOKING_REFUND_COMPLETED: NotificationMessages.BOOKING_REFUND_COMPLETED,
     NotificationType.COD_DUES_OWED: NotificationMessages.COD_DUES_OWED,
+    NotificationType.ORDER_RETURNING: NotificationMessages.ORDER_RETURNING,
+    NotificationType.ORDER_BACK_AT_PICKUP: NotificationMessages.ORDER_BACK_AT_PICKUP,
+    NotificationType.REPRESENTED_ORDER_BACK_AT_PICKUP: (
+        NotificationMessages.REPRESENTED_ORDER_BACK_AT_PICKUP
+    ),
+    NotificationType.ORDER_COLLECTED: NotificationMessages.ORDER_COLLECTED,
+    NotificationType.ORDER_HANDED_OVER: NotificationMessages.ORDER_HANDED_OVER,
+    NotificationType.RETURNED_ORDER_CANCELLED: NotificationMessages.RETURNED_ORDER_CANCELLED,
+    NotificationType.RETURNED_ORDER_REFUND_DUE: NotificationMessages.RETURNED_ORDER_REFUND_DUE,
     NotificationType.DUES_STATEMENT: NotificationMessages.DUES_STATEMENT,
     NotificationType.DUES_PAID: NotificationMessages.DUES_PAID,
     NotificationType.PAYOUT_PAID: NotificationMessages.PAYOUT_PAID,
@@ -662,6 +684,14 @@ class NotificationService:
                 admin.id, None, NotificationType.DEAL_PUBLICATION_ESCALATED, deal_id, deal_name
             )
 
+    def notify_deal_participation_escalated(
+        self, native_admin_id: UUID | None, deal_id: UUID, deal_name: str
+    ) -> None:
+        for admin in self._escalation_recipients(native_admin_id):
+            self._notify_deal(
+                admin.id, None, NotificationType.DEAL_PARTICIPATION_ESCALATED, deal_id, deal_name
+            )
+
     def notify_delivery_escalated(
         self,
         native_admin_id: UUID | None,
@@ -682,6 +712,18 @@ class NotificationService:
     ) -> None:
         self._notify_deal(
             creator_id, None, NotificationType.DEAL_RETURNED_TO_DRAFT, deal_id, deal_name
+        )
+
+    def notify_deal_acceptance_cancelled(
+        self, user_id: UUID, deal_id: UUID, deal_name: str
+    ) -> None:
+        self._notify_deal(
+            user_id, None, NotificationType.DEAL_ACCEPTANCE_CANCELLED, deal_id, deal_name
+        )
+
+    def notify_no_business_accepted(self, creator_id: UUID, deal_id: UUID, deal_name: str) -> None:
+        self._notify_deal(
+            creator_id, None, NotificationType.DEAL_NO_BUSINESS_ACCEPTED, deal_id, deal_name
         )
 
     def notify_deal_published(
@@ -926,6 +968,28 @@ class NotificationService:
             metadata[DELIVERY_DATE_METADATA_KEY] = delivery_date
         self._create_if_enabled(
             recipient_id=representative_id,
+            actor_id=actor_id,
+            type_=type_,
+            entity_type=ORDER_ENTITY_TYPE,
+            entity_id=order_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata=metadata,
+        )
+
+    def notify_order(
+        self,
+        recipient_id: UUID,
+        actor_id: UUID | None,
+        type_: NotificationType,
+        order_id: UUID,
+        order_number: str,
+        amount: str | None = None,
+    ) -> None:
+        metadata = {ORDER_NUMBER_METADATA_KEY: order_number}
+        if amount is not None:
+            metadata[AMOUNT_METADATA_KEY] = amount
+        self._create_if_enabled(
+            recipient_id=recipient_id,
             actor_id=actor_id,
             type_=type_,
             entity_type=ORDER_ENTITY_TYPE,

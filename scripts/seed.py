@@ -37,6 +37,7 @@ from app.services.finance_settings_service import (
     PAYOUT_FREQUENCY_SETTING_KEY,
     PERCENT_SETTING_KEYS,
 )
+from app.services.participation_settings_service import DEFAULT_PARTICIPATION_SETTINGS
 from app.services.publication_settings_service import (
     DEFAULT_PROMOTER_RANKING_WEIGHTS,
     DEFAULT_PUBLICATION_MAX_DISTANCE_KM,
@@ -96,6 +97,7 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.BUSINESS_CREATE_ANY,
     PermissionName.PUBLICATION_SETTINGS_VIEW,
     PermissionName.DELIVERY_PARTNER_SETTINGS_VIEW,
+    PermissionName.PARTICIPATION_SETTINGS_VIEW,
     PermissionName.ROLE_MANAGEMENT_VIEW,
     PermissionName.ROLE_MANAGEMENT_UPGRADE,
     PermissionName.ROLE_MANAGEMENT_DOWNGRADE,
@@ -172,6 +174,7 @@ DEFAULT_SETTINGS = {
         DEFAULT_PROMOTER_RANKING_WEIGHTS
     ),
     **DEFAULT_PARTNER_SETTINGS,
+    **DEFAULT_PARTICIPATION_SETTINGS,
 }
 
 OBSOLETE_SETTING_KEYS = (

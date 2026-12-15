@@ -12,6 +12,7 @@ class OfferKind(enum.StrEnum):
     DEAL_PUBLICATION = "deal_publication"
     INSTANT_DELIVERY = "instant_delivery"
     ROUTE_RUN = "route_run"
+    DEAL_PARTICIPATION = "deal_participation"
 
 
 class OfferStatus(enum.StrEnum):
@@ -49,6 +50,9 @@ class Offer(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     subject_id: Mapped[UUID]
     search_id: Mapped[UUID]
     candidate_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    business_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"), default=None
+    )
     status: Mapped[OfferStatus] = mapped_column(
         Enum(
             OfferStatus,

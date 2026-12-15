@@ -37,6 +37,13 @@ class NotificationType(enum.StrEnum):
     DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN = "deal_no_eligible_acceptors_admin"
     DEAL_PUBLICATION_ESCALATED = "deal_publication_escalated"
     DEAL_RETURNED_TO_DRAFT = "deal_returned_to_draft"
+    DEAL_PARTICIPATION_REQUESTED = "deal_participation_requested"
+    DEAL_PARTICIPATION_ESCALATED = "deal_participation_escalated"
+    DEAL_NO_BUSINESS_ACCEPTED = "deal_no_business_accepted"
+    DEAL_PARTICIPATION_ACCEPTED = "deal_participation_accepted"
+    DEAL_STOCK_RECEIVED = "deal_stock_received"
+    DEAL_READY_TO_PUBLISH = "deal_ready_to_publish"
+    DEAL_ACCEPTANCE_CANCELLED = "deal_acceptance_cancelled"
     DEAL_PUBLISHED = "deal_published"
     DEAL_EXPIRED = "deal_expired"
     DEAL_PROMOTED_FOR_BUSINESS = "deal_promoted_for_business"
@@ -118,6 +125,13 @@ class NotificationType(enum.StrEnum):
     DUES_STATEMENT = "dues_statement"
     DUES_PAID = "dues_paid"
     PAYOUT_PAID = "payout_paid"
+    ORDER_RETURNING = "order_returning"
+    ORDER_BACK_AT_PICKUP = "order_back_at_pickup"
+    REPRESENTED_ORDER_BACK_AT_PICKUP = "represented_order_back_at_pickup"
+    ORDER_COLLECTED = "order_collected"
+    ORDER_HANDED_OVER = "order_handed_over"
+    RETURNED_ORDER_CANCELLED = "returned_order_cancelled"
+    RETURNED_ORDER_REFUND_DUE = "returned_order_refund_due"
 
 
 class Notification(Base, UUIDPrimaryKeyMixin):

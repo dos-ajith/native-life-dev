@@ -39,7 +39,9 @@ from app.api.v1.deals import images as deal_image_routes
 from app.api.v1.deals import items as deal_item_routes
 from app.api.v1.deals import orders as deal_order_routes
 from app.api.v1.deals import owner_review as deal_owner_review_routes
+from app.api.v1.deals import participating_deals as participating_deal_routes
 from app.api.v1.deals import participation as deal_participation_routes
+from app.api.v1.deals import participation_requests as participation_request_routes
 from app.api.v1.deals import routes as deal_routes
 from app.api.v1.deliveries import admin_cash as delivery_cash_admin_routes
 from app.api.v1.deliveries import admin_route_runs as delivery_route_run_admin_routes
@@ -91,6 +93,7 @@ from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_reques
 from app.api.v1.role_upgrade_requests import routes as role_upgrade_request_routes
 from app.api.v1.roles import routes as role_routes
 from app.api.v1.settings import delivery_partner as delivery_partner_setting_routes
+from app.api.v1.settings import participation as participation_setting_routes
 from app.api.v1.settings import publication as publication_setting_routes
 from app.api.v1.settings import routes as setting_routes
 from app.api.v1.updates import routes as update_routes
@@ -120,6 +123,7 @@ api_router.include_router(permission_routes.router)
 api_router.include_router(setting_routes.router)
 api_router.include_router(publication_setting_routes.router)
 api_router.include_router(delivery_partner_setting_routes.router)
+api_router.include_router(participation_setting_routes.router)
 api_router.include_router(user_settings_routes.router)
 api_router.include_router(user_routes.router)
 api_router.include_router(user_address_routes.router)
@@ -194,6 +198,8 @@ api_router.include_router(delivery_availability_routes.router)
 api_router.include_router(deal_delivery_routes.settings_router)
 api_router.include_router(deal_participation_routes.router)
 api_router.include_router(deal_participation_routes.me_router)
+api_router.include_router(participation_request_routes.router)
+api_router.include_router(participating_deal_routes.router)
 api_router.include_router(deal_order_routes.router)
 api_router.include_router(cart_routes.router)
 api_router.include_router(order_routes.router)

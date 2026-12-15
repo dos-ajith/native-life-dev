@@ -16,6 +16,7 @@ from app.services.deal_commerce_resolver import DealCommerceResolver
 from app.services.delivery_request_service import DeliveryRequestService
 from app.services.earning_ledger import EarningLedger
 from app.services.instant_delivery_search import InstantDeliverySearch
+from app.services.returned_order_notifier import ReturnedOrderNotifier
 
 ENTITY_TYPE = "order"
 
@@ -28,6 +29,7 @@ class OrderCancellation:
         self._activity_logs = ActivityLogService(db)
         self._earnings = EarningLedger(db)
         self._instant_search = InstantDeliverySearch(db)
+        self._returned_orders = ReturnedOrderNotifier(db)
 
     def cancel(
         self,
@@ -36,7 +38,8 @@ class OrderCancellation:
         reason: str | None,
         allowed_statuses: Collection[OrderStatus],
     ) -> Order:
-        if order.status not in allowed_statuses:
+        back_at_pickup = order.is_back_at_pickup
+        if order.status not in allowed_statuses and not back_at_pickup:
             raise BusinessRuleError(
                 OrderMessages.NOT_CANCELLABLE.format(current=order.status.value)
             )
@@ -56,9 +59,9 @@ class OrderCancellation:
             metadata={"order_number": order.order_number, "from": previous_status.value},
         )
         self._earnings.sync_order(order.id, actor)
-        self._delivery_requests.notify_cancelled_stops(
-            cancelled_stops, order.order_number, actor
-        )
+        self._delivery_requests.notify_cancelled_stops(cancelled_stops, order.order_number, actor)
+        if back_at_pickup:
+            self._returned_orders.notify_cancelled(order, actor)
         return order
 
     def discard_unpaid(self, order: Order, customer_id: UUID, reason: str) -> Order:

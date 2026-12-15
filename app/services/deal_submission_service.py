@@ -19,9 +19,11 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import DealAccessPolicy, ensure_draft, get_deal
 from app.services.deal_eligibility_service import DealEligibilityService
 from app.services.deal_expiry_service import deal_clock_now
+from app.services.deal_participation_search import DealParticipationSearch
 from app.services.deal_product_item_service import DealProductItemService
 from app.services.deal_publication_search import DealPublicationSearch
 from app.services.deal_service import DealContentValidator, promoted_hub
+from app.services.deal_sets import ensure_enough_items_for_set, ensure_set_is_priced
 from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "deal"
@@ -32,6 +34,7 @@ DEAL_MAX_ACCEPTANCES = 1
 class DealSubmissionResult:
     deal: DealRead
     invited_count: int
+    message: str
 
 
 class DealSubmissionService:
@@ -48,6 +51,7 @@ class DealSubmissionService:
         self._content = DealContentValidator(db)
         self._access = DealAccessPolicy(db)
         self._search = DealPublicationSearch(db, publisher)
+        self._participation = DealParticipationSearch(db, publisher)
         self._eligibility = DealEligibilityService(db)
         self._notifications = NotificationService(db, publisher)
         self._activity_logs = ActivityLogService(db)
@@ -63,12 +67,35 @@ class DealSubmissionService:
             raise ConflictError(DealMessages.NOT_DRAFT)
         self._deals.set_primary_village(deal.id, village_id)
         own_role_id = self._eligibility.verified_promoter_role_id(actor)
-        if own_role_id is not None:
+        if own_role_id is not None and deal.business_id is not None:
             return self._publish_by_creator(deal, actor, own_role_id, village_id, now)
+        if own_role_id is not None:
+            self._invitations.add_accepted(deal.id, actor.id, own_role_id, now)
         self._db.commit()
         self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, {"village_id": str(village_id)})
-        offer = self._search.start(deal, actor)
-        return self._result(deal.id, actor, 0 if offer is None else 1)
+        if deal.business_id is not None:
+            return self._ask_promoter(deal, actor)
+        if own_role_id is not None:
+            return self._ask_business(deal, actor)
+        return self._ask_both(deal, actor)
+
+    def _ask_promoter(self, deal: Deal, actor: User) -> DealSubmissionResult:
+        if self._search.start(deal, actor) is None:
+            return self._result(deal.id, actor, 0, DealMessages.NO_PROMOTER_NEARBY)
+        return self._result(deal.id, actor, 1, DealMessages.SUBMITTED)
+
+    def _ask_business(self, deal: Deal, actor: User) -> DealSubmissionResult:
+        if self._participation.start(deal, actor) is None:
+            return self._result(deal.id, actor, 0, DealMessages.NO_BUSINESS_NEARBY)
+        return self._result(deal.id, actor, 0, DealMessages.SUBMITTED_AWAITING_BUSINESS)
+
+    def _ask_both(self, deal: Deal, actor: User) -> DealSubmissionResult:
+        if (
+            self._search.ranked_candidates(deal.id)
+            and self._participation.start(deal, actor) is None
+        ):
+            return self._result(deal.id, actor, 0, DealMessages.NO_BUSINESS_NEARBY)
+        return self._ask_promoter(deal, actor)
 
     def _publish_by_creator(
         self, deal: Deal, actor: User, role_id: UUID, village_id: UUID, now: datetime
@@ -83,7 +110,7 @@ class DealSubmissionService:
         self._log(actor, ActivityAction.DEAL_ACCEPTED, deal.id, {"self_accepted": True})
         self._log(actor, ActivityAction.DEAL_PUBLISHED, deal.id, {"self_accepted": True})
         self._notify_business_owner(deal, actor)
-        return self._result(deal.id, actor, 0)
+        return self._result(deal.id, actor, 0, DealMessages.SUBMITTED)
 
     def _notify_business_owner(self, deal: Deal, actor: User) -> None:
         if deal.business is not None and deal.business.owner_id != actor.id:
@@ -98,6 +125,8 @@ class DealSubmissionService:
     def _ensure_ready(self, deal: Deal, actor: User) -> UUID:
         if not deal.items:
             raise BusinessRuleError(DealMessages.ITEMS_REQUIRED)
+        ensure_enough_items_for_set(deal.purchase_mode, len(deal.items))
+        ensure_set_is_priced(deal)
         if not any(image.is_thumbnail for image in deal.images):
             raise BusinessRuleError(DealMessages.THUMBNAIL_REQUIRED)
         if deal.valid_until is not None and deal.valid_until <= deal_clock_now():
@@ -121,10 +150,13 @@ class DealSubmissionService:
         if deal.pickup_point is None:
             raise BusinessRuleError(DealMessages.PICKUP_COORDINATES_REQUIRED)
 
-    def _result(self, deal_id: UUID, actor: User, invited_count: int) -> DealSubmissionResult:
+    def _result(
+        self, deal_id: UUID, actor: User, invited_count: int, message: str
+    ) -> DealSubmissionResult:
         return DealSubmissionResult(
             deal=DealRead.from_deal(get_deal(self._deals, deal_id), actor),
             invited_count=invited_count,
+            message=message,
         )
 
     def _log(self, actor: User, action: str, deal_id: UUID, metadata: dict[str, object]) -> None:

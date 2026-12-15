@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.business import Business
@@ -14,6 +14,7 @@ OPEN_ROUTE_REQUEST_STATUSES = (
     DeliveryRequestStatus.ACCEPTED,
     DeliveryRequestStatus.AWAITING_PAYMENT,
 )
+UNPUBLISHED_ACCEPTED_STATUSES = (DealStatus.PENDING_ACCEPTANCE, DealStatus.IN_REVIEW)
 ACTIVE_ORDER_STATUSES = (
     OrderStatus.AWAITING_PAYMENT,
     OrderStatus.PENDING,
@@ -44,7 +45,7 @@ class RoleOpenWorkRepository:
             self._db.scalar(
                 select(
                     exists().where(
-                        Deal.status == DealStatus.IN_REVIEW,
+                        Deal.status.in_(UNPUBLISHED_ACCEPTED_STATUSES),
                         Deal.id == DealInvitation.deal_id,
                         DealInvitation.user_id == promoter_id,
                         DealInvitation.status == DealInvitationStatus.ACCEPTED,
@@ -54,12 +55,17 @@ class RoleOpenWorkRepository:
         )
 
     def has_active_business_orders(self, owner_id: UUID) -> bool:
+        owned = select(Business.id).where(Business.owner_id == owner_id)
         return bool(
             self._db.scalar(
                 select(
                     exists().where(
-                        Order.business_id == Business.id,
-                        Business.owner_id == owner_id,
+                        or_(
+                            Order.business_id.in_(owned),
+                            Order.deal_id.in_(
+                                select(Deal.id).where(Deal.participating_business_id.in_(owned))
+                            ),
+                        ),
                         Order.status.in_(ACTIVE_ORDER_STATUSES),
                     )
                 )

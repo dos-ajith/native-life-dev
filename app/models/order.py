@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     Sequence,
+    SmallInteger,
     String,
     Text,
     text,
@@ -57,6 +58,7 @@ ORDER_TRANSITIONS = {
 }
 BUSINESS_CANCELLABLE_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
 CUSTOMER_CANCELLABLE_STATUSES = frozenset({OrderStatus.PENDING})
+SELF_PICKUP_COLLECTABLE_STATUSES = frozenset({OrderStatus.CONFIRMED, OrderStatus.SHIPPED})
 
 
 class OrderType(enum.StrEnum):
@@ -109,6 +111,7 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "business_id IS NOT NULL OR order_type = 'deal'",
             name="ck_orders_business_required_unless_deal",
         ),
+        CheckConstraint("deal_sets IS NULL OR deal_sets > 0", name="ck_orders_deal_sets_positive"),
         Index("ix_orders_customer_id", "customer_id"),
         Index("ix_orders_business_id", "business_id"),
         Index("ix_orders_representative_id", "representative_id"),
@@ -118,6 +121,7 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     deal_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("deals.id", ondelete="RESTRICT"), default=None
     )
+    deal_sets: Mapped[int | None] = mapped_column(Integer(), default=None)
     order_type: Mapped[OrderType] = mapped_column(
         Enum(
             OrderType,
@@ -207,6 +211,13 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         String(CANCELLATION_REASON_LENGTH), default=None
     )
     cancelled_at: Mapped[datetime | None] = mapped_column(default=None)
+    returned_at: Mapped[datetime | None] = mapped_column(default=None)
+    collection_otp_version: Mapped[int] = mapped_column(
+        SmallInteger(), server_default=text("0"), default=0
+    )
+    collection_otp_attempts: Mapped[int] = mapped_column(
+        SmallInteger(), server_default=text("0"), default=0
+    )
 
     items: Mapped[list[OrderItem]] = relationship(
         order_by="OrderItem.created_at",
@@ -222,6 +233,16 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     @property
     def handover_recipient_id(self) -> UUID:
         return self.representative_id or self.customer_id
+
+    @property
+    def is_back_at_pickup(self) -> bool:
+        return self.returned_at is not None and self.status == OrderStatus.SHIPPED
+
+    @property
+    def is_collectable(self) -> bool:
+        if self.delivery_option == DeliveryOption.SELF_PICKUP:
+            return self.status in SELF_PICKUP_COLLECTABLE_STATUSES
+        return self.is_back_at_pickup
 
     @property
     def shipping_latitude(self) -> float | None:

@@ -106,7 +106,7 @@ class DeliveryChoiceService:
         if order.deal is not None:
             return (
                 DeliveryOption.SELF_PICKUP in order.deal.delivery_options
-                and order.deal.pickup_location is not None
+                and order.deal.hub_location is not None
             )
         if order.business_id is None:
             return False

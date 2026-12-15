@@ -8,6 +8,7 @@ from app.core.messages import DeliveryRequestMessages, OrderMessages
 from app.core.openapi_tags import ApiTag
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.order import (
+    CollectionOtpConfirm,
     OrderCancel,
     OrderRead,
     OrderStatusCountsRead,
@@ -76,6 +77,17 @@ def confirm_my_deal_order_pickup(
 ) -> SuccessResponse[OrderRead]:
     order = SellerOrderService(db).confirm_pickup(order_id, payload, current_user)
     return SuccessResponse(message=DeliveryRequestMessages.PICKUP_CONFIRMED, data=order)
+
+
+@router.post("/{order_id}/collect", response_model=SuccessResponse[OrderRead])
+def collect_my_deal_order(
+    order_id: UUID,
+    payload: CollectionOtpConfirm,
+    db: DbSessionDep,
+    current_user: CurrentActiveUserDep,
+) -> SuccessResponse[OrderRead]:
+    order = SellerOrderService(db).collect(order_id, payload, current_user)
+    return SuccessResponse(message=OrderMessages.COLLECTED, data=order)
 
 
 @router.post("/{order_id}/cancel", response_model=SuccessResponse[OrderRead])

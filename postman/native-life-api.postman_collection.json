@@ -349,7 +349,7 @@
                         "register"
                       ]
                     },
-                    "description": "Self-registers a new customer account (public), as multipart/form-data so the profile image can be uploaded in the same request. Does not log the user in or return their profile — an OTP is emailed for verification; after verifying via 'Verify Email', the user logs in separately via 'Login'.\n\n**Body (form-data)**\n- `first_name` (string, required)\n- `last_name` (string, required)\n- `email` (string, required) — must be unique among active (non-deleted) users\n- `phone` (string, optional) — must be unique among active (non-deleted) users if provided\n- `password` (string, required, min 8 chars) — hashed server-side, never stored in plaintext\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB. Can also be set later via 'Update my profile image'.\n- `gender` (string, optional) — `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) — not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
+                    "description": "Self-registers a new customer account (public), as multipart/form-data so the profile image can be uploaded in the same request. Does not log the user in or return their profile \u2014 an OTP is emailed for verification; after verifying via 'Verify Email', the user logs in separately via 'Login'.\n\n**Body (form-data)**\n- `first_name` (string, required)\n- `last_name` (string, required)\n- `email` (string, required) \u2014 must be unique among active (non-deleted) users\n- `phone` (string, optional) \u2014 must be unique among active (non-deleted) users if provided\n- `password` (string, required, min 8 chars) \u2014 hashed server-side, never stored in plaintext\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB. Can also be set later via 'Update my profile image'.\n- `gender` (string, optional) \u2014 `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) \u2014 not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
                   }
                 },
                 {
@@ -376,7 +376,7 @@
                         "verify-email"
                       ]
                     },
-                    "description": "Verifies a registered account's email using the OTP sent after registration.\n\n**Body**\n- `email` (string, required)\n- `otp` (string, required) — 4-8 digit verification code"
+                    "description": "Verifies a registered account's email using the OTP sent after registration.\n\n**Body**\n- `email` (string, required)\n- `otp` (string, required) \u2014 4-8 digit verification code"
                   }
                 },
                 {
@@ -457,7 +457,7 @@
                         "reset-password"
                       ]
                     },
-                    "description": "Sets a new password using the emailed OTP and signs the user out of every session. Works for accounts with no password yet (phone/Google sign-in).\n\n**Body**\n- `email` (string, required)\n- `otp` (string, required) — 4-8 digit code\n- `new_password` (string, required) — 8-128 characters"
+                    "description": "Sets a new password using the emailed OTP and signs the user out of every session. Works for accounts with no password yet (phone/Google sign-in).\n\n**Body**\n- `email` (string, required)\n- `otp` (string, required) \u2014 4-8 digit code\n- `new_password` (string, required) \u2014 8-128 characters"
                   }
                 },
                 {
@@ -567,7 +567,7 @@
                         "login"
                       ]
                     },
-                    "description": "Authenticates with email and password, returns an access token (30 min) and a refresh token (rotated on every refresh).\n\n409 `active_on_another_device` (individual accounts only): the account is signed in on another device. Returned only when `force_login` is false. Ask the user, then resend with `force_login: true` to sign out the other device and clear its push tokens.\n\n**Body**\n- `email` (string, required) — registered account email\n- `password` (string, required)\n- `force_login` (boolean) - send false first, true after the user confirms; left out, the check is skipped (older app builds)"
+                    "description": "Authenticates with email and password, returns an access token (30 min) and a refresh token (rotated on every refresh).\n\n409 `active_on_another_device` (individual accounts only): the account is signed in on another device. Returned only when `force_login` is false. Ask the user, then resend with `force_login: true` to sign out the other device and clear its push tokens.\n\n**Body**\n- `email` (string, required) \u2014 registered account email\n- `password` (string, required)\n- `force_login` (boolean) - send false first, true after the user confirms; left out, the check is skipped (older app builds)"
                   }
                 },
                 {
@@ -841,7 +841,7 @@
                         "register"
                       ]
                     },
-                    "description": "Creates the account for a verified phone number and signs in (201). 401 if the registration token is invalid/expired; 409 `phone_already_registered`.\n\n**Body**\n- `registration_token` (string, required)\n- `first_name`, `last_name` (string, required)\n- `accept_terms` (boolean, required, must be true)\n- `gender` (string, optional) — `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) — not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
+                    "description": "Creates the account for a verified phone number and signs in (201). 401 if the registration token is invalid/expired; 409 `phone_already_registered`.\n\n**Body**\n- `registration_token` (string, required)\n- `first_name`, `last_name` (string, required)\n- `accept_terms` (boolean, required, must be true)\n- `gender` (string, optional) \u2014 `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) \u2014 not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
                   },
                   "event": [
                     {
@@ -937,7 +937,7 @@
                         "register"
                       ]
                     },
-                    "description": "Creates the account for a new Google identity and signs in (201). 401 invalid or expired registration token; 409 `account_exists_sign_in_to_link` or `google_identity_in_use`.\n\n**Body**\n- `registration_token` (string, required)\n- `first_name`, `last_name` (string, required)\n- `accept_terms` (boolean, required, must be true)\n- `gender` (string, optional) — `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) — not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
+                    "description": "Creates the account for a new Google identity and signs in (201). 401 invalid or expired registration token; 409 `account_exists_sign_in_to_link` or `google_identity_in_use`.\n\n**Body**\n- `registration_token` (string, required)\n- `first_name`, `last_name` (string, required)\n- `accept_terms` (boolean, required, must be true)\n- `gender` (string, optional) \u2014 `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) \u2014 not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
                   },
                   "event": [
                     {
@@ -1314,7 +1314,7 @@
                         "me"
                       ]
                     },
-                    "description": "Updates the authenticated user's own profile, as multipart/form-data. Only the fields you include are changed. Email and phone cannot be changed through this endpoint: use the OTP-verified link flows (`/auth/email/link/*`, `/auth/phone/link/*`). A `phone` field sent here is ignored.\n\n**Body (form-data)**\n- `first_name` (string, optional)\n- `last_name` (string, optional)\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB. Can also be set via 'Update my profile image'.\n- `gender` (string, optional) — `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) — not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
+                    "description": "Updates the authenticated user's own profile, as multipart/form-data. Only the fields you include are changed. Email and phone cannot be changed through this endpoint: use the OTP-verified link flows (`/auth/email/link/*`, `/auth/phone/link/*`). A `phone` field sent here is ignored.\n\n**Body (form-data)**\n- `first_name` (string, optional)\n- `last_name` (string, optional)\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB. Can also be set via 'Update my profile image'.\n- `gender` (string, optional) \u2014 `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) \u2014 not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
                   }
                 },
                 {
@@ -1419,7 +1419,7 @@
                         "aadhaar-document"
                       ]
                     },
-                    "description": "Uploads 1 or 2 Aadhaar images for the authenticated user, replacing any previously uploaded ones. Works for email, phone and Google accounts.\n\n**Body (form-data)**\n- `files` (file, required) — repeat the key for a second image; max 2 (422 for 0 or more than 2)\n\nAccepted: JPEG/JPG, PNG, WebP or PDF, max 10MB each. `image/jpg` is accepted, and files sent as `application/octet-stream` are recognised from their content. If any file is invalid nothing is saved.\n\nResponse `data.files`: the stored files in upload order (`position` 0 and 1), each with a `file_url` for download."
+                    "description": "Uploads 1 or 2 Aadhaar images for the authenticated user, replacing any previously uploaded ones. Works for email, phone and Google accounts.\n\n**Body (form-data)**\n- `files` (file, required) \u2014 repeat the key for a second image; max 2 (422 for 0 or more than 2)\n\nAccepted: JPEG/JPG, PNG, WebP or PDF, max 10MB each. `image/jpg` is accepted, and files sent as `application/octet-stream` are recognised from their content. If any file is invalid nothing is saved.\n\nResponse `data.files`: the stored files in upload order (`position` 0 and 1), each with a `file_url` for download."
                   }
                 },
                 {
@@ -1811,7 +1811,7 @@
                         }
                       ]
                     },
-                    "description": "Auth optional — works without a token (guest). Searches villages (also matching by taluk or district name) for the native place picker. Tolerates doubled letters, e.g. `Kazhakoottam` finds Kazhakkoottam. Each place carries `village_id`, `taluk_*`, `district_*`, `state_*` and `is_my_native_place` (true for the user's primary). Returns `{places, districts}`; when nothing matches, `places` is empty and `districts` lists the default state's districts so the app can browse district -> taluks.\n\n**Query**\n- `q` (string, required, 2-100 chars)\n- `limit` (int, optional, 1-20, default 10)"
+                    "description": "Auth optional \u2014 works without a token (guest). Searches villages (also matching by taluk or district name) for the native place picker. Tolerates doubled letters, e.g. `Kazhakoottam` finds Kazhakkoottam. Each place carries `village_id`, `taluk_*`, `district_*`, `state_*` and `is_my_native_place` (true for the user's primary). Returns `{places, districts}`; when nothing matches, `places` is empty and `districts` lists the default state's districts so the app can browse district -> taluks.\n\n**Query**\n- `q` (string, required, 2-100 chars)\n- `limit` (int, optional, 1-20, default 10)"
                   }
                 },
                 {
@@ -1844,7 +1844,7 @@
                         }
                       ]
                     },
-                    "description": "Auth optional — works without a token (guest). Resolves the village containing the given coordinates (404 if none) for the 'Use Current Location' button.\n\n**Query**\n- `latitude` (float, required)\n- `longitude` (float, required)"
+                    "description": "Auth optional \u2014 works without a token (guest). Resolves the village containing the given coordinates (404 if none) for the 'Use Current Location' button.\n\n**Query**\n- `latitude` (float, required)\n- `longitude` (float, required)"
                   }
                 },
                 {
@@ -1918,7 +1918,7 @@
                         }
                       ]
                     },
-                    "description": "Auth optional — works without a token (guest).\n\nPopular place recommendations for the 'Popular places in {district}' grid. One endpoint; enable the filters you need (all optional, combinable):\n- **No filters (default ranking):** your primary native place's district; guests / users without one get the overall ranking.\n- **`latitude` + `longitude` (current location):** ranked nearest first; `district` = district at that point; each place gets `distance_km`.\n- **`district_id`:** only places in that district.\n- **`q` (search):** matches village, taluk or district name (tolerates doubled letters).\n- **`limit`:** 1-50, default 20.\n\nRanking: admin `sort_order`, then name (distance first when a location is sent).\n\nReturns `{district, places}`; each place has the search-result fields plus `image_url`, `is_my_native_place`, `distance_km` (null without a location). Select one with `PUT /users/me/native-places/primary` using its `village_id`."
+                    "description": "Auth optional \u2014 works without a token (guest).\n\nPopular place recommendations for the 'Popular places in {district}' grid. One endpoint; enable the filters you need (all optional, combinable):\n- **No filters (default ranking):** your primary native place's district; guests / users without one get the overall ranking.\n- **`latitude` + `longitude` (current location):** ranked nearest first; `district` = district at that point; each place gets `distance_km`.\n- **`district_id`:** only places in that district.\n- **`q` (search):** matches village, taluk or district name (tolerates doubled letters).\n- **`limit`:** 1-50, default 20.\n\nRanking: admin `sort_order`, then name (distance first when a location is sent).\n\nReturns `{district, places}`; each place has the search-result fields plus `image_url`, `is_my_native_place`, `distance_km` (null without a location). Select one with `PUT /users/me/native-places/primary` using its `village_id`."
                   }
                 },
                 {
@@ -1996,7 +1996,7 @@
                         "primary"
                       ]
                     },
-                    "description": "Sets or changes the primary native place. 422 if it equals the secondary. Response `data` has `places` and `secondary_eligibility` (`is_eligible`, `note`, `radius_km`, `has_nearby_businesses`, `has_nearby_posts`) — eligible only when no listed businesses or published posts are within 30 km.\n\n**Body**\n- `village_id` (uuid, required)",
+                    "description": "Sets or changes the primary native place. 422 if it equals the secondary. Response `data` has `places` and `secondary_eligibility` (`is_eligible`, `note`, `radius_km`, `has_nearby_businesses`, `has_nearby_posts`) \u2014 eligible only when no listed businesses or published posts are within 30 km.\n\n**Body**\n- `village_id` (uuid, required)",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"village_id\": \"{{village_id}}\"\n}"
@@ -2130,7 +2130,7 @@
                         "account-roles"
                       ]
                     },
-                    "description": "Auth optional — works without a token (guest). Lists the account roles shown on the role-selection screen, in display order: Individual User (`individual-user`), Promoter (`promoter`), Club / Community (`club-community`), Business / Service Provider (`business-service-provider`). `requires_verification` is false only for Individual User. Super Admin and Native Admin are never listed. Use the returned `id` as `role_id` when selecting. Each role has `documents`: `key`, `label`, `hint`, `required`, `formats`, `max_size_mb`, `max_files` (empty list when nothing is needed)."
+                    "description": "Auth optional \u2014 works without a token (guest). Lists the account roles shown on the role-selection screen, in display order: Individual User (`individual-user`), Promoter (`promoter`), Club / Community (`club-community`), Business / Service Provider (`business-service-provider`). `requires_verification` is false only for Individual User. Super Admin and Native Admin are never listed. Use the returned `id` as `role_id` when selecting. Each role has `documents`: `key`, `label`, `hint`, `required`, `formats`, `max_size_mb`, `max_files` (empty list when nothing is needed)."
                   }
                 },
                 {
@@ -2642,7 +2642,7 @@
                         "ai"
                       ]
                     },
-                    "description": "**Body** (all optional)\n- `ai_enabled` (bool)\n- `personalization_enabled` (bool)\n- `preferred_language` (string) — e.g. `en`, `ml`, `ta`, `hi`; not restricted to a fixed list\n- `response_style` (`concise` | `balanced` | `detailed`)"
+                    "description": "**Body** (all optional)\n- `ai_enabled` (bool)\n- `personalization_enabled` (bool)\n- `preferred_language` (string) \u2014 e.g. `en`, `ml`, `ta`, `hi`; not restricted to a fixed list\n- `response_style` (`concise` | `balanced` | `detailed`)"
                   }
                 },
                 {
@@ -2698,7 +2698,7 @@
                         "notifications"
                       ]
                     },
-                    "description": "**Body** (all optional booleans)\n- `push_enabled`, `email_enabled` — channels\n- `post_activity`, `comments`, `likes`, `mentions`, `followers`, `messages`, `ai_updates`, `system_updates` — notification types `delivery_alerts` (default true) turns the delivery alerts on or off: new stop, stop cancelled, route assigned/removed, and for promoters, a stop rescheduled after a failed attempt."
+                    "description": "**Body** (all optional booleans)\n- `push_enabled`, `email_enabled` \u2014 channels\n- `post_activity`, `comments`, `likes`, `mentions`, `followers`, `messages`, `ai_updates`, `system_updates` \u2014 notification types `delivery_alerts` (default true) turns the delivery alerts on or off: new stop, stop cancelled, route assigned/removed, and for promoters, a stop rescheduled after a failed attempt."
                   }
                 },
                 {
@@ -2754,7 +2754,7 @@
                         "privacy"
                       ]
                     },
-                    "description": "**Body** (all optional)\n- `profile_visibility` (`public` | `private`) — `private` makes new follows require approval and limits posts and follower/following lists to approved followers\n- `location_visibility` (`public` | `followers` | `private`, default `public`) — who sees the \"shares your native place\" match (and its ranking) in user search and connects\n- `activity_visibility` (`public` | `followers` | `private`) — who sees your online/last-seen status\n- `allow_messages` (bool) — `false` means nobody can start or continue a chat with you\n- `who_can_message` (`everyone` | `connections`) — `connections` only lets people you follow or who follow you message you\n- `allow_mentions` (bool)"
+                    "description": "**Body** (all optional)\n- `profile_visibility` (`public` | `private`) \u2014 `private` makes new follows require approval and limits posts and follower/following lists to approved followers\n- `location_visibility` (`public` | `followers` | `private`, default `public`) \u2014 who sees the \"shares your native place\" match (and its ranking) in user search and connects\n- `activity_visibility` (`public` | `followers` | `private`) \u2014 who sees your online/last-seen status\n- `allow_messages` (bool) \u2014 `false` means nobody can start or continue a chat with you\n- `who_can_message` (`everyone` | `connections`) \u2014 `connections` only lets people you follow or who follow you message you\n- `allow_mentions` (bool)"
                   }
                 },
                 {
@@ -2810,7 +2810,7 @@
                         "content"
                       ]
                     },
-                    "description": "**Body** (all optional)\n- `preferred_category_ids` (UUID[]) — existing tag ids; replaces the full set\n- `preferred_location_ids` (UUID[]) — existing GIS district ids; replaces the full set\n- `language_filter` (string, nullable) — restrict feed content to one language\n- `hide_sensitive_content` (bool, default true) — when true, `adults_only` posts are hidden from feeds, lists and post detail even for adult users; minors and users without a date of birth never see them; authors always see their own\n- `personalized_feed` (bool)\n- `nearby_radius_km` (int, 1-50, default 30) — km range around the primary native place used to prioritise posts (and limit business suggestions) by default"
+                    "description": "**Body** (all optional)\n- `preferred_category_ids` (UUID[]) \u2014 existing tag ids; replaces the full set\n- `preferred_location_ids` (UUID[]) \u2014 existing GIS district ids; replaces the full set\n- `language_filter` (string, nullable) \u2014 restrict feed content to one language\n- `hide_sensitive_content` (bool, default true) \u2014 when true, `adults_only` posts are hidden from feeds, lists and post detail even for adult users; minors and users without a date of birth never see them; authors always see their own\n- `personalized_feed` (bool)\n- `nearby_radius_km` (int, 1-50, default 30) \u2014 km range around the primary native place used to prioritise posts (and limit business suggestions) by default"
                   }
                 }
               ]
@@ -4006,7 +4006,7 @@
                         "posts"
                       ]
                     },
-                    "description": "Creates a post owned by the authenticated user, as multipart/form-data so images and/or videos can be attached in the same request — there is no separate 'add media' endpoint. `user_id` is always taken from the authenticated user, never from the body.\n\n**Body (form-data)**\n- `title` (string, optional)\n- `content` (string, optional)\n- `status` (enum, optional, default `draft`) — one of: draft, scheduled, published. `published_at`/`published_by` are set automatically the first time status becomes `published` (`published_by` is whoever made this call, which may be an admin publishing on the owner's behalf).\n- `audience` (enum, optional, default `everyone`) — one of: everyone, adults_only. `adults_only` posts are hidden from viewers who are under 18, have no date of birth, or are not logged in; the owner and admins can always see them.\n- `scheduled_at` (datetime, required when status is `scheduled`)\n- `latitude` / `longitude` (float, optional, provide both together) — WGS84 coordinates of where the post was created; stored as a PostGIS point.\n- `location_name` (string, optional) — human-readable place name. If omitted and latitude/longitude are given, it's auto-filled via reverse geocoding (taluk, district, state) against imported geography data; left null if nothing matches. Provide it explicitly to override or to set a place name without geocoding.\n- `tags` (string[], optional, repeat the `tags` key for each tag) — tag names, e.g. `Kerala`, `Travel`. Resolved against a normalized, case-insensitive slug (`Kerala` -> `kerala`), reusing an existing tag or creating a new one as needed. Client never sends tag IDs.\n- `images` (file[], optional) — JPEG/PNG/WebP, max 5MB each\n- `videos` (file[], optional) — MP4/MOV/WebM, max 100MB each\n- `video_thumbnails` (file[], optional) — cover images matched to `videos` by position; a video without one gets `thumbnail_url: null`; more thumbnails than videos returns 422 before anything is saved\n\nAll files are checked for type and size before the post is created: one invalid file returns 422 and nothing is saved (no post, no files)\n\n**Community post (optional)**\n- `community_id` (uuid) — posts inside that community instead of publicly; you must be an active member.",
+                    "description": "Creates a post owned by the authenticated user, as multipart/form-data so images and/or videos can be attached in the same request \u2014 there is no separate 'add media' endpoint. `user_id` is always taken from the authenticated user, never from the body.\n\n**Body (form-data)**\n- `title` (string, optional)\n- `content` (string, optional)\n- `status` (enum, optional, default `draft`) \u2014 one of: draft, scheduled, published. `published_at`/`published_by` are set automatically the first time status becomes `published` (`published_by` is whoever made this call, which may be an admin publishing on the owner's behalf).\n- `audience` (enum, optional, default `everyone`) \u2014 one of: everyone, adults_only. `adults_only` posts are hidden from viewers who are under 18, have no date of birth, or are not logged in; the owner and admins can always see them.\n- `scheduled_at` (datetime, required when status is `scheduled`)\n- `latitude` / `longitude` (float, optional, provide both together) \u2014 WGS84 coordinates of where the post was created; stored as a PostGIS point.\n- `location_name` (string, optional) \u2014 human-readable place name. If omitted and latitude/longitude are given, it's auto-filled via reverse geocoding (taluk, district, state) against imported geography data; left null if nothing matches. Provide it explicitly to override or to set a place name without geocoding.\n- `tags` (string[], optional, repeat the `tags` key for each tag) \u2014 tag names, e.g. `Kerala`, `Travel`. Resolved against a normalized, case-insensitive slug (`Kerala` -> `kerala`), reusing an existing tag or creating a new one as needed. Client never sends tag IDs.\n- `images` (file[], optional) \u2014 JPEG/PNG/WebP, max 5MB each\n- `videos` (file[], optional) \u2014 MP4/MOV/WebM, max 100MB each\n- `video_thumbnails` (file[], optional) \u2014 cover images matched to `videos` by position; a video without one gets `thumbnail_url: null`; more thumbnails than videos returns 422 before anything is saved\n\nAll files are checked for type and size before the post is created: one invalid file returns 422 and nothing is saved (no post, no files)\n\n**Community post (optional)**\n- `community_id` (uuid) \u2014 posts inside that community instead of publicly; you must be an active member.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -4081,7 +4081,7 @@
                           "key": "video_thumbnails",
                           "type": "file",
                           "src": [],
-                          "description": "Optional. Cover images for the videos, matched by position (first thumbnail → first video); videos without one get thumbnail_url null. More thumbnails than videos is rejected (422) before anything is saved. JPEG/PNG/WebP, max 5MB each"
+                          "description": "Optional. Cover images for the videos, matched by position (first thumbnail \u2192 first video); videos without one get thumbnail_url null. More thumbnails than videos is rejected (422) before anything is saved. JPEG/PNG/WebP, max 5MB each"
                         }
                       ]
                     }
@@ -4090,7 +4090,7 @@
                 {
                   "name": "List posts",
                   "request": {
-                    "description": "Returns a paginated list of non-deleted posts. Optional `user_id` (UUID) limits the list to that author's posts and combines with the location filters; the visibility rules below still apply. Each item includes the resolved author and its media list (same shape as 'Get post'), batched in a couple of extra queries rather than one per post. Each item also includes likes_count, comments_count, and shares_count, batched per page. Auth optional: guests and other users only see published posts; the owner also sees their own draft/scheduled posts, and users with post.update_any see all. Hidden posts return 404. Non-community posts by a private account are shown only to its followers and the owner (community posts follow community rules). With `user_id` of a private account the caller doesn't follow, 403; 404 if the user has blocked the caller.\n\n**Near me (optional)**\n- `latitude` (-90 to 90) and `longitude` (-180 to 180) — send together to rank by distance, nearest first (ties: newest first, then id). Distance is computed in PostGIS before pagination. Posts without coordinates are excluded. Each item gains `distance_km`, and the page gains `location_based: true` and `radius_km`. The coordinates are only used for this request and are never stored. Example values are test coordinates.\n- `radius_km` (> 0, max 50, optional) — only posts within this radius; requires latitude and longitude.\nWithout latitude/longitude the listing is unchanged.\n\nEach post also includes `published_at_relative` (display text such as \"Just now\", \"3 hours ago\", \"Yesterday\", \"2 weeks ago\"; null when unpublished). `published_at` is unchanged.",
+                    "description": "Returns a paginated list of non-deleted posts. Optional `user_id` (UUID) limits the list to that author's posts and combines with the location filters; the visibility rules below still apply. Each item includes the resolved author and its media list (same shape as 'Get post'), batched in a couple of extra queries rather than one per post. Each item also includes likes_count, comments_count, and shares_count, batched per page. Auth optional: guests and other users only see published posts; the owner also sees their own draft/scheduled posts, and users with post.update_any see all. Hidden posts return 404. Non-community posts by a private account are shown only to its followers and the owner (community posts follow community rules). With `user_id` of a private account the caller doesn't follow, 403; 404 if the user has blocked the caller.\n\n**Near me (optional)**\n- `latitude` (-90 to 90) and `longitude` (-180 to 180) \u2014 send together to rank by distance, nearest first (ties: newest first, then id). Distance is computed in PostGIS before pagination. Posts without coordinates are excluded. Each item gains `distance_km`, and the page gains `location_based: true` and `radius_km`. The coordinates are only used for this request and are never stored. Example values are test coordinates.\n- `radius_km` (> 0, max 50, optional) \u2014 only posts within this radius; requires latitude and longitude.\nWithout latitude/longitude the listing is unchanged.\n\nEach post also includes `published_at_relative` (display text such as \"Just now\", \"3 hours ago\", \"Yesterday\", \"2 weeks ago\"; null when unpublished). `published_at` is unchanged.",
                     "method": "GET",
                     "header": [
                       {
@@ -4197,7 +4197,7 @@
                         }
                       ]
                     },
-                    "description": "Updates a post, as multipart/form-data. Only the owner (or an admin) may update it. Only the fields included are changed. Any images/videos included are appended to the post's existing media (this endpoint never removes media, use 'Delete post media' for that).\n\n**Body (form-data)** — same optional fields as Create post (including `audience`,  `latitude`/`longitude`, which re-run the reverse-geocode fallback for `location_name` unless you also pass `location_name` explicitly). Publishing here (status becomes `published`) also sets `published_by` to whoever made this call. `title` and `location_name` can also be changed independently of media/coordinates. `tags`, if included at all (even as an empty value), replaces the post's entire tag set; omit the key to leave existing tags untouched.",
+                    "description": "Updates a post, as multipart/form-data. Only the owner (or an admin) may update it. Only the fields included are changed. Any images/videos included are appended to the post's existing media (this endpoint never removes media, use 'Delete post media' for that).\n\n**Body (form-data)** \u2014 same optional fields as Create post (including `audience`,  `latitude`/`longitude`, which re-run the reverse-geocode fallback for `location_name` unless you also pass `location_name` explicitly). Publishing here (status becomes `published`) also sets `published_by` to whoever made this call. `title` and `location_name` can also be changed independently of media/coordinates. `tags`, if included at all (even as an empty value), replaces the post's entire tag set; omit the key to leave existing tags untouched.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -4392,7 +4392,7 @@
                         }
                       ]
                     },
-                    "description": "Adds a comment to a post. Pass parent_id to reply to an existing comment on the same post.\n\n**Body (json)**\n- content (string, required)\n- parent_id (UUID, optional) — id of the comment being replied to",
+                    "description": "Adds a comment to a post. Pass parent_id to reply to an existing comment on the same post.\n\n**Body (json)**\n- content (string, required)\n- parent_id (UUID, optional) \u2014 id of the comment being replied to",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"content\": \"Nice post!\",\n  \"parent_id\": null\n}",
@@ -4442,7 +4442,7 @@
                         }
                       ]
                     },
-                    "description": "Returns a paginated list of top-level comments for a post, newest first. Each comment carries its full reply thread nested under `replies` (unpaginated, in chronological order, arbitrarily deep). `page`/`page_size`/`total`/`pages` apply to top-level threads only — replies are not counted or paginated separately. Each comment includes `author` (`id`, `name`, `profile_image_url`) and `created_at_relative` (e.g. \"5 minutes ago\"). Auth optional: guests and other users only see published posts; the owner also sees their own draft/scheduled posts, and users with post.update_any see all. Hidden posts return 404."
+                    "description": "Returns a paginated list of top-level comments for a post, newest first. Each comment carries its full reply thread nested under `replies` (unpaginated, in chronological order, arbitrarily deep). `page`/`page_size`/`total`/`pages` apply to top-level threads only \u2014 replies are not counted or paginated separately. Each comment includes `author` (`id`, `name`, `profile_image_url`) and `created_at_relative` (e.g. \"5 minutes ago\"). Auth optional: guests and other users only see published posts; the owner also sees their own draft/scheduled posts, and users with post.update_any see all. Hidden posts return 404."
                   }
                 },
                 {
@@ -4576,7 +4576,7 @@
                         }
                       ]
                     },
-                    "description": "Sets the authenticated user's reaction on a post. One reaction per user per post; sending a different `reaction_type` replaces the previous one.\n\n**Body (JSON)**\n- `reaction_type` (enum, optional, default `like`) — one of: like, love, laugh, wow."
+                    "description": "Sets the authenticated user's reaction on a post. One reaction per user per post; sending a different `reaction_type` replaces the previous one.\n\n**Body (JSON)**\n- `reaction_type` (enum, optional, default `like`) \u2014 one of: like, love, laugh, wow."
                   }
                 },
                 {
@@ -4638,7 +4638,7 @@
                         }
                       ]
                     },
-                    "description": "Records that the authenticated user shared a post. A user may share the same post more than once (each share is a separate record), unlike likes.\n\n**Body (json, optional)**\n- `utm_source` (string, optional) — where the share came from (e.g. whatsapp, facebook, copy_link), for attribution. Omit the body entirely if not tracking this.",
+                    "description": "Records that the authenticated user shared a post. A user may share the same post more than once (each share is a separate record), unlike likes.\n\n**Body (json, optional)**\n- `utm_source` (string, optional) \u2014 where the share came from (e.g. whatsapp, facebook, copy_link), for attribution. Omit the body entirely if not tracking this.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"utm_source\": \"whatsapp\"\n}",
@@ -4675,7 +4675,7 @@
                         "posts"
                       ]
                     },
-                    "description": "Creates a post inside a community (same endpoint and fields as 'Create post'). You must be an active member of a published community; non-members and blocked users get 403. Community posts are visible only to active members. Likes, comments, shares and saves use the normal post endpoints.\n\n**Body (form-data)**\n- `community_id` (uuid, required here)\n- `title`, `content` (string, optional)\n- `status` (`draft` | `scheduled` | `published`, default `draft`) — use `published` to make it visible to members\n- `audience`, `scheduled_at`, `latitude`, `longitude`, `location_name`, `tags`, `images`, `videos`, `video_thumbnails` — same as 'Create post'\n\nAfter a successful send, the test script saves the new id as the `post_id` collection variable.",
+                    "description": "Creates a post inside a community (same endpoint and fields as 'Create post'). You must be an active member of a published community; non-members and blocked users get 403. Community posts are visible only to active members. Likes, comments, shares and saves use the normal post endpoints.\n\n**Body (form-data)**\n- `community_id` (uuid, required here)\n- `title`, `content` (string, optional)\n- `status` (`draft` | `scheduled` | `published`, default `draft`) \u2014 use `published` to make it visible to members\n- `audience`, `scheduled_at`, `latitude`, `longitude`, `location_name`, `tags`, `images`, `videos`, `video_thumbnails` \u2014 same as 'Create post'\n\nAfter a successful send, the test script saves the new id as the `post_id` collection variable.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -4749,7 +4749,7 @@
                           "key": "video_thumbnails",
                           "type": "file",
                           "src": [],
-                          "description": "Optional. Cover images for the videos, matched by position (first thumbnail → first video); videos without one get thumbnail_url null. More thumbnails than videos is rejected (422) before anything is saved. JPEG/PNG/WebP, max 5MB each"
+                          "description": "Optional. Cover images for the videos, matched by position (first thumbnail \u2192 first video); videos without one get thumbnail_url null. More thumbnails than videos is rejected (422) before anything is saved. JPEG/PNG/WebP, max 5MB each"
                         }
                       ]
                     }
@@ -4788,7 +4788,7 @@
                         "{{post_id}}"
                       ]
                     },
-                    "description": "Updates your own post in a community (same endpoint as 'Update post'). Only the author can edit it, and only while still an active member; removed or blocked members get 403. `community_id` cannot be changed. Only the fields you send are changed; any images/videos sent are appended to the post's media.\n\n**Body (form-data)** — optional `title`, `content`, `status` (`published` makes a draft visible to members), `audience`, `scheduled_at`, `latitude`, `longitude`, `location_name`, `tags`, `images`, `videos`, `video_thumbnails`.",
+                    "description": "Updates your own post in a community (same endpoint as 'Update post'). Only the author can edit it, and only while still an active member; removed or blocked members get 403. `community_id` cannot be changed. Only the fields you send are changed; any images/videos sent are appended to the post's media.\n\n**Body (form-data)** \u2014 optional `title`, `content`, `status` (`published` makes a draft visible to members), `audience`, `scheduled_at`, `latitude`, `longitude`, `location_name`, `tags`, `images`, `videos`, `video_thumbnails`.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -5198,7 +5198,7 @@
                         }
                       ]
                     },
-                    "description": "Tells the author of someone else's open report that you found their lost item (lost report) or that the found item is yours (found report). The author gets a notification with your optional note and decides when to mark the report resolved. Responding does not resolve it.\n\n**Body**\n- `note` (string, optional, max 300) — how to reach you or where you found it\n\nErrors: 422 for your own report or a resolved report, 409 if you already responded, 404 if the report does not exist.",
+                    "description": "Tells the author of someone else's open report that you found their lost item (lost report) or that the found item is yours (found report). The author gets a notification with your optional note and decides when to mark the report resolved. Responding does not resolve it.\n\n**Body**\n- `note` (string, optional, max 300) \u2014 how to reach you or where you found it\n\nErrors: 422 for your own report or a resolved report, 409 if you already responded, 404 if the report does not exist.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"note\": \"I found it near the bus stand, call me on 9999999999\"\n}",
@@ -6701,7 +6701,7 @@
                         "communities"
                       ]
                     },
-                    "description": "Verified Club / Community accounts only (`community.create`). Created as `pending` until an admin approves it. The community is linked to the creator's **primary native place** (set one first, or the request is refused); it is returned as `native_place` and used to recommend the community to people from the same area.\n\n**Body (form-data)**\n- `name` (string, required, max 150, unique)\n- `description` (string, optional, max 2000)\n- `auto_approve_members` (bool, default false)\n- `max_members` (int >= 1, optional; empty = unlimited)\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB\n\nAfter a successful send, the test script saves the new id as the `community_id` collection variable.",
+                    "description": "Verified Club / Community accounts only (`community.create`). Created as `pending` until an admin approves it. The community is linked to the creator's **primary native place** (set one first, or the request is refused); it is returned as `native_place` and used to recommend the community to people from the same area.\n\n**Body (form-data)**\n- `name` (string, required, max 150, unique)\n- `description` (string, optional, max 2000)\n- `auto_approve_members` (bool, default false)\n- `max_members` (int >= 1, optional; empty = unlimited)\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB\n\nAfter a successful send, the test script saves the new id as the `community_id` collection variable.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -6892,7 +6892,7 @@
                         "{{community_id}}"
                       ]
                     },
-                    "description": "Owner only. Editing a rejected community resubmits it for approval, at most 2 times (`resubmissions_left` in the response); a blocked community cannot be edited. `max_members` cannot go below the current member count.\n\n**Body (form-data)**\n- `name` (string, optional, max 150, unique)\n- `description` (string, optional, max 2000)\n- `auto_approve_members` (bool, optional)\n- `max_members` (int >= 1, optional; cannot be lower than the current member count)\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB",
+                    "description": "Owner only. Editing a rejected community resubmits it for approval, at most 2 times (`resubmissions_left` in the response); a blocked community cannot be edited. `max_members` cannot go below the current member count.\n\n**Body (form-data)**\n- `name` (string, optional, max 150, unique)\n- `description` (string, optional, max 2000)\n- `auto_approve_members` (bool, optional)\n- `max_members` (int >= 1, optional; cannot be lower than the current member count)\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -7075,7 +7075,7 @@
                         }
                       ]
                     },
-                    "description": "Use this when a user opens a community. Active members only. Returns chat messages, posts and polls mixed in time order, newest first.\n\nEach item has a `type` and only the matching field:\n- `message`: `{id, sender{id,name,profile_image_url}, content, reply_to, created_at}` (`reply_to` is `{id, sender_name, content}` when the message answers another message, else null)\n- `post`: `{id, slug, author, title, content, location_name, published_at, published_at_relative, media[], tags[], likes/comments/shares/saved counts, is_saved, reaction_counts, my_reaction}`\n- `poll`: `{id, author, question, created_at, created_at_relative, allows_multiple, show_results_before_vote, ends_at, is_closed, options[], my_option_ids, total_votes}`\n\nFor anything else on a post (status, coordinates, audience) call `GET /posts/{slug}`. To load older items pass `next_before` from the previous response as `before`; stop when `has_more` is false. Drafts, removed posts and posts from blocked authors are not included.\n\n**Query**\n- `before` (string, optional) — opaque cursor from `next_before`\n- `limit` (int, default 30, max 100)\n\n**Paging in Postman:** after each send the test script saves `next_before` into the `timeline_before` collection variable (and clears it when there is no more). Tick the `before` param and send again to load the next older page."
+                    "description": "Use this when a user opens a community. Active members only. Returns chat messages, posts and polls mixed in time order, newest first.\n\nEach item has a `type` and only the matching field:\n- `message`: `{id, sender{id,name,profile_image_url}, content, reply_to, created_at}` (`reply_to` is `{id, sender_name, content}` when the message answers another message, else null)\n- `post`: `{id, slug, author, title, content, location_name, published_at, published_at_relative, media[], tags[], likes/comments/shares/saved counts, is_saved, reaction_counts, my_reaction}`\n- `poll`: `{id, author, question, created_at, created_at_relative, allows_multiple, show_results_before_vote, ends_at, is_closed, options[], my_option_ids, total_votes}`\n\nFor anything else on a post (status, coordinates, audience) call `GET /posts/{slug}`. To load older items pass `next_before` from the previous response as `before`; stop when `has_more` is false. Drafts, removed posts and posts from blocked authors are not included.\n\n**Query**\n- `before` (string, optional) \u2014 opaque cursor from `next_before`\n- `limit` (int, default 30, max 100)\n\n**Paging in Postman:** after each send the test script saves `next_before` into the `timeline_before` collection variable (and clears it when there is no more). Tick the `before` param and send again to load the next older page."
                   },
                   "event": [
                     {
@@ -7318,7 +7318,7 @@
                         "messages"
                       ]
                     },
-                    "description": "Active members only. Delivered live to connected members as `community.message.created`.\n\n**Body**\n- `content` (string, required, max 2000)\n- `reply_to_id` (uuid, optional) — id of a message in the same community that this message answers. The response, the timeline and the live event then carry `reply_to` `{id, sender_name, content}` (preview cut to 100 characters) so the app can highlight the reply and scroll to the original when it is tapped. `null` for normal messages.\n\nAfter a successful send, the test script saves the new id as the `message_id` collection variable.",
+                    "description": "Active members only. Delivered live to connected members as `community.message.created`.\n\n**Body**\n- `content` (string, required, max 2000)\n- `reply_to_id` (uuid, optional) \u2014 id of a message in the same community that this message answers. The response, the timeline and the live event then carry `reply_to` `{id, sender_name, content}` (preview cut to 100 characters) so the app can highlight the reply and scroll to the original when it is tapped. `null` for normal messages.\n\nAfter a successful send, the test script saves the new id as the `message_id` collection variable.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"content\": \"See you at 6am\",\n  \"reply_to_id\": null\n}"
@@ -7659,7 +7659,7 @@
                         "businesses"
                       ]
                     },
-                    "description": "Creates a business owned by the authenticated user, with its images and documents, in one multipart request. The owner is always the caller. Allowed for an approved Business / Service Provider and for a Business / Service Provider whose role request is still pending. Either way the business is created `inactive` with `verification_status` `pending`: it is not published or discoverable until an admin approves it in Business Verification (approval makes it `verified` and `active`). A pending provider who already has a business awaiting verification gets 422 until it is reviewed. Any other account gets 403.\n\n**Form fields**\n- `name` (required, max 255 chars)\n- `category_id` (required) — an active category (top-level or child) from `GET /categories`; validated server-side\n- `description` (optional)\n- `latitude` (optional, -90 to 90) and `longitude` (optional, -180 to 180) — must be sent together; omit both for a business without a location. The example values are test coordinates only\n- `images` (optional file, repeat the key; JPEG, PNG or WebP, max 5MB each) — public business images, kept in upload order\n- `documents` (optional file, repeat the key; JPEG, PNG, WebP or PDF) — private verification documents\n- `document_types` (repeat the key, one per document, in the same order as `documents`, e.g. `GST`, `Trade licence`) — required when documents are sent\n\nThe response includes the stored `images` and `documents`. Nothing is saved if any file is rejected. After a successful send, the test script saves the new id as the `business_id` collection variable. Images and documents can still be added or removed later in the Business Images and Business Documents folders.",
+                    "description": "Creates a business owned by the authenticated user, with its images and documents, in one multipart request. The owner is always the caller. Allowed for an approved Business / Service Provider and for a Business / Service Provider whose role request is still pending. Either way the business is created `inactive` with `verification_status` `pending`: it is not published or discoverable until an admin approves it in Business Verification (approval makes it `verified` and `active`). A pending provider who already has a business awaiting verification gets 422 until it is reviewed. Any other account gets 403.\n\n**Form fields**\n- `name` (required, max 255 chars)\n- `category_id` (required) \u2014 an active category (top-level or child) from `GET /categories`; validated server-side\n- `description` (optional)\n- `latitude` (optional, -90 to 90) and `longitude` (optional, -180 to 180) \u2014 must be sent together; omit both for a business without a location. The example values are test coordinates only\n- `images` (optional file, repeat the key; JPEG, PNG or WebP, max 5MB each) \u2014 public business images, kept in upload order\n- `documents` (optional file, repeat the key; JPEG, PNG, WebP or PDF) \u2014 private verification documents\n- `document_types` (repeat the key, one per document, in the same order as `documents`, e.g. `GST`, `Trade licence`) \u2014 required when documents are sent\n\nThe response includes the stored `images` and `documents`. Nothing is saved if any file is rejected. After a successful send, the test script saves the new id as the `business_id` collection variable. Images and documents can still be added or removed later in the Business Images and Business Documents folders.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -7876,7 +7876,7 @@
                         }
                       ]
                     },
-                    "description": "Business discovery for Promoters (requires `business.search`). Returns only active, non-deleted businesses with public fields (id, name, description, category with parent). Businesses whose category or any ancestor category is inactive are hidden. No owner data or documents.\n\n**Query**\n- `search` (string, optional, matches name)\n- `category_id` (uuid, optional) — includes businesses in that category's sub-categories\n- `page` (int, default 1)\n- `page_size` (int, default 20, max 100)\n- `latitude` + `longitude` (numbers, optional, send together) — only businesses with a location within the radius are returned, nearest first, each with `distance_meters`. Example values are test coordinates only\n- `radius_meters` (int, optional, 100-50000, default 2000; requires latitude/longitude)"
+                    "description": "Business discovery for Promoters (requires `business.search`). Returns only active, non-deleted businesses with public fields (id, name, description, category with parent). Businesses whose category or any ancestor category is inactive are hidden. No owner data or documents.\n\n**Query**\n- `search` (string, optional, matches name)\n- `category_id` (uuid, optional) \u2014 includes businesses in that category's sub-categories\n- `page` (int, default 1)\n- `page_size` (int, default 20, max 100)\n- `latitude` + `longitude` (numbers, optional, send together) \u2014 only businesses with a location within the radius are returned, nearest first, each with `distance_meters`. Example values are test coordinates only\n- `radius_meters` (int, optional, 100-50000, default 2000; requires latitude/longitude)"
                   }
                 },
                 {
@@ -7926,7 +7926,7 @@
                         "{{business_id}}"
                       ]
                     },
-                    "description": "Updates a business. Allowed for the owner or a user with `business.update_any`.\n\n**Path**\n- `business_id` (uuid)\n\n**Body** (all optional)\n- `name` (string, max 255 chars)\n- `category_id` (uuid) — must be an active category\n- `description` (string)\n- `status` (`active` | `inactive`) — publishing (`active`) needs an approved Business / Service Provider role (or `business.update_any`) and a `verified` business; an unverified business gets 422 (an admin approves it instead)\n- `latitude` / `longitude` (numbers, send together) — replaces the location; omit both to leave it unchanged. The example values are test coordinates only",
+                    "description": "Updates a business. Allowed for the owner or a user with `business.update_any`.\n\n**Path**\n- `business_id` (uuid)\n\n**Body** (all optional)\n- `name` (string, max 255 chars)\n- `category_id` (uuid) \u2014 must be an active category\n- `description` (string)\n- `status` (`active` | `inactive`) \u2014 publishing (`active`) needs an approved Business / Service Provider role (or `business.update_any`) and a `verified` business; an unverified business gets 422 (an admin approves it instead)\n- `latitude` / `longitude` (numbers, send together) \u2014 replaces the location; omit both to leave it unchanged. The example values are test coordinates only",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"name\": \"Renamed Business\",\n  \"latitude\": 8.5241,\n  \"longitude\": 76.9366,\n  \"address_line\": \"TC 12/345, Technopark Road\",\n  \"landmark\": \"Near Technopark Phase 1 gate\",\n  \"pincode\": \"695581\",\n  \"status\": \"inactive\"\n}"
@@ -8007,7 +8007,7 @@
                         "documents"
                       ]
                     },
-                    "description": "Uploads a private document for a business (owner, or user with `business.update_any`). JPEG/PNG/WebP/PDF, max 10MB. Never returned by business search.\n\n**Body (form-data)**\n- `document_type` (string, required, max 100 chars) — free label, e.g. registration\n- `file` (file, required)\n\nAfter a successful send, the test script saves the new id as the `document_id` collection variable.",
+                    "description": "Uploads a private document for a business (owner, or user with `business.update_any`). JPEG/PNG/WebP/PDF, max 10MB. Never returned by business search.\n\n**Body (form-data)**\n- `document_type` (string, required, max 100 chars) \u2014 free label, e.g. registration\n- `file` (file, required)\n\nAfter a successful send, the test script saves the new id as the `document_id` collection variable.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -11061,7 +11061,7 @@
                         "deals"
                       ]
                     },
-                    "description": "Multipart form. `items` is a JSON array. Without `business_id`, each item is manual: `name`, `unit`, `quantity`, `original_price`, `deal_price`. With `business_id` (your own business with a commerce plugin such as E-commerce enabled), every item must be a product: `{\"product_id\": \"{{product_id}}\", \"deal_price\": \"199.00\", \"quantity\": 100}`. Name, description, unit and original_price come from the product (original_price is its selling price), `deal_price` cannot exceed the selling price, `quantity` is how many units the deal offers, and a product can appear once. Placing an order takes stock from the product. A promoter (holds an accepting role such as promoter) may also pass the `business_id` of another user's active business whose owner has the same primary native village; pick one from List businesses I can create deals for. When the creator is a promoter, submitting publishes the deal straight away and the business owner is notified; the owner can then block it.",
+                    "description": "Multipart form. `items` is a JSON array. Without `business_id`, each item is manual: `name`, `unit`, `quantity`, `original_price`, `deal_price`. With `business_id` (your own business with a commerce plugin such as E-commerce enabled), every item must be a product: `{\"product_id\": \"{{product_id}}\", \"deal_price\": \"199.00\", \"quantity\": 100}`. Name, description, unit and original_price come from the product (original_price is its selling price), `deal_price` cannot exceed the selling price, `quantity` is how many units the deal offers, and a product can appear once. Placing an order takes stock from the product. A promoter (holds an accepting role such as promoter) may also pass the `business_id` of another user's active business whose owner has the same primary native village; pick one from List businesses I can create deals for. When the creator is a promoter, submitting publishes the deal straight away and the business owner is notified; the owner can then block it. `images` takes one cover photo (422 `deal_cover_limit` for more). Each item may carry `min_quantity` (default 1, not above `quantity`). `purchase_mode` is `individual` (default) or `all_together`, which sells every item as one set and needs at least 2 items.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -11092,7 +11092,7 @@
                         },
                         {
                           "key": "items",
-                          "value": "[{\"name\": \"Tomato\", \"unit\": \"kg\", \"quantity\": 100, \"original_price\": \"250.00\", \"deal_price\": \"199.00\"}]",
+                          "value": "[{\"name\": \"Tomato\", \"unit\": \"kg\", \"quantity\": 100, \"min_quantity\": 2, \"original_price\": \"250.00\", \"deal_price\": \"199.00\"}]",
                           "type": "text"
                         },
                         {
@@ -11156,15 +11156,15 @@
                           "description": "Your own business, or as a promoter a business owned by someone with the same primary native village."
                         },
                         {
-                          "key": "images",
-                          "type": "file",
-                          "src": []
+                          "key": "purchase_mode",
+                          "value": "individual",
+                          "type": "text",
+                          "description": "individual or all_together"
                         },
                         {
                           "key": "images",
                           "type": "file",
-                          "src": [],
-                          "disabled": true
+                          "src": []
                         }
                       ]
                     }
@@ -11325,7 +11325,7 @@
                         "{{deal_id}}"
                       ]
                     },
-                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list). Items and images are managed in their own folders.",
+                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list). Items and images are managed in their own folders. `purchase_mode` (`individual` or `all_together`) can be changed while the deal is a draft; later it is 409 `deal_purchase_mode_locked`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"name\": \"Weekend combo (updated)\",\n  \"pickup_latitude\": 9.9816,\n  \"pickup_longitude\": 76.2999\n}"
@@ -11353,7 +11353,7 @@
                         "submit"
                       ]
                     },
-                    "description": "Owner only, draft only. Needs items, a thumbnail and a pickup pin. A creator who is a verified Promoter publishes at once. Otherwise the deal goes to one Promoter at a time: verified Promoters with a saved location within `publication_max_distance_km` of the pickup pin, ranked by distance, rating and answered share. Each has `publication_timeout_minutes` to answer. `invited_count` is 1 when a Promoter was asked. When nobody is in range the deal comes back as `draft` with the message \"No Promoter nearby could take this deal, so it is back in your drafts\"."
+                    "description": "Owner only, draft only. Needs items, a thumbnail and a pickup pin. A deal without a business also asks one nearby Product business at a time to take part, in parallel. A verified Promoter's deal for a business publishes at once; their own deal without a business asks only a business and is published when one accepts. Other deals go to one Promoter at a time: verified Promoters with a saved location within `publication_max_distance_km` of the pickup pin, ranked by distance, rating and answered share. Each has `publication_timeout_minutes` to answer. `invited_count` is 1 when a Promoter was asked. When nobody is in range the deal comes back as `draft` with the message \"No Promoter nearby could take this deal, so it is back in your drafts\", or \"No business nearby could take part in this deal, so it is back in your drafts\"."
                   }
                 },
                 {
@@ -11481,7 +11481,7 @@
                         "items"
                       ]
                     },
-                    "description": "Owner only, draft only. Deal without a business: manual item with `name` (required), `description`, `unit`, `quantity` (>0), `original_price`, `deal_price` (≤ original_price), `image_id` (an image of this deal). Deal with a business: send `product_id`, `deal_price` and `quantity` instead (name, unit and original_price come from the product; see Create deal). Returns the whole deal; saves the new item's id as `deal_item_id`.",
+                    "description": "Owner only, draft only. Deal without a business: manual item with `name` (required), `description`, `unit`, `quantity` (>0), `original_price`, `deal_price` (\u2264 original_price), `image_id` (an image of this deal). Deal with a business: send `product_id`, `deal_price` and `quantity` instead (name, unit and original_price come from the product; see Create deal). Returns the whole deal; saves the new item's id as `deal_item_id`. `min_quantity` (default 1) is the least a buyer can order.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"name\": \"Dessert\",\n  \"original_price\": \"80.00\",\n  \"deal_price\": \"60.00\"\n}"
@@ -11527,7 +11527,7 @@
                         "{{deal_item_id}}"
                       ]
                     },
-                    "description": "Owner only, draft only. Send only changed fields; optional fields can be cleared with null. Prices are checked against the item's stored values. Product items only accept `description`, `quantity`, `deal_price` and `image_id`.",
+                    "description": "Owner only, draft only. Send only changed fields; optional fields can be cleared with null. Prices are checked against the item's stored values. Product items only accept `description`, `quantity`, `min_quantity`, `deal_price` and `image_id`. `min_quantity` above `quantity` is 422 `deal_item_min_above_quantity`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"quantity\": 1\n}"
@@ -11556,7 +11556,69 @@
                         "{{deal_item_id}}"
                       ]
                     },
-                    "description": "Owner only, draft only."
+                    "description": "Owner only, draft only. An `all_together` deal left with one item becomes `individual`."
+                  }
+                },
+                {
+                  "name": "Set deal item photo",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/items/{{deal_item_id}}/image",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "items",
+                        "{{deal_item_id}}",
+                        "image"
+                      ]
+                    },
+                    "description": "Owner only, draft only, multipart. `file` (JPEG, PNG or WebP, max 5MB) becomes the item's photo and replaces any earlier one. Returned as the item's `image_id` and `image_url`; never part of the deal's `images`.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Delete deal item photo",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/deals/{{deal_id}}/items/{{deal_item_id}}/image",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "deals",
+                        "{{deal_id}}",
+                        "items",
+                        "{{deal_item_id}}",
+                        "image"
+                      ]
+                    },
+                    "description": "Owner only, draft only. Clears the item's photo. 404 when it has none."
                   }
                 }
               ]
@@ -11565,7 +11627,7 @@
               "name": "Deal Images",
               "item": [
                 {
-                  "name": "Add deal image",
+                  "name": "Set deal cover photo",
                   "request": {
                     "method": "POST",
                     "header": [
@@ -11585,7 +11647,7 @@
                         "images"
                       ]
                     },
-                    "description": "Owner only, draft only, multipart. `file` (JPEG, PNG or WebP, max 5MB, up to 6 per deal) and optional `is_thumbnail`. The first image becomes the thumbnail. Images are stored privately; use each image's `file_url`. Saves `deal_image_id`.",
+                    "description": "Owner only, draft only, multipart. `file` (JPEG, PNG or WebP, max 5MB) becomes the deal's cover and replaces the current one. Images are stored privately; use each image's `file_url`. Saves `deal_image_id`.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -11593,11 +11655,6 @@
                           "key": "file",
                           "type": "file",
                           "src": []
-                        },
-                        {
-                          "key": "is_thumbnail",
-                          "value": "true",
-                          "type": "text"
                         }
                       ]
                     }
@@ -11609,7 +11666,7 @@
                         "type": "text/javascript",
                         "exec": [
                           "const body = pm.response.json();",
-                          "const value = body && body.success ? body.data.images[body.data.images.length - 1].id : null;",
+                          "const value = body && body.success ? body.data.images.find((image) => image.is_thumbnail).id : null;",
                           "if (value) { pm.collectionVariables.set('deal_image_id', value); }"
                         ]
                       }
@@ -11855,7 +11912,7 @@
                         "publish"
                       ]
                     },
-                    "description": "Only the Promoter reviewing the deal. Publishes an `in_review` deal (409 otherwise, 422 if its end date has passed)."
+                    "description": "Only the Promoter reviewing the deal. Publishes an `in_review` deal (409 otherwise, 422 if its end date has passed). A deal without a business gives 409 until a business has agreed to take part."
                   }
                 },
                 {
@@ -12201,7 +12258,7 @@
                         }
                       ]
                     },
-                    "description": "Published, unexpired deals in one of your native places, newest first. `native` selects which: `primary` (default) or `secondary` — only your own native places can be explored. Optional `category_id` (includes sub-categories) and `search` (deal name)."
+                    "description": "Published, unexpired deals in one of your native places, newest first. `native` selects which: `primary` (default) or `secondary` \u2014 only your own native places can be explored. Optional `category_id` (includes sub-categories) and `search` (deal name)."
                   }
                 }
               ]
@@ -12234,7 +12291,7 @@
                         "orders"
                       ]
                     },
-                    "description": "Any signed-in user who has joined the published deal (see Participation). `address_id` (optional) is one of your saved delivery addresses; it is copied onto the order as `shipping_address`, together with its map pin (`shipping_latitude`, `shipping_longitude`, `shipping_village_id`), so later edits to the address don't change the order. `items` is a list of `{deal_item_id, quantity}` (each deal item once). Product stock is taken immediately and the order starts as `pending` with `order_type` `deal`. Fails if the deal is not published or running, the quantity exceeds what is left in the deal or in stock, or the deal price is above the product's current selling price. Saves `order_id`. `delivery_option` is required: `instant`, `route` or `self_pickup` (see Delivery > List deal delivery options). Instant and route need `address_id`; self_pickup ignores it. The order stores the option, the fee (`delivery_fee`, added to `total_amount`) and the deal's accepting promoter (`promoter_id`). For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found).",
+                    "description": "Any signed-in user who has joined the published deal (see Participation). `address_id` (optional) is one of your saved delivery addresses; it is copied onto the order as `shipping_address`, together with its map pin (`shipping_latitude`, `shipping_longitude`, `shipping_village_id`), so later edits to the address don't change the order. `items` is a list of `{deal_item_id, quantity}` (each deal item once). Product stock is taken immediately and the order starts as `pending` with `order_type` `deal`. Fails if the deal is not published or running, the quantity exceeds what is left in the deal or in stock, or the deal price is above the product's current selling price. Saves `order_id`. `delivery_option` is required: `instant`, `route` or `self_pickup` (see Delivery > List deal delivery options). Instant and route need `address_id`; self_pickup ignores it. The order stores the option, the fee (`delivery_fee`, added to `total_amount`) and the deal's accepting promoter (`promoter_id`). For `delivery_option` route, `route_id` is required: pick one from Delivery > Customer Delivery > List available routes. The promoter must accept before the stop is added to the route; instant orders are offered to the deal's promoter and need no route_id. `payment_method` is `cash_on_delivery` (default) or `online`; online needs PAYMENT_PROVIDER=razorpay and returns the order with status awaiting_payment and payment {status, payment_url, total_amount, expires_at}: it is hidden from order lists, its delivery request is held and the cart keeps the items. The order is created (status pending, cart cleared, delivery request sent) only when the payment succeeds; if the link expires (ORDER_PAYMENT_EXPIRE_MINUTES, 30 by default) or is cancelled, it is discarded and the stock released. `representative_id` (optional) names another registered user who receives the order: they get the handover OTP, live tracking and delivery notifications (the buyer gets no OTP). Delivery still goes to `address_id`, one of your own saved addresses. It must be an active user, not yourself and not blocked either way (404 Representative not found). For a deal with `purchase_mode` `all_together`, send `sets` (1 or more) instead of `items`: 422 `deal_all_together` otherwise, 409 `deal_out_of_stock` when an item runs short. An item below its `min_quantity` is 422 `deal_item_below_min`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"customer_name\": \"Asha Nair\",\n  \"delivery_option\": \"route\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"customer_phone\": \"+919876543210\",\n  \"address_id\": \"{{address_id}}\",\n  \"representative_id\": \"{{representative_user_id}}\",\n  \"notes\": \"Call before delivery\",\n  \"route_id\": \"{{delivery_route_id}}\",\n  \"items\": [\n    {\n      \"deal_item_id\": \"{{deal_item_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
@@ -12397,6 +12454,282 @@
               ]
             },
             {
+              "name": "Business Participation Requests",
+              "item": [
+                {
+                  "name": "List my participation requests",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participation-requests",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participation-requests"
+                      ]
+                    },
+                    "description": "Deals asking one of your businesses to take part, with the business and `expires_at`. Only requests still waiting for your answer."
+                  }
+                },
+                {
+                  "name": "Accept participation request",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participation-requests/{{deal_id}}/accept",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participation-requests",
+                        "{{deal_id}}",
+                        "accept"
+                      ]
+                    },
+                    "description": "Owner of the asked business only. 404 if you were not asked, 409 if your turn ended or the business is not active, 422 if the deal already ended. A Promoter's own deal is published by this call."
+                  }
+                },
+                {
+                  "name": "Decline participation request",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participation-requests/{{deal_id}}/decline",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participation-requests",
+                        "{{deal_id}}",
+                        "decline"
+                      ]
+                    },
+                    "description": "Passes the request to the next business. With none left, the deal returns to draft."
+                  }
+                },
+                {
+                  "name": "List deals my businesses take part in",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participating-deals?page=1&page_size=20&status=published",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participating-deals"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        },
+                        {
+                          "key": "status",
+                          "value": "published",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Deals your businesses agreed to take part in, newest change first. Optional `status` filter."
+                  }
+                },
+                {
+                  "name": "Mark stock received",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participating-deals/{{deal_id}}/stock-received",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participating-deals",
+                        "{{deal_id}}",
+                        "stock-received"
+                      ]
+                    },
+                    "description": "Owner of the participating business only. Records when the seller's stock arrived and tells the seller. 409 if already recorded or the deal was cancelled or expired."
+                  }
+                },
+                {
+                  "name": "List orders of a deal I host",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participating-deals/{{deal_id}}/orders?page=1&page_size=20&status=confirmed",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participating-deals",
+                        "{{deal_id}}",
+                        "orders"
+                      ],
+                      "query": [
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        },
+                        {
+                          "key": "status",
+                          "value": "confirmed"
+                        }
+                      ]
+                    },
+                    "description": "Owner of the participating business only. Orders of the deal, newest first, without the buyer's phone and address. Unpaid online orders are hidden. Optional `status` filter."
+                  }
+                },
+                {
+                  "name": "Get order of a deal I host",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participating-deals/{{deal_id}}/orders/{{order_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participating-deals",
+                        "{{deal_id}}",
+                        "orders",
+                        "{{order_id}}"
+                      ]
+                    },
+                    "description": "One order of the deal."
+                  }
+                },
+                {
+                  "name": "Hand order to Delivery Partner",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participating-deals/{{deal_id}}/orders/{{order_id}}/pickup",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participating-deals",
+                        "{{deal_id}}",
+                        "orders",
+                        "{{order_id}}",
+                        "pickup"
+                      ]
+                    },
+                    "description": "Enter the pickup code the Delivery Partner shows. Same rules as the seller's Confirm pickup; the seller is told.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"code\": \"123456\"\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "Hand order to buyer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/participating-deals/{{deal_id}}/orders/{{order_id}}/collect",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "participating-deals",
+                        "{{deal_id}}",
+                        "orders",
+                        "{{order_id}}",
+                        "collect"
+                      ]
+                    },
+                    "description": "Enter the 6-digit collection OTP the buyer or their representative reads out. For a confirmed or shipped self pickup order, or an instant order that came back to the pickup point. The order becomes delivered. Five wrong codes lock it until they ask for a new one; see `collection_awaiting`, `collection_locked` and `collection_attempts_left`. The seller is told.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"code\": \"123456\"\n}"
+                    }
+                  }
+                }
+              ]
+            },
+            {
               "name": "Hold",
               "item": [
                 {
@@ -12539,7 +12872,7 @@
                         "items"
                       ]
                     },
-                    "description": "Requires having joined the deal and the deal being open. Adding an item already in the cart increases its quantity. Saves `cart_item_id` from the first line.",
+                    "description": "Requires having joined the deal and the deal being open. Adding an item already in the cart increases its quantity. Saves `cart_item_id` from the first line. A total below the item's `min_quantity` is 422 `deal_item_below_min`; an item of an `all_together` deal is 422 `deal_all_together`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"deal_item_id\": \"{{deal_item_id}}\",\n  \"quantity\": 2\n}"
@@ -12585,7 +12918,7 @@
                         "{{cart_item_id}}"
                       ]
                     },
-                    "description": "Sets the quantity of one cart line.",
+                    "description": "Sets the quantity of one cart line. A total below the item's `min_quantity` is 422 `deal_item_below_min`; an item of an `all_together` deal is 422 `deal_all_together`.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"quantity\": 3\n}"
@@ -12614,7 +12947,72 @@
                         "{{cart_item_id}}"
                       ]
                     },
-                    "description": "Removes one cart line and returns the updated cart."
+                    "description": "Removes one cart line and returns the updated cart. An item of an `all_together` deal is 422 `deal_all_together`; remove the deal instead."
+                  }
+                },
+                {
+                  "name": "Add deal sets to cart",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/cart/deals",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "cart",
+                        "deals"
+                      ]
+                    },
+                    "description": "For deals with `purchase_mode` `all_together`. Puts every item in the cart at its `min_quantity` x `sets`. If the deal is already in the cart, the number of sets is replaced. 409 `deal_out_of_stock` when an item runs short.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"deal_id\": \"{{deal_id}}\",\n  \"sets\": 1\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "Update deal sets in cart",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/cart/deals/{{deal_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "cart",
+                        "deals",
+                        "{{deal_id}}"
+                      ]
+                    },
+                    "description": "Sets how many sets of an `all_together` deal are in the cart. 404 if the deal is not in the cart.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"sets\": 2\n}"
+                    }
                   }
                 },
                 {
@@ -12973,7 +13371,7 @@
                         "{{order_id}}"
                       ]
                     },
-                    "description": "One of your orders."
+                    "description": "One of your orders. `collection_otp` holds the code to read out at the pickup point while the order waits to be collected; it is null when a representative collects."
                   }
                 },
                 {
@@ -13002,11 +13400,36 @@
                         "cancel"
                       ]
                     },
-                    "description": "Only while the order is `pending`. Puts the stock back and frees the deal quantity. `reason` is optional.",
+                    "description": "Only while the order is `pending`. Puts the stock back and frees the deal quantity. `reason` is optional. Also allowed on an instant order that came back to the pickup point (`returned_at` set); the delivery fee is then not refunded.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Changed my mind\"\n}"
                     }
+                  }
+                },
+                {
+                  "name": "New collection OTP",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/orders/{{order_id}}/collection-otp",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "orders",
+                        "{{order_id}}",
+                        "collection-otp"
+                      ]
+                    },
+                    "description": "Gives a new collection OTP and clears a lock. Only while the order is waiting to be collected, and only for the person who receives it. 422 when you named a representative."
                   }
                 },
                 {
@@ -13163,7 +13586,32 @@
                         "{{order_id}}"
                       ]
                     },
-                    "description": "One order you are receiving. 404 unless you are its representative."
+                    "description": "One order you are receiving. 404 unless you are its representative. `collection_otp` holds the code to read out at the pickup point while the order waits to be collected."
+                  }
+                },
+                {
+                  "name": "New collection OTP (order I receive)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/represented-orders/{{order_id}}/collection-otp",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "represented-orders",
+                        "{{order_id}}",
+                        "collection-otp"
+                      ]
+                    },
+                    "description": "Gives a new collection OTP and clears a lock. Only while the order is waiting to be collected, and only for the person who receives it."
                   }
                 },
                 {
@@ -13290,7 +13738,7 @@
                         "status"
                       ]
                     },
-                    "description": "Moves the order one step forward: pending → confirmed → shipped → delivered. Use Cancel to cancel. Confirming does not take payment (an online order got its Razorpay link at checkout); shipping is refused until it is paid.",
+                    "description": "Moves the order one step forward: pending \u2192 confirmed \u2192 shipped \u2192 delivered. Use Cancel to cancel. Confirming does not take payment (an online order got its Razorpay link at checkout); shipping is refused until it is paid.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"status\": \"confirmed\"\n}"
@@ -13333,6 +13781,41 @@
                   }
                 },
                 {
+                  "name": "Hand business order to buyer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/businesses/{{business_id}}/orders/{{order_id}}/collect",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "businesses",
+                        "{{business_id}}",
+                        "orders",
+                        "{{order_id}}",
+                        "collect"
+                      ]
+                    },
+                    "description": "Enter the 6-digit collection OTP the buyer or their representative reads out. For a confirmed or shipped self pickup order, or an instant order that came back to the pickup point. The order becomes delivered. Five wrong codes lock it until they ask for a new one; see `collection_awaiting`, `collection_locked` and `collection_attempts_left`.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"code\": \"123456\"\n}"
+                    }
+                  }
+                },
+                {
                   "name": "Cancel business order",
                   "request": {
                     "method": "POST",
@@ -13360,7 +13843,7 @@
                         "cancel"
                       ]
                     },
-                    "description": "Allowed while `pending` or `confirmed`. Puts the stock back and frees the deal quantity. `reason` is optional.",
+                    "description": "Allowed while `pending` or `confirmed`. Puts the stock back and frees the deal quantity. `reason` is optional. Also allowed on an instant order that came back to the pickup point (`returned_at` set); the delivery fee is then not refunded.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Out of stock\"\n}"
@@ -13506,7 +13989,7 @@
                         "status"
                       ]
                     },
-                    "description": "pending > confirmed > shipped > delivered, one step at a time. Confirming does not take payment (an online order got its Razorpay link at checkout); shipping is refused until it is paid.",
+                    "description": "pending > confirmed > shipped > delivered, one step at a time. Confirming does not take payment (an online order got its Razorpay link at checkout); shipping is refused until it is paid. Self pickup orders cannot be marked delivered here; use Hand my deal order to buyer.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"status\": \"confirmed\"\n}"
@@ -13547,6 +14030,39 @@
                   }
                 },
                 {
+                  "name": "Hand my deal order to buyer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/deal-orders/{{order_id}}/collect",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "deal-orders",
+                        "{{order_id}}",
+                        "collect"
+                      ]
+                    },
+                    "description": "Enter the 6-digit collection OTP the buyer or their representative reads out. For a confirmed or shipped self pickup order, or an instant order that came back to the pickup point. The order becomes delivered. Five wrong codes lock it until they ask for a new one; see `collection_awaiting`, `collection_locked` and `collection_attempts_left`.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"code\": \"123456\"\n}"
+                    }
+                  }
+                },
+                {
                   "name": "Cancel my deal order",
                   "request": {
                     "method": "POST",
@@ -13572,7 +14088,7 @@
                         "cancel"
                       ]
                     },
-                    "description": "Allowed while the order is pending or confirmed.",
+                    "description": "Allowed while the order is pending or confirmed. Also allowed on an instant order that came back to the pickup point (`returned_at` set); the delivery fee is then not refunded.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Out of stock\"\n}"
@@ -15682,7 +16198,7 @@
                         "fail"
                       ]
                     },
-                    "description": "Delivery team member. Multipart form: `reason` (customer_not_available, customer_unreachable, wrong_address, customer_refused, other), `note` (required for other) and optional `photo`. Re-schedules to the promoter's next working day until `delivery_max_attempts` (default 2) is reached; customer_refused or the last attempt fails the request and cancels the order. The route must be started first (Start route); otherwise 422 'Start the route first'. For an instant delivery a Delivery Partner accepted: the order must already be picked up, `photo` is required, and the first failed attempt is final (no retry day); then take the parcel back and call Return parcel to pickup point.",
+                    "description": "Delivery team member. Multipart form: `reason` (customer_not_available, customer_unreachable, wrong_address, customer_refused, other), `note` (required for other) and optional `photo`. Re-schedules to the promoter's next working day until `delivery_max_attempts` (default 2) is reached; customer_refused or the last attempt fails the request and cancels the order. The route must be started first (Start route); otherwise 422 'Start the route first'. For an instant delivery a Delivery Partner accepted: the order must already be picked up, `photo` is required, and the first failed attempt is final (no retry day); then take the parcel back and call Return parcel to pickup point. The instant order stays open: once the parcel is back, the buyer collects or cancels it.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -16130,7 +16646,7 @@
                         "return"
                       ]
                     },
-                    "description": "Partner only, after a failed instant delivery that was already picked up. Records that the parcel is back at the pickup point and tells the seller. Until then the partner counts as busy and gets no new offers (422 when there is nothing to return)."
+                    "description": "Partner only, after a failed instant delivery that was already picked up. Records that the parcel is back at the pickup point and tells the seller. Until then the partner counts as busy and gets no new offers (422 when there is nothing to return). The buyer, their representative and the participating business are told too."
                   },
                   "response": []
                 }
@@ -16180,7 +16696,7 @@
                     }
                   ]
                 },
-                "description": "Lists categories for onboarding. Without `parent_id` (or `parent_id=null`) returns active top-level categories; with a category id or `parent_slug` returns its active children. Only published, active categories whose ancestors are also published and active are returned; pending and rejected suggestions never appear.\n\n**Query**\n- `parent_id` (uuid | `null`, optional)\n- `parent_slug` (string, optional) — slug of the parent category, e.g. `deals`; use instead of `parent_id` (sending both returns an error, unknown slug returns 404)\n- `include_inactive` (bool, default false) — requires `category.update`\n- `page` (int, default 1)\n- `page_size` (int, default 20, max 100)"
+                "description": "Lists categories for onboarding. Without `parent_id` (or `parent_id=null`) returns active top-level categories; with a category id or `parent_slug` returns its active children. Only published, active categories whose ancestors are also published and active are returned; pending and rejected suggestions never appear.\n\n**Query**\n- `parent_id` (uuid | `null`, optional)\n- `parent_slug` (string, optional) \u2014 slug of the parent category, e.g. `deals`; use instead of `parent_id` (sending both returns an error, unknown slug returns 404)\n- `include_inactive` (bool, default false) \u2014 requires `category.update`\n- `page` (int, default 1)\n- `page_size` (int, default 20, max 100)"
               }
             },
             {
@@ -16321,7 +16837,7 @@
                     "{{category_id}}"
                   ]
                 },
-                "description": "Deletes a category (requires `category.delete`). Rejected if it has child categories or is used by businesses — deactivate it instead."
+                "description": "Deletes a category (requires `category.delete`). Rejected if it has child categories or is used by businesses \u2014 deactivate it instead."
               }
             }
           ]
@@ -16432,7 +16948,7 @@
                         }
                       ]
                     },
-                    "description": "Sends one image or video, with an optional caption. Same rules, realtime event and push as a text message; the push body is the caption, or \"📷 Photo\" / \"🎥 Video\" without one.\n\nThe returned message has `media` (`type`, `content_type`, `size_bytes`, `url`). The file is private: fetch `url` with the Bearer token.\n\n**Form data**\n- `file` (required): JPEG/PNG/WebP up to 5MB, or MP4/MOV/WebM up to 100MB\n- `content` (optional caption, max 2000)",
+                    "description": "Sends one image or video, with an optional caption. Same rules, realtime event and push as a text message; the push body is the caption, or \"\ud83d\udcf7 Photo\" / \"\ud83c\udfa5 Video\" without one.\n\nThe returned message has `media` (`type`, `content_type`, `size_bytes`, `url`). The file is private: fetch `url` with the Bearer token.\n\n**Form data**\n- `file` (required): JPEG/PNG/WebP up to 5MB, or MP4/MOV/WebM up to 100MB\n- `content` (optional caption, max 2000)",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -17375,7 +17891,7 @@
                         "create"
                       ]
                     },
-                    "description": "Creates a new user account (admin only), as multipart/form-data so the profile image can be uploaded in the same request.\n\n**Body (form-data)**\n- `first_name` (string, required)\n- `last_name` (string, required)\n- `email` (string, required) — must be unique among active (non-deleted) users\n- `phone` (string, optional) — must be unique among active (non-deleted) users if provided\n- `password` (string, required, min 8 chars) — hashed server-side, never stored in plaintext\n- `role_ids` (repeated field, optional) — one value per role UUID to assign on creation. Omit entirely to create the user with no roles.\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB. Can also be set later via 'Update user image'.\n- `gender` (string, optional) — `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) — not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
+                    "description": "Creates a new user account (admin only), as multipart/form-data so the profile image can be uploaded in the same request.\n\n**Body (form-data)**\n- `first_name` (string, required)\n- `last_name` (string, required)\n- `email` (string, required) \u2014 must be unique among active (non-deleted) users\n- `phone` (string, optional) \u2014 must be unique among active (non-deleted) users if provided\n- `password` (string, required, min 8 chars) \u2014 hashed server-side, never stored in plaintext\n- `role_ids` (repeated field, optional) \u2014 one value per role UUID to assign on creation. Omit entirely to create the user with no roles.\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB. Can also be set later via 'Update user image'.\n- `gender` (string, optional) \u2014 `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) \u2014 not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
                   }
                 },
                 {
@@ -17508,11 +18024,11 @@
                         {
                           "key": "user_id",
                           "value": "",
-                          "description": "UUID of the user to update\n- `gender` (string, optional) — `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) — not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
+                          "description": "UUID of the user to update\n- `gender` (string, optional) \u2014 `male`, `female` or `other`\n- `date_of_birth` (date `YYYY-MM-DD`, optional) \u2014 not in the future; user responses expose a derived `is_adult` flag (18+, null when no date of birth)"
                         }
                       ]
                     },
-                    "description": "Updates a user's details (admin only), as multipart/form-data. Only the fields you include are changed.\n\n**Body (form-data)**\n- `first_name` (string, optional)\n- `last_name` (string, optional)\n- `email` (string, optional) — must stay unique among active (non-deleted) users\n- `phone` (string, optional) — must stay unique among active (non-deleted) users\n- `status` (enum, optional) — one of: active, inactive, suspended, pending_verification\n- `user_type` (enum, optional) — one of: public, private (private = admin access)\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB"
+                    "description": "Updates a user's details (admin only), as multipart/form-data. Only the fields you include are changed.\n\n**Body (form-data)**\n- `first_name` (string, optional)\n- `last_name` (string, optional)\n- `email` (string, optional) \u2014 must stay unique among active (non-deleted) users\n- `phone` (string, optional) \u2014 must stay unique among active (non-deleted) users\n- `status` (enum, optional) \u2014 one of: active, inactive, suspended, pending_verification\n- `user_type` (enum, optional) \u2014 one of: public, private (private = admin access)\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB"
                   }
                 },
                 {
@@ -17600,7 +18116,7 @@
                         }
                       ]
                     },
-                    "description": "Replaces the full set of roles assigned to a user (admin only), as multipart/form-data. Only a Super Admin can grant or remove Super Admin / Native Admin, or change a Super Admin account (403 otherwise).\n\n**Body (form-data)**\n- `role_ids` (repeated field, one value per UUID) — replaces existing roles entirely, not additive. Send the key multiple times for multiple roles; omit it to clear all roles."
+                    "description": "Replaces the full set of roles assigned to a user (admin only), as multipart/form-data. Only a Super Admin can grant or remove Super Admin / Native Admin, or change a Super Admin account (403 otherwise).\n\n**Body (form-data)**\n- `role_ids` (repeated field, one value per UUID) \u2014 replaces existing roles entirely, not additive. Send the key multiple times for multiple roles; omit it to clear all roles."
                   }
                 },
                 {
@@ -17676,7 +18192,7 @@
                         "create"
                       ]
                     },
-                    "description": "Creates a new role (admin only), as multipart/form-data. A url-safe `slug` is auto-generated from `name` (e.g. 'Club / Community' -> 'club-community') and returned in the response; it cannot be set directly and never changes afterward, even if `name` is later updated.\n\n**Body (form-data)**\n- `name` (string, required) — must be unique\n- `description` (string, optional)"
+                    "description": "Creates a new role (admin only), as multipart/form-data. A url-safe `slug` is auto-generated from `name` (e.g. 'Club / Community' -> 'club-community') and returned in the response; it cannot be set directly and never changes afterward, even if `name` is later updated.\n\n**Body (form-data)**\n- `name` (string, required) \u2014 must be unique\n- `description` (string, optional)"
                   }
                 },
                 {
@@ -17790,7 +18306,7 @@
                         }
                       ]
                     },
-                    "description": "Updates a role's name/description (admin only), as multipart/form-data. Only the fields you include are changed. `slug` is immutable and does not change even if `name` does.\n\n**Body (form-data)**\n- `name` (string, optional) — must stay unique\n- `description` (string, optional)"
+                    "description": "Updates a role's name/description (admin only), as multipart/form-data. Only the fields you include are changed. `slug` is immutable and does not change even if `name` does.\n\n**Body (form-data)**\n- `name` (string, optional) \u2014 must stay unique\n- `description` (string, optional)"
                   }
                 },
                 {
@@ -17834,7 +18350,7 @@
                         }
                       ]
                     },
-                    "description": "Replaces the full set of permissions assigned to a role (admin only), as multipart/form-data.\n\n**Body (form-data)**\n- `permission_ids` (repeated field, one value per UUID) — replaces existing permissions entirely, not additive. Send the key multiple times for multiple permissions; omit it to clear all permissions."
+                    "description": "Replaces the full set of permissions assigned to a role (admin only), as multipart/form-data.\n\n**Body (form-data)**\n- `permission_ids` (repeated field, one value per UUID) \u2014 replaces existing permissions entirely, not additive. Send the key multiple times for multiple permissions; omit it to clear all permissions."
                   }
                 },
                 {
@@ -17910,7 +18426,7 @@
                         "create"
                       ]
                     },
-                    "description": "Creates a new permission (admin only), as multipart/form-data.\n\n**Body (form-data)**\n- `name` (string, required) — must be unique\n- `description` (string, optional)"
+                    "description": "Creates a new permission (admin only), as multipart/form-data.\n\n**Body (form-data)**\n- `name` (string, required) \u2014 must be unique\n- `description` (string, optional)"
                   }
                 },
                 {
@@ -18019,7 +18535,7 @@
                         }
                       ]
                     },
-                    "description": "Updates a permission's name/description (admin only), as multipart/form-data. Only the fields you include are changed.\n\n**Body (form-data)**\n- `name` (string, optional) — must stay unique\n- `description` (string, optional)"
+                    "description": "Updates a permission's name/description (admin only), as multipart/form-data. Only the fields you include are changed.\n\n**Body (form-data)**\n- `name` (string, optional) \u2014 must stay unique\n- `description` (string, optional)"
                   }
                 },
                 {
@@ -18147,7 +18663,7 @@
                         "upgrade"
                       ]
                     },
-                    "description": "Needs `role_management.upgrade`. The user must hold no role yet. Notifies the user.\n\n**Body (JSON)**\n- `role_id` (uuid, required) — a verified role\n- `note` (string, optional)",
+                    "description": "Needs `role_management.upgrade`. The user must hold no role yet. Notifies the user.\n\n**Body (JSON)**\n- `role_id` (uuid, required) \u2014 a verified role\n- `note` (string, optional)",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"role_id\": \"{{role_id}}\",\n  \"note\": \"Checked in person\"\n}"
@@ -18407,7 +18923,7 @@
                         "create"
                       ]
                     },
-                    "description": "Creates a new content page (admin only), as multipart/form-data so the featured image can be uploaded in the same request. A url-safe `slug` is auto-generated from `title` and returned in the response; it cannot be set directly and never changes afterward, even if `title` is later updated. `created_by`/`updated_by` are set to the authenticated admin, not from the body.\n\n**Body (form-data)**\n- `title` (string, required) — slug must be unique\n- `content` (string, optional)\n- `status` (enum, optional, default `draft`) — one of: draft, published, archived. `published_at` is set automatically the first time status becomes `published`.\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB. Leave empty to create without an image; it can be added later via 'Update page image'."
+                    "description": "Creates a new content page (admin only), as multipart/form-data so the featured image can be uploaded in the same request. A url-safe `slug` is auto-generated from `title` and returned in the response; it cannot be set directly and never changes afterward, even if `title` is later updated. `created_by`/`updated_by` are set to the authenticated admin, not from the body.\n\n**Body (form-data)**\n- `title` (string, required) \u2014 slug must be unique\n- `content` (string, optional)\n- `status` (enum, optional, default `draft`) \u2014 one of: draft, published, archived. `published_at` is set automatically the first time status becomes `published`.\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB. Leave empty to create without an image; it can be added later via 'Update page image'."
                   }
                 },
                 {
@@ -18559,7 +19075,7 @@
                         }
                       ]
                     },
-                    "description": "Updates a page's title/content/status (admin only), as multipart/form-data. Only the fields you include are changed. `slug` is immutable and does not change even if `title` does. `updated_by` is set to the authenticated admin; `published_at` is set automatically the first time status becomes `published`.\n\n**Body (form-data)**\n- `title` (string, optional)\n- `content` (string, optional)\n- `status` (enum, optional) — one of: draft, published, archived\n- `image` (file, optional) — JPEG/PNG/WebP, max 5MB. Can also be set via 'Update page image'."
+                    "description": "Updates a page's title/content/status (admin only), as multipart/form-data. Only the fields you include are changed. `slug` is immutable and does not change even if `title` does. `updated_by` is set to the authenticated admin; `published_at` is set automatically the first time status becomes `published`.\n\n**Body (form-data)**\n- `title` (string, optional)\n- `content` (string, optional)\n- `status` (enum, optional) \u2014 one of: draft, published, archived\n- `image` (file, optional) \u2014 JPEG/PNG/WebP, max 5MB. Can also be set via 'Update page image'."
                   }
                 },
                 {
@@ -18679,7 +19195,7 @@
                         "create"
                       ]
                     },
-                    "description": "Creates a new key-value app setting (admin only), as multipart/form-data.\n\n**Body (form-data)**\n- `key` (string, required) — must be unique, e.g. app_name\n- `value` (string, optional) — stored as text; app decides how to interpret it"
+                    "description": "Creates a new key-value app setting (admin only), as multipart/form-data.\n\n**Body (form-data)**\n- `key` (string, required) \u2014 must be unique, e.g. app_name\n- `value` (string, optional) \u2014 stored as text; app decides how to interpret it"
                   }
                 },
                 {
@@ -18820,7 +19336,7 @@
                         }
                       ]
                     },
-                    "description": "Updates a setting's key or value (admin only), as multipart/form-data. Only the fields you include are changed.\n\n**Body (form-data)**\n- `key` (string, optional) — must stay unique\n- `value` (string, optional)"
+                    "description": "Updates a setting's key or value (admin only), as multipart/form-data. Only the fields you include are changed.\n\n**Body (form-data)**\n- `key` (string, optional) \u2014 must stay unique\n- `value` (string, optional)"
                   }
                 },
                 {
@@ -18898,6 +19414,29 @@
                         "delivery-partner-settings"
                       ]
                     }
+                  }
+                },
+                {
+                  "name": "Get participation settings",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/participation-settings",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "participation-settings"
+                      ]
+                    },
+                    "description": "Super Admin and Native Admin, read only. Edit with Update setting: participation_timeout_minutes (1-1440), participation_commission_percent (0-100, up to 2 decimals)."
                   }
                 }
               ]
@@ -19388,7 +19927,7 @@
                           "key": "video_thumbnails",
                           "type": "file",
                           "src": [],
-                          "description": "Optional. Cover images for the videos, matched by position (first thumbnail → first video); videos without one get thumbnail_url null. More thumbnails than videos is rejected (422) before anything is saved. JPEG/PNG/WebP, max 5MB each"
+                          "description": "Optional. Cover images for the videos, matched by position (first thumbnail \u2192 first video); videos without one get thumbnail_url null. More thumbnails than videos is rejected (422) before anything is saved. JPEG/PNG/WebP, max 5MB each"
                         }
                       ]
                     }
@@ -19415,7 +19954,7 @@
                         "{{post_id}}"
                       ]
                     },
-                    "description": "Permission `post.create_any`. Edits the admin's OWN post (including `status`, e.g. draft -> published); another user's post returns 403 — use block/unblock for those. A blocked post cannot be edited until unblocked. Same form fields as `POST /admin/posts`; send only what changes.",
+                    "description": "Permission `post.create_any`. Edits the admin's OWN post (including `status`, e.g. draft -> published); another user's post returns 403 \u2014 use block/unblock for those. A blocked post cannot be edited until unblocked. Same form fields as `POST /admin/posts`; send only what changes.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -19510,7 +20049,7 @@
                         "block"
                       ]
                     },
-                    "description": "Admin-only (permission `post.block`: Super Admin, Native Admin). Blocks another user's published post: it disappears from feeds, search and `/updates` for everyone except its author, who can still see it but cannot edit it. Only `published` posts can be blocked. Body: `reason` (string, optional) — recorded in the activity log.",
+                    "description": "Admin-only (permission `post.block`: Super Admin, Native Admin). Blocks another user's published post: it disappears from feeds, search and `/updates` for everyone except its author, who can still see it but cannot edit it. Only `published` posts can be blocked. Body: `reason` (string, optional) \u2014 recorded in the activity log.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Violates community guidelines\"\n}",
@@ -20369,7 +20908,7 @@
                         "reject"
                       ]
                     },
-                    "description": "Rejects a pending suggestion (requires `category.reject`). The category never becomes visible.\n\n**Body**\n- `review_note` (string, required, max 1000 chars) — the rejection reason",
+                    "description": "Rejects a pending suggestion (requires `category.reject`). The category never becomes visible.\n\n**Body**\n- `review_note` (string, required, max 1000 chars) \u2014 the rejection reason",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"review_note\": \"Duplicate of an existing category\"\n}"
@@ -21340,7 +21879,7 @@
                         "ask"
                       ]
                     },
-                    "description": "Authenticated. Sends a prompt (or, in live mode, a voice clip) to the AI assistant. The app searches posts and businesses first and gives the results to the AI, which may also use read-only tools (get_post, search_posts, get_post_comments, get_post_tags, get_user_posts). 503 if the AI provider is not configured.\n\n**Body**\n- `mode` (string, optional) — `chat` (default) returns a text answer; `live` gives a short, speakable answer plus an `audio_url` that streams it in the avatar's voice\n- `prompt` (string) — the question; send exactly one of `prompt` or `audio_base64`\n- `audio_base64` (string, live mode only) — base64 voice clip (wav, webm, ogg, m4a, mp3 or flac); it is transcribed and used as the prompt. 422 if empty, too large, unsupported or silent\n- `language` (string, optional, live mode) — ISO code hint for transcription, e.g. `en`\n- `avatar_id` (string, optional, live mode) — voice to speak with, from `GET /ai/avatars`; defaults to the first avatar\n- `latitude`, `longitude` (number, optional, together) — enables \"near me\" queries; matching posts are ranked by distance and returned with `distance_km`\n- `radius_km` (number, optional, requires coordinates)\n\n**Creating a deal with the assistant**\nUsers holding the deal-create permission also get a question-and-answer flow that creates a DRAFT individual-seller deal (the app turns each message into draft changes itself, so the draft is saved even if the assistant forgets to). Answers collected so far are stored server-side in the `ai_drafts` table (one row per user per kind, expires after 24h) and are deleted when the deal is created or discarded, so each `POST /ai/ask` just continues from what is saved.\n\n**Response**\n- `data.transcript` (string, live mode with audio only) — what the user said\n- `data.audio_url` (string, live mode only) — short-lived link (5 min by default) to `GET /ai/speech`; point the audio player at it to stream the spoken answer while it is generated. Long answers are spoken up to the configured character limit, cut at a sentence end; `answer` always has the full text\n- `data.created` (object, optional) — `{kind, id, title, status}`; set only when a draft deal was created. It is never published: cover images and submit still happen through the deals endpoints.\n- `data.next_step` (object, optional) - present while a deal draft is in progress: `{flow, field, input, options}`. `input` is `text`, `datetime`, `choice` or `confirm`; `field` is the draft field being asked for (null on `confirm`). Each option is `{id, label, prompt}`: render `label` as a button and, when tapped, send its `prompt` to `POST /ai/ask` as the next message (typing a custom answer also works). Absent when the deal is created or cancelled.\nDeals for a business are not created through the assistant."
+                    "description": "Authenticated. Sends a prompt (or, in live mode, a voice clip) to the AI assistant. The app searches posts and businesses first and gives the results to the AI, which may also use read-only tools (get_post, search_posts, get_post_comments, get_post_tags, get_user_posts). 503 if the AI provider is not configured.\n\n**Body**\n- `mode` (string, optional) \u2014 `chat` (default) returns a text answer; `live` gives a short, speakable answer plus an `audio_url` that streams it in the avatar's voice\n- `prompt` (string) \u2014 the question; send exactly one of `prompt` or `audio_base64`\n- `audio_base64` (string, live mode only) \u2014 base64 voice clip (wav, webm, ogg, m4a, mp3 or flac); it is transcribed and used as the prompt. 422 if empty, too large, unsupported or silent\n- `language` (string, optional, live mode) \u2014 ISO code hint for transcription, e.g. `en`\n- `avatar_id` (string, optional, live mode) \u2014 voice to speak with, from `GET /ai/avatars`; defaults to the first avatar\n- `latitude`, `longitude` (number, optional, together) \u2014 enables \"near me\" queries; matching posts are ranked by distance and returned with `distance_km`\n- `radius_km` (number, optional, requires coordinates)\n\n**Creating a deal with the assistant**\nUsers holding the deal-create permission also get a question-and-answer flow that creates a DRAFT individual-seller deal (the app turns each message into draft changes itself, so the draft is saved even if the assistant forgets to). Answers collected so far are stored server-side in the `ai_drafts` table (one row per user per kind, expires after 24h) and are deleted when the deal is created or discarded, so each `POST /ai/ask` just continues from what is saved.\n\n**Response**\n- `data.transcript` (string, live mode with audio only) \u2014 what the user said\n- `data.audio_url` (string, live mode only) \u2014 short-lived link (5 min by default) to `GET /ai/speech`; point the audio player at it to stream the spoken answer while it is generated. Long answers are spoken up to the configured character limit, cut at a sentence end; `answer` always has the full text\n- `data.created` (object, optional) \u2014 `{kind, id, title, status}`; set only when a draft deal was created. It is never published: cover images and submit still happen through the deals endpoints.\n- `data.next_step` (object, optional) - present while a deal draft is in progress: `{flow, field, input, options}`. `input` is `text`, `datetime`, `choice` or `confirm`; `field` is the draft field being asked for (null on `confirm`). Each option is `{id, label, prompt}`: render `label` as a button and, when tapped, send its `prompt` to `POST /ai/ask` as the next message (typing a custom answer also works). Absent when the deal is created or cancelled.\nDeals for a business are not created through the assistant."
                   }
                 },
                 {

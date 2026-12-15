@@ -59,6 +59,11 @@ Enum email_status {
   "rejected"
 }
 
+Enum deal_purchase_mode {
+  "individual"
+  "all_together"
+}
+
 Enum deal_status {
   "draft"
   "pending_acceptance"
@@ -156,6 +161,7 @@ Enum offer_kind {
   deal_publication
   instant_delivery
   route_run
+  deal_participation
 }
 
 Enum offer_status {
@@ -338,6 +344,13 @@ Enum notification_type {
   "dues_statement"
   "dues_paid"
   "payout_paid"
+  "order_returning"
+  "order_back_at_pickup"
+  "represented_order_back_at_pickup"
+  "order_collected"
+  "order_handed_over"
+  "returned_order_cancelled"
+  "returned_order_refund_due"
   "business_submitted"
   "delivery_started"
   "delivery_delivered"
@@ -378,6 +391,13 @@ Enum notification_type {
   "represented_delivery_delivered"
   deal_publication_escalated
   deal_returned_to_draft
+  deal_participation_requested
+  deal_participation_escalated
+  deal_no_business_accepted
+  deal_participation_accepted
+  deal_stock_received
+  deal_ready_to_publish
+  deal_acceptance_cancelled
   delivery_vehicle_submitted
   delivery_vehicle_verified
   delivery_vehicle_rejected
@@ -1002,12 +1022,16 @@ Table deals {
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
   pickup_point geometry(Point,4326)
+  participating_business_id uuid
+  stock_received_at timestamp
+  purchase_mode deal_purchase_mode [not null, default: `'individual'`]
 
   indexes {
     acceptance_deadline [name: "ix_deals_acceptance_deadline", note: "WHERE status = 'pending_acceptance'"]
     business_id [name: "ix_deals_business_id"]
     category_id [name: "ix_deals_category_id"]
     created_by [name: "ix_deals_created_by"]
+    participating_business_id [name: "ix_deals_participating_business_id"]
     published_at [name: "ix_deals_published_at", note: "WHERE status = 'published' AND deleted_at IS NULL"]
   }
 
@@ -1039,6 +1063,7 @@ Table deal_images {
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+  is_item_photo boolean [not null, default: `false`, note: 'true = photo of one item, never part of the deal images or its thumbnail']
 
   indexes {
     deal_id [name: "ix_deal_images_deal_id"]
@@ -1060,12 +1085,13 @@ Table deal_items {
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
   product_id uuid
+  min_quantity integer [not null, default: `1`]
 
   indexes {
     deal_id [name: "ix_deal_items_deal_id"]
   }
 
-  Note: 'CHECK quantity IS NULL OR quantity > 0; CHECK prices >= 0; CHECK deal_price <= original_price when both set; product_id references a commerce plugin product (no FK)'
+  Note: 'CHECK quantity IS NULL OR quantity > 0; CHECK min_quantity >= 1 AND (quantity IS NULL OR min_quantity <= quantity); CHECK prices >= 0; CHECK deal_price <= original_price when both set; product_id references a commerce plugin product (no FK)'
 }
 
 Table bookings {
@@ -1206,6 +1232,10 @@ Table orders {
   payment_method payment_method [not null, default: `'cash_on_delivery'`]
   tax_amount numeric(14,2) [not null, default: `0`]
   representative_id uuid [note: 'Another registered user who receives the order: gets the handover OTP and live tracking. Delivery still goes to the address the buyer chose.']
+  deal_sets integer [note: 'Sets bought when the deal is sold all together; null otherwise']
+  returned_at timestamp [note: 'When the Delivery Partner brought a failed instant order back to the pickup point; the buyer then collects or cancels it']
+  collection_otp_version smallint [not null, default: 0, note: 'Goes up when the buyer or representative asks for a new collection OTP']
+  collection_otp_attempts smallint [not null, default: 0, note: 'Wrong collection OTPs entered; locked at 5']
 
   indexes {
     business_id [name: "ix_orders_business_id"]
@@ -1213,7 +1243,7 @@ Table orders {
     representative_id [name: "ix_orders_representative_id"]
   }
 
-  Note: 'CHECK (order_type = deal) = (deal_id IS NOT NULL): deal orders reference a deal, direct orders do not. CHECK business_id IS NOT NULL OR order_type = deal: only deal orders may have no business (deals sold by an individual)'
+  Note: 'CHECK deal_sets IS NULL OR deal_sets > 0; CHECK (order_type = deal) = (deal_id IS NOT NULL): deal orders reference a deal, direct orders do not. CHECK business_id IS NOT NULL OR order_type = deal: only deal orders may have no business (deals sold by an individual)'
 }
 
 Table order_items {
@@ -1889,6 +1919,7 @@ Table offers {
   subject_id uuid [not null]
   search_id uuid [not null]
   candidate_id uuid [not null]
+  business_id uuid
   status offer_status [not null]
   offered_at timestamp [not null]
   expires_at timestamp [not null]
@@ -2389,6 +2420,7 @@ Ref: deal_items.image_id >? deal_images.id [delete: set null]
 Ref: deal_natives.deal_id > deals.id [delete: cascade]
 Ref: deal_natives.village_id > gis_villages.id [delete: restrict]
 Ref: deals.business_id >? businesses.id [delete: cascade]
+Ref: deals.participating_business_id >? businesses.id [delete: set null]
 Ref: deals.category_id > categories.id [delete: restrict]
 Ref: deals.created_by > users.id [delete: cascade]
 Ref: event_images.event_id > events.id [delete: cascade]
@@ -2473,6 +2505,7 @@ Ref: product_cart_items.business_id > businesses.id [delete: cascade]
 Ref: product_cart_items.user_id > users.id [delete: cascade]
 Ref: ratings.order_id >? orders.id [delete: cascade]
 Ref: ratings.booking_id >? bookings.id [delete: cascade]
+Ref: offers.business_id >? businesses.id [delete: cascade]
 Ref: offers.candidate_id > users.id [delete: cascade]
 Ref: escalations.village_id > gis_villages.id [delete: restrict]
 Ref: promoter_locations.user_id > users.id [delete: cascade]

@@ -17,6 +17,8 @@ from app.models.user import User, UserStatus
 from app.repositories.category_repository import category_subtree_ids, unavailable_category_tree_ids
 from app.schemas.pagination import PaginationParams
 
+AWAITING_BUSINESS_STATUSES = (DealStatus.PENDING_ACCEPTANCE, DealStatus.IN_REVIEW)
+STOCK_REFUSED_STATUSES = (DealStatus.DRAFT, DealStatus.CANCELLED, DealStatus.EXPIRED)
 CANCELLABLE_STATUSES = (
     DealStatus.PENDING_ACCEPTANCE,
     DealStatus.IN_REVIEW,
@@ -47,6 +49,7 @@ def _with_details() -> list[ExecutableOption]:
         joinedload(Deal.category),
         joinedload(Deal.creator),
         joinedload(Deal.business),
+        joinedload(Deal.participating_business),
         selectinload(Deal.natives).joinedload(DealNative.village),
         selectinload(Deal.items),
         selectinload(Deal.images),
@@ -224,7 +227,7 @@ class DealRepository:
             update(Deal)
             .where(
                 Deal.id == deal_id,
-                Deal.status == DealStatus.PENDING_ACCEPTANCE,
+                Deal.status.in_(AWAITING_BUSINESS_STATUSES),
                 Deal.deleted_at.is_(None),
             )
             .values(
@@ -232,6 +235,8 @@ class DealRepository:
                 submitted_at=None,
                 acceptance_deadline=None,
                 accepted_count=0,
+                participating_business_id=None,
+                stock_received_at=None,
             )
             .returning(Deal.id)
             .execution_options(synchronize_session=False)
@@ -271,6 +276,42 @@ class DealRepository:
                 Deal.deleted_at.is_(None),
             )
             .values(status=DealStatus.IN_REVIEW, accepted_count=Deal.accepted_count + 1)
+            .returning(Deal.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
+
+    def lock_awaiting_business(self, deal_id: UUID) -> bool:
+        statement = (
+            select(Deal.id)
+            .where(
+                Deal.id == deal_id,
+                Deal.status.in_(AWAITING_BUSINESS_STATUSES),
+                Deal.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+        return self._db.scalar(statement) is not None
+
+    def set_participating_business(self, deal_id: UUID, business_id: UUID) -> None:
+        self._db.execute(
+            update(Deal)
+            .where(Deal.id == deal_id)
+            .values(participating_business_id=business_id, stock_received_at=None)
+            .execution_options(synchronize_session=False)
+        )
+
+    def record_stock_received(self, deal_id: UUID, now: datetime) -> bool:
+        result = self._db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.participating_business_id.is_not(None),
+                Deal.stock_received_at.is_(None),
+                Deal.status.not_in(STOCK_REFUSED_STATUSES),
+                Deal.deleted_at.is_(None),
+            )
+            .values(stock_received_at=now)
             .returning(Deal.id)
             .execution_options(synchronize_session=False)
         )
@@ -340,6 +381,19 @@ class DealRepository:
             conditions.append(Deal.status == status)
         return self._page(conditions, [Deal.updated_at.desc(), Deal.id], params)
 
+    def list_for_participating_owner(
+        self, owner_id: UUID, status: DealStatus | None, params: PaginationParams
+    ) -> tuple[list[Deal], int]:
+        conditions: list[ColumnElement[bool]] = [
+            Deal.participating_business_id.in_(
+                select(Business.id).where(Business.owner_id == owner_id)
+            ),
+            Deal.deleted_at.is_(None),
+        ]
+        if status is not None:
+            conditions.append(Deal.status == status)
+        return self._page(conditions, [Deal.updated_at.desc(), Deal.id], params)
+
     def cancel(self, deal_id: UUID) -> bool:
         result = self._db.execute(
             update(Deal)
@@ -383,6 +437,8 @@ class DealRepository:
                 acceptance_deadline=None,
                 published_at=None,
                 accepted_count=0,
+                participating_business_id=None,
+                stock_received_at=None,
             )
             .returning(Deal.id)
             .execution_options(synchronize_session=False)

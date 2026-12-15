@@ -4,10 +4,10 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.models.order import DeliveryOption, PaymentMethod
-from app.schemas.deal import MAX_DEAL_ITEMS
+from app.schemas.deal import MAX_DEAL_ITEMS, MAX_ORDER_LINE_QUANTITY
 from app.schemas.validators import NonBlankStr
 
-MAX_ORDER_LINE_QUANTITY = 100000
+DealSets = Annotated[int, Field(ge=1, le=MAX_ORDER_LINE_QUANTITY)]
 CustomerName = Annotated[NonBlankStr, Field(max_length=150)]
 CustomerPhone = Annotated[NonBlankStr, Field(max_length=30)]
 OrderNotes = Annotated[NonBlankStr, Field(max_length=1000)]
@@ -30,4 +30,9 @@ class OrderDetails(BaseModel):
 
 
 class DealOrderCreate(OrderDetails):
-    items: Annotated[list[DealOrderLineCreate], Field(min_length=1, max_length=MAX_DEAL_ITEMS)]
+    items: (
+        Annotated[list[DealOrderLineCreate], Field(min_length=1, max_length=MAX_DEAL_ITEMS)] | None
+    ) = Field(default=None, description="For deals with purchase_mode individual.")
+    sets: DealSets | None = Field(
+        default=None, description="For deals with purchase_mode all_together, instead of items."
+    )

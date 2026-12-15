@@ -306,6 +306,8 @@ Show the code form on a `confirmed` order whose `delivery_option` is `instant`. 
 
 ## DP-10: Failed instant delivery
 
+**Changed by [BIZ-8](04-business.md):** the order is no longer cancelled; it stays open until the buyer collects or cancels it.
+
 Base `/api/v1`, Bearer token, Delivery Partner. Applies to instant deliveries a Delivery Partner accepted and the seller has confirmed as picked up (DP-9). Route stops do not change.
 
 ### Flow

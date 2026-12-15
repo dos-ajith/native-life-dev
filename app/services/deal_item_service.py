@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.messages import DealMessages
-from app.models.deal import Deal
+from app.models.deal import Deal, DealPurchaseMode
 from app.models.deal_item import DealItem
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
@@ -13,14 +13,17 @@ from app.repositories.deal_repository import DealRepository
 from app.repositories.order_repository import OrderRepository
 from app.schemas.deal import (
     MAX_DEAL_ITEMS,
+    MIN_SET_ITEMS,
     DealItemCreate,
     DealItemUpdate,
     DealRead,
     ensure_price_order,
 )
 from app.services.activity_log_service import ActivityLogService
+from app.services.deal_image_storage import delete_image_files, detach_unused_item_photos
 from app.services.deal_product_item_service import DealProductItemService
 from app.services.deal_service import DealService
+from app.services.deal_sets import ensure_min_within_quantity
 
 ENTITY_TYPE = "deal_item"
 CLEARABLE_FIELDS = frozenset(
@@ -30,11 +33,13 @@ PRODUCT_LOCKED_FIELDS = frozenset({"name", "unit", "original_price"})
 
 
 def _ensure_image_in_deal(deal: Deal, image_id: UUID | None) -> None:
-    if image_id is not None and all(image.id != image_id for image in deal.images):
+    if image_id is None:
+        return
+    if all(image.id != image_id for image in [*deal.images, *deal.item_photos]):
         raise NotFoundError(DealMessages.IMAGE_NOT_FOUND)
 
 
-def _find_item(deal: Deal, item_id: UUID) -> DealItem:
+def find_deal_item(deal: Deal, item_id: UUID) -> DealItem:
     item = next((item for item in deal.items if item.id == item_id), None)
     if item is None:
         raise NotFoundError(DealMessages.ITEM_NOT_FOUND)
@@ -70,7 +75,7 @@ class DealItemService:
         self, deal_id: UUID, item_id: UUID, payload: DealItemUpdate, actor: User
     ) -> DealRead:
         deal = self._deal_service.get_owned_draft(deal_id, actor)
-        item = _find_item(deal, item_id)
+        item = find_deal_item(deal, item_id)
         changes = {
             field: value
             for field, value in payload.model_dump(exclude_unset=True).items()
@@ -91,9 +96,16 @@ class DealItemService:
             )
         except ValueError as exc:
             raise BusinessRuleError(str(exc)) from exc
+        ensure_min_within_quantity(
+            changes.get("name", item.name),
+            changes.get("min_quantity", item.min_quantity),
+            changes.get("quantity", item.quantity),
+        )
         for field, value in changes.items():
             setattr(item, field, value)
+        unused_files = detach_unused_item_photos(deal)
         saved = self._deals.save(deal)
+        delete_image_files(unused_files)
         self._log(
             actor,
             ActivityAction.DEAL_ITEM_UPDATED,
@@ -105,11 +117,15 @@ class DealItemService:
 
     def remove(self, deal_id: UUID, item_id: UUID, actor: User) -> DealRead:
         deal = self._deal_service.get_owned_draft(deal_id, actor)
-        item = _find_item(deal, item_id)
+        item = find_deal_item(deal, item_id)
         if self._orders.deal_item_has_orders(item.id):
             raise BusinessRuleError(DealMessages.ITEM_HAS_ORDERS)
         deal.items.remove(item)
+        if len(deal.items) < MIN_SET_ITEMS:
+            deal.purchase_mode = DealPurchaseMode.INDIVIDUAL
+        unused_files = detach_unused_item_photos(deal)
         saved = self._deals.save(deal)
+        delete_image_files(unused_files)
         self._log(actor, ActivityAction.DEAL_ITEM_REMOVED, item_id, deal.id)
         return DealRead.from_deal(saved, actor)
 

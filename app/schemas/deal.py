@@ -16,7 +16,7 @@ from pydantic import (
 from app.core.config import get_settings
 from app.core.messages import DealMessages
 from app.core.timezone import app_now, to_naive_app_time
-from app.models.deal import DealStatus
+from app.models.deal import DealPurchaseMode, DealStatus
 from app.models.deal_invitation import DealInvitationStatus
 from app.models.deal_item import PRICE_PRECISION, PRICE_SCALE
 from app.models.order import DeliveryOption
@@ -28,6 +28,7 @@ from app.schemas.post import Latitude, Longitude, PostAuthorRead
 from app.schemas.validators import NonBlankStr
 
 if TYPE_CHECKING:
+    from app.models.business import Business
     from app.models.deal import Deal
     from app.models.deal_image import DealImage
     from app.models.deal_invitation import DealInvitation
@@ -36,7 +37,8 @@ if TYPE_CHECKING:
     from app.models.user import User
 
 MAX_DEAL_ITEMS = 50
-MAX_DEAL_IMAGES = 6
+MIN_SET_ITEMS = 2
+MAX_ORDER_LINE_QUANTITY = 100000
 DealName = Annotated[NonBlankStr, Field(max_length=255)]
 DealDescription = Annotated[NonBlankStr, Field(max_length=5000)]
 DealUnit = Annotated[NonBlankStr, Field(max_length=50)]
@@ -48,6 +50,7 @@ DealItemDescription = Annotated[NonBlankStr, Field(max_length=2000)]
 DealSearch = Annotated[NonBlankStr, Field(max_length=100)]
 Price = Annotated[Decimal, Field(ge=0, max_digits=PRICE_PRECISION, decimal_places=PRICE_SCALE)]
 Quantity = Annotated[int, Field(ge=1)]
+MinQuantity = Annotated[int, Field(ge=1, le=MAX_ORDER_LINE_QUANTITY)]
 
 
 def _ensure_in_future(value: datetime | None) -> datetime | None:
@@ -100,6 +103,7 @@ class DealItemCreate(BaseModel):
     description: DealItemDescription | None = None
     unit: DealUnit | None = None
     quantity: Quantity | None = None
+    min_quantity: MinQuantity = 1
     original_price: Price | None = None
     deal_price: Price | None = None
     image_id: UUID | None = None
@@ -125,6 +129,7 @@ class DealItemUpdate(BaseModel):
     description: DealItemDescription | None = None
     unit: DealUnit | None = None
     quantity: Quantity | None = None
+    min_quantity: MinQuantity | None = None
     original_price: Price | None = None
     deal_price: Price | None = None
     image_id: UUID | None = None
@@ -148,6 +153,7 @@ class DealCreate(BaseModel):
     pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
     delivery_options: list[DeliveryOption] = Field(min_length=1)
+    purchase_mode: DealPurchaseMode = DealPurchaseMode.INDIVIDUAL
     items: list[DealItemCreate] = Field(min_length=1, max_length=MAX_DEAL_ITEMS)
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
@@ -175,6 +181,7 @@ class DealUpdate(BaseModel):
     pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
     delivery_options: list[DeliveryOption] | None = Field(default=None, min_length=1)
+    purchase_mode: DealPurchaseMode | None = None
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
 
@@ -256,6 +263,7 @@ class DealItemRead(BaseModel):
     description: str | None
     unit: str | None
     quantity: int | None
+    min_quantity: int
     remaining_quantity: int | None
     original_price: Decimal | None
     deal_price: Decimal | None
@@ -273,6 +281,7 @@ class DealItemRead(BaseModel):
             description=item.description,
             unit=item.unit,
             quantity=item.quantity,
+            min_quantity=item.min_quantity,
             remaining_quantity=(
                 max(item.quantity - item.ordered_quantity, 0) if item.quantity is not None else None
             ),
@@ -308,6 +317,12 @@ class SellerType(enum.StrEnum):
     BUSINESS = "business"
 
 
+def _business_ref(business: "Business | None") -> DealBusinessRead | None:
+    if business is None:
+        return None
+    return DealBusinessRead(id=business.id, name=business.name)
+
+
 def _current_hold(deal: "Deal") -> DealHoldRead | None:
     if deal.status != DealStatus.ON_HOLD or deal.active_hold is None:
         return None
@@ -326,6 +341,17 @@ def _accepted_promoter(deal: "Deal") -> PostAuthorRead | None:
     return PostAuthorRead.from_user(deal.accepted_invitation.user)
 
 
+def _set_total(deal: "Deal", prices: list[Decimal | None]) -> Decimal | None:
+    if deal.purchase_mode != DealPurchaseMode.ALL_TOGETHER:
+        return None
+    total = Decimal(0)
+    for item, price in zip(deal.items, prices, strict=True):
+        if price is None:
+            return None
+        total += price * item.min_quantity
+    return total
+
+
 class DealRead(BaseReadSchema):
     id: UUID
     status: DealStatus
@@ -333,10 +359,15 @@ class DealRead(BaseReadSchema):
     description: str | None
     category: CategoryRef
     business: DealBusinessRead | None
+    participating_business: DealBusinessRead | None
+    stock_received_at: datetime | None
     creator: PostAuthorRead
     reviewer: PostAuthorRead | None
     promoter: PostAuthorRead | None
     natives: list[DealNativeRead]
+    purchase_mode: DealPurchaseMode
+    set_price: Decimal | None
+    set_original_price: Decimal | None
     items: list[DealItemRead]
     images: list[DealImageRead]
     thumbnail_url: str | None
@@ -363,14 +394,15 @@ class DealRead(BaseReadSchema):
     def from_deal(cls, deal: "Deal", viewer: "User", has_joined: bool = False) -> "DealRead":
         images = [DealImageRead.from_image(image) for image in deal.images]
         thumbnail = next((image for image in images if image.is_thumbnail), None)
-        business = deal.business
         return cls(
             id=deal.id,
             status=deal.status,
             name=deal.name,
             description=deal.description,
             category=CategoryRef(id=deal.category.id, name=deal.category.name),
-            business=DealBusinessRead(id=business.id, name=business.name) if business else None,
+            business=_business_ref(deal.business),
+            participating_business=_business_ref(deal.participating_business),
+            stock_received_at=deal.stock_received_at,
             creator=PostAuthorRead.from_user(deal.creator),
             reviewer=_reviewer(deal),
             promoter=_accepted_promoter(deal),
@@ -382,15 +414,18 @@ class DealRead(BaseReadSchema):
                 )
                 for native in deal.natives
             ],
+            purchase_mode=deal.purchase_mode,
+            set_price=_set_total(deal, [item.deal_price for item in deal.items]),
+            set_original_price=_set_total(deal, [item.original_price for item in deal.items]),
             items=[DealItemRead.from_item(item) for item in deal.items],
             images=images,
             thumbnail_url=thumbnail.file_url if thumbnail else None,
             min_joiners=deal.min_joiners,
             joined_count=deal.joined_count,
             seller_type=SellerType.BUSINESS if deal.business_id else SellerType.INDIVIDUAL,
-            pickup_location=deal.pickup_location,
-            pickup_latitude=deal.pickup_latitude,
-            pickup_longitude=deal.pickup_longitude,
+            pickup_location=deal.hub_location,
+            pickup_latitude=deal.hub_latitude,
+            pickup_longitude=deal.hub_longitude,
             delivery_details=deal.delivery_details,
             delivery_options=[DeliveryOption(option) for option in deal.delivery_options],
             starts_at=deal.starts_at,

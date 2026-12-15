@@ -8,6 +8,7 @@ Backend changes the mobile app needs for v1, one file per role. Each file has a 
 | [02-promoter.md](02-promoter.md) | Promoter |
 | [03-delivery-partner.md](03-delivery-partner.md) | Delivery Partner |
 | [04-business.md](04-business.md) | Business / Service Provider |
+| [deal-sets.md](deal-sets.md) | All: cover, item photo, minimum quantity, deals sold as a set |
 
 How to use it: give a task section to the mobile developer or their coding assistant with "Update the app for this section. Use only the endpoints, fields and errors listed; ask the backend team if something is missing."
 

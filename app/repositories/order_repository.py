@@ -91,12 +91,15 @@ class OrderRepository:
     ) -> tuple[list[Order], int]:
         return self._list(Order.representative_id == representative_id, status, params)
 
-    def get_for_representative(self, order_id: UUID, representative_id: UUID) -> Order | None:
-        return self._db.scalar(
-            select(Order).where(
-                Order.id == order_id, Order.representative_id == representative_id, _released()
-            )
+    def get_for_representative(
+        self, order_id: UUID, representative_id: UUID, for_update: bool = False
+    ) -> Order | None:
+        query = select(Order).where(
+            Order.id == order_id, Order.representative_id == representative_id, _released()
         )
+        if for_update:
+            query = query.with_for_update()
+        return self._db.scalar(query.execution_options(populate_existing=True))
 
     def list_for_business(
         self, business_id: UUID, status: OrderStatus | None, params: PaginationParams
@@ -129,6 +132,17 @@ class OrderRepository:
         query = select(Order).where(
             Order.id == order_id, _sold_by_individual(seller_id), _released()
         )
+        if for_update:
+            query = query.with_for_update()
+        return self._db.scalar(query.execution_options(populate_existing=True))
+
+    def list_for_deal(
+        self, deal_id: UUID, status: OrderStatus | None, params: PaginationParams
+    ) -> tuple[list[Order], int]:
+        return self._list(Order.deal_id == deal_id, status, params)
+
+    def get_for_deal(self, order_id: UUID, deal_id: UUID, for_update: bool = False) -> Order | None:
+        query = select(Order).where(Order.id == order_id, Order.deal_id == deal_id, _released())
         if for_update:
             query = query.with_for_update()
         return self._db.scalar(query.execution_options(populate_existing=True))

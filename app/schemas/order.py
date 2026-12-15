@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +9,7 @@ from app.models.order import DeliveryOption, OrderStatus, OrderType, PaymentMeth
 from app.schemas.base import BaseReadSchema
 from app.schemas.payment import OrderPaymentRead
 from app.schemas.validators import NonBlankStr
+from app.services.collection_otp import COLLECTION_OTP_LENGTH, collection_attempts_left
 from app.services.pickup_code import PICKUP_CODE_LENGTH
 
 if TYPE_CHECKING:
@@ -27,6 +28,10 @@ class OrderStatusUpdate(BaseModel):
 
 class PickupCodeConfirm(BaseModel):
     code: str = Field(pattern=rf"^[0-9]{{{PICKUP_CODE_LENGTH}}}$")
+
+
+class CollectionOtpConfirm(BaseModel):
+    code: str = Field(pattern=rf"^[0-9]{{{COLLECTION_OTP_LENGTH}}}$")
 
 
 class OrderCancel(BaseModel):
@@ -64,12 +69,13 @@ class OrderItemRead(BaseModel):
     product_name: str
     unit_price: Decimal
     quantity: int
+    sets: int | None
     line_total: Decimal
     tax_percent: Decimal
     tax_amount: Decimal
 
     @classmethod
-    def from_item(cls, item: "OrderItem") -> "OrderItemRead":
+    def from_item(cls, item: "OrderItem", sets: int | None) -> "OrderItemRead":
         return cls(
             id=item.id,
             deal_item_id=item.deal_item_id,
@@ -77,6 +83,7 @@ class OrderItemRead(BaseModel):
             product_name=item.product_name,
             unit_price=item.unit_price,
             quantity=item.quantity,
+            sets=sets,
             line_total=item.line_total,
             tax_percent=item.tax_percent,
             tax_amount=item.tax_amount,
@@ -88,14 +95,39 @@ def _person_name(user: "User | None") -> str | None:
 
 
 def _pickup_point(order: "Order") -> "Deal | None":
-    return order.deal if order.delivery_option == DeliveryOption.SELF_PICKUP else None
+    if order.delivery_option == DeliveryOption.SELF_PICKUP or order.returned_at is not None:
+        return order.deal
+    return None
 
 
-class OrderRead(BaseReadSchema):
+def _collection_progress(order: "Order") -> dict[str, Any]:
+    attempts_left = collection_attempts_left(order)
+    return {
+        "collection_awaiting": order.is_collectable,
+        "collection_locked": attempts_left == 0,
+        "collection_attempts_left": attempts_left,
+        "returned_at": order.returned_at,
+    }
+
+
+class OrderCollectionRead(BaseReadSchema):
+    collection_awaiting: bool
+    collection_locked: bool
+    collection_attempts_left: int | None
+    returned_at: datetime | None
+
+
+class OrderHandoverRead(OrderCollectionRead):
     id: UUID
+    status: OrderStatus
+    delivery_option: DeliveryOption | None
     pickup_awaiting: bool = False
     pickup_locked: bool = False
     pickup_attempts_left: int | None = None
+
+
+class OrderRead(OrderHandoverRead):
+    collection_otp: str | None = None
     handover_otp: str | None = None
     handover_otp_expires_at: datetime | None = None
     order_number: str
@@ -106,13 +138,11 @@ class OrderRead(BaseReadSchema):
     promoter_id: UUID | None
     representative_id: UUID | None
     representative_name: str | None
-    delivery_option: DeliveryOption | None
     delivery_fee: Decimal
     payment_method: PaymentMethod
     expected_delivery_date: date | None
     expected_delivery_from: time | None
     expected_delivery_to: time | None
-    status: OrderStatus
     customer_name: str
     customer_phone: str | None
     shipping_address: str | None
@@ -142,6 +172,7 @@ class OrderRead(BaseReadSchema):
     def from_order(cls, order: "Order") -> "OrderRead":
         pickup = _pickup_point(order)
         return cls(
+            **_collection_progress(order),
             id=order.id,
             order_number=order.order_number,
             order_type=order.order_type,
@@ -164,9 +195,9 @@ class OrderRead(BaseReadSchema):
             shipping_latitude=order.shipping_latitude,
             shipping_longitude=order.shipping_longitude,
             shipping_village_id=order.shipping_village_id,
-            pickup_location=pickup.pickup_location if pickup else None,
-            pickup_latitude=pickup.pickup_latitude if pickup else None,
-            pickup_longitude=pickup.pickup_longitude if pickup else None,
+            pickup_location=pickup.hub_location if pickup else None,
+            pickup_latitude=pickup.hub_latitude if pickup else None,
+            pickup_longitude=pickup.hub_longitude if pickup else None,
             notes=order.notes,
             currency=order.currency,
             tax_amount=order.tax_amount,
@@ -178,7 +209,7 @@ class OrderRead(BaseReadSchema):
             gateway_charge_percent=order.gateway_charge_percent,
             cancellation_reason=order.cancellation_reason,
             cancelled_at=order.cancelled_at,
-            items=[OrderItemRead.from_item(item) for item in order.items],
+            items=[OrderItemRead.from_item(item, order.deal_sets) for item in order.items],
             payment=(
                 OrderPaymentRead.model_validate(order.payment)
                 if order.payment is not None
@@ -189,8 +220,41 @@ class OrderRead(BaseReadSchema):
         )
 
 
-class RepresentedOrderRead(BaseReadSchema):
+class HostedOrderRead(OrderHandoverRead):
+    order_number: str
+    deal_id: UUID | None
+    customer_name: str
+    representative_name: str | None
+    payment_method: PaymentMethod
+    currency: str
+    total_amount: Decimal
+    cancellation_reason: str | None
+    items: list[OrderItemRead]
+    created_at: datetime
+
+    @classmethod
+    def from_order(cls, order: "Order") -> "HostedOrderRead":
+        return cls(
+            **_collection_progress(order),
+            id=order.id,
+            status=order.status,
+            delivery_option=order.delivery_option,
+            order_number=order.order_number,
+            deal_id=order.deal_id,
+            customer_name=order.customer_name,
+            representative_name=_person_name(order.representative),
+            payment_method=order.payment_method,
+            currency=order.currency,
+            total_amount=order.total_amount,
+            cancellation_reason=order.cancellation_reason,
+            items=[OrderItemRead.from_item(item, order.deal_sets) for item in order.items],
+            created_at=order.created_at,
+        )
+
+
+class RepresentedOrderRead(OrderCollectionRead):
     id: UUID
+    collection_otp: str | None = None
     order_number: str
     status: OrderStatus
     buyer_id: UUID
@@ -215,6 +279,7 @@ class RepresentedOrderRead(BaseReadSchema):
     def from_order(cls, order: "Order", buyer: "User | None") -> "RepresentedOrderRead":
         pickup = _pickup_point(order)
         return cls(
+            **_collection_progress(order),
             id=order.id,
             order_number=order.order_number,
             status=order.status,
@@ -228,11 +293,11 @@ class RepresentedOrderRead(BaseReadSchema):
             shipping_address=order.shipping_address,
             shipping_latitude=order.shipping_latitude,
             shipping_longitude=order.shipping_longitude,
-            pickup_location=pickup.pickup_location if pickup else None,
-            pickup_latitude=pickup.pickup_latitude if pickup else None,
-            pickup_longitude=pickup.pickup_longitude if pickup else None,
+            pickup_location=pickup.hub_location if pickup else None,
+            pickup_latitude=pickup.hub_latitude if pickup else None,
+            pickup_longitude=pickup.hub_longitude if pickup else None,
             currency=order.currency,
             total_amount=order.total_amount,
-            items=[OrderItemRead.from_item(item) for item in order.items],
+            items=[OrderItemRead.from_item(item, order.deal_sets) for item in order.items],
             created_at=order.created_at,
         )

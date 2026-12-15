@@ -53,6 +53,14 @@ def cancel_my_order(
     return SuccessResponse(message=OrderMessages.CANCELLED, data=order)
 
 
+@router.post("/{order_id}/collection-otp", response_model=SuccessResponse[OrderRead])
+def renew_my_collection_otp(
+    order_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[OrderRead]:
+    order = OrderService(db).renew_collection_otp(order_id, current_user)
+    return SuccessResponse(message=OrderMessages.COLLECTION_OTP_RENEWED, data=order)
+
+
 @router.post(
     "/{order_id}/payment/sync",
     response_model=SuccessResponse[OrderRead],

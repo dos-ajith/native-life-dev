@@ -865,7 +865,8 @@ async function roleScreen(fromProfile = false) {
     textContent: role.requires_verification ? `${role.name} (needs verification${role.documents.length ? `, ${role.documents.length} documents` : ''})` : role.name,
     onclick: async () => {
       error.textContent = '';
-      if (role.documents.length) {
+      const alreadyHeld = Boolean(current && current.id === role.id);
+      if (role.documents.length && !alreadyHeld) {
         roleDocumentsScreen(role, fromProfile);
         return;
       }
@@ -874,7 +875,8 @@ async function roleScreen(fromProfile = false) {
         error.textContent = errorText(result);
         return;
       }
-      if (role.requires_verification) verificationScreen(role, fromProfile, result.data.verification_request_id);
+      const verified = alreadyHeld && current.verification_status === 'verified';
+      if (role.requires_verification && !verified) verificationScreen(role, fromProfile, result.data.verification_request_id);
       else await finishRoleChange(fromProfile);
     },
   })));
@@ -989,15 +991,17 @@ const BOOKING_REFUNDS_ADMIN_LABEL = 'Booking refunds';
 function notificationCard(item) {
   const opensReport = item.entity_type === LOST_FOUND_ENTITY_TYPE && item.entity_id;
   const opensInvitations = item.type === DEAL_ACCEPTANCE_REQUESTED_TYPE;
+  const opensParticipation = item.type === DEAL_PARTICIPATION_REQUESTED_TYPE;
   const opensDeliveries = item.type === DELIVERY_REQUESTED_NOTIFICATION;
   const opensBooking = item.entity_type === BOOKING_ENTITY_TYPE && item.entity_id;
   const opensRefunds = item.entity_type === BOOKING_REFUND_ENTITY_TYPE;
-  const opens = opensReport || opensInvitations || opensDeliveries || opensBooking || opensRefunds;
+  const opens = opensReport || opensInvitations || opensParticipation || opensDeliveries || opensBooking || opensRefunds;
   const card = h('div', { className: 'card' },
     h('div', { textContent: item.message, style: item.is_read ? '' : 'font-weight:600' }),
     h('div', { className: 'meta', textContent: formatDate(item.created_at) }),
     opensReport ? h('div', { className: 'meta', textContent: 'Tap to open the report' }) : '',
     opensInvitations ? h('div', { className: 'meta', textContent: 'Tap to review the deal' }) : '',
+    opensParticipation ? h('div', { className: 'meta', textContent: 'Tap to answer the participation request' }) : '',
     opensDeliveries ? h('div', { className: 'meta', textContent: 'Tap to review the delivery request' }) : '',
     opensBooking ? h('div', { className: 'meta', textContent: 'Tap to open the booking' }) : '',
     opensRefunds ? h('div', { className: 'meta', textContent: 'Tap to open booking refunds (admin)' }) : '');
@@ -1010,6 +1014,7 @@ function notificationCard(item) {
       }
       if (opensReport) lostFoundDetailScreen(item.entity_id);
       if (opensInvitations) dealInvitationsScreen(() => homeScreen('activity'));
+      if (opensParticipation) participationRequestsScreen(() => homeScreen('activity'));
       if (opensDeliveries) deliveryRequestsScreen(() => homeScreen('activity'));
       if (opensBooking) openBookingFromNotification(item.entity_id);
       if (opensRefunds) openBookingRefundsAdmin();
@@ -1064,8 +1069,71 @@ function orderPaymentBlock(order, { customer, reload, message }) {
     buttons);
 }
 
+const DELIVERED_OPTIONS = ['instant', 'route'];
+
+function isBackAtPickup(order) {
+  return Boolean(order.returned_at) && order.status === 'shipped';
+}
+
+function returnedOrderNote(order) {
+  return isBackAtPickup(order) ? h('div', { className: 'meta', style: 'font-weight:600', textContent: `Delivery failed. Back at the pickup point since ${formatDate(order.returned_at)}.` }) : '';
+}
+
+function collectionOtpBlock(order, base, reload) {
+  if (!order.collection_otp) return '';
+  const message = h('div', { className: 'err' });
+  return h('div', { className: 'card stack' },
+    h('strong', { textContent: `Collection OTP: ${order.collection_otp}` }),
+    h('div', { className: 'hint', textContent: 'Read this code out at the pickup point only when you have your parcel.' }),
+    order.collection_locked ? h('div', { className: 'err', textContent: 'Too many wrong codes were entered. Get a new OTP.' }) : '',
+    h('button', {
+      type: 'button',
+      textContent: 'New OTP',
+      onclick: async () => {
+        const res = await api('POST', `${base}/${order.id}/collection-otp`);
+        if (res.ok) reload();
+        else message.textContent = errorText(res);
+      },
+    }),
+    message);
+}
+
+function handoverCodeForm(order, base, kind, reload) {
+  const isPickup = kind === 'pickup';
+  if (!(isPickup ? order.pickup_awaiting : order.collection_awaiting)) return '';
+  const message = h('div', { className: 'err' });
+  const code = h('input', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: isPickup ? '6-digit code from the Delivery Partner' : '6-digit collection OTP' });
+  const state = h('div', { className: 'hint' });
+  const show = (fresh) => {
+    const locked = isPickup ? fresh.pickup_locked : fresh.collection_locked;
+    const left = isPickup ? fresh.pickup_attempts_left : fresh.collection_attempts_left;
+    state.className = locked ? 'err' : 'hint';
+    state.textContent = locked ? `Too many wrong codes. Ask ${isPickup ? 'the Delivery Partner' : 'the buyer'} for a new one.` : `${left} tries left.`;
+  };
+  show(order);
+  const form = h('form', { className: 'stack', style: 'margin-top:8px' },
+    h('div', { className: 'hint', textContent: isPickup ? 'When a Delivery Partner collects this order, enter the code they show you.' : 'When the buyer or their representative collects this order, enter their OTP.' }),
+    state,
+    code,
+    h('button', { className: 'primary', type: 'submit', textContent: isPickup ? 'Confirm pickup' : 'Hand over' }),
+    message);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    message.textContent = '';
+    const res = await api('POST', `${base}/${order.id}/${isPickup ? 'pickup' : 'collect'}`, { json: { code: code.value.trim() } });
+    if (res.ok) {
+      reload();
+      return;
+    }
+    message.textContent = errorText(res);
+    const fresh = await api('GET', `${base}/${order.id}`);
+    if (fresh.ok) show(fresh.data);
+  };
+  return form;
+}
+
 function pickupDirections(order) {
-  if (order.delivery_option !== SELF_PICKUP || order.pickup_latitude == null) return '';
+  if ((order.delivery_option !== SELF_PICKUP && !order.returned_at) || order.pickup_latitude == null) return '';
   return h('div', { className: 'meta' },
     `Collect at: ${order.pickup_location || `${order.pickup_latitude}, ${order.pickup_longitude}`} · `,
     h('a', {
@@ -1079,7 +1147,7 @@ function pickupDirections(order) {
 function orderCard(order, reload = null) {
   const delivered = order.delivery_option && order.delivery_option !== 'self_pickup';
   const message = h('div', { className: 'err' });
-  const cancellable = reload && CUSTOMER_CANCELLABLE_ORDER_STATUSES.includes(order.status);
+  const cancellable = reload && (CUSTOMER_CANCELLABLE_ORDER_STATUSES.includes(order.status) || isBackAtPickup(order));
   return h('div', { className: 'card' },
     h('strong', { textContent: order.order_number }),
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `${orderStatusLabel(order.status)} · ${order.total_amount} ${order.currency}` }),
@@ -1087,6 +1155,7 @@ function orderCard(order, reload = null) {
     reload && order.delivery_option ? h('div', { className: 'meta', textContent: `${DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option}${Number(order.delivery_fee) ? ` · fee ${order.delivery_fee}` : ''}` }) : '',
     reload && order.shipping_address ? h('div', { className: 'meta', textContent: `Deliver to: ${order.shipping_address}` }) : '',
     reload && order.representative_name ? h('div', { className: 'meta', textContent: `Received by: ${order.representative_name} (gets the OTP)` }) : '',
+    returnedOrderNote(order),
     reload ? pickupDirections(order) : '',
     reload ? h('div', { className: 'meta', textContent: `Expected: ${expectedDeliveryText(order)} · Payment: ${paymentLabel(order.payment_method)}` }) : '',
     reload && order.cancellation_reason ? h('div', { className: 'meta', textContent: `Cancelled: ${order.cancellation_reason}` }) : '',
@@ -1111,14 +1180,22 @@ const REPRESENTED_ORDERS_BASE = '/me/represented-orders';
 
 function representedOrderCard(order) {
   const delivered = order.delivery_option && order.delivery_option !== 'self_pickup';
+  const otpBox = h('div', {});
+  const showOtp = async () => {
+    const res = await api('GET', `${REPRESENTED_ORDERS_BASE}/${order.id}`);
+    otpBox.replaceChildren(res.ok ? collectionOtpBlock(res.data, REPRESENTED_ORDERS_BASE, showOtp) : h('div', { className: 'err', textContent: errorText(res) }));
+  };
   return h('div', { className: 'card' },
     h('strong', { textContent: `${order.order_number} · from ${order.buyer_name || 'a buyer'}` }),
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `${orderStatusLabel(order.status)} · ${order.total_amount} ${order.currency} · ${paymentLabel(order.payment_method)}` }),
     order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity}` })),
     order.delivery_option ? h('div', { className: 'meta', textContent: DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option }) : '',
     order.shipping_address ? h('div', { className: 'meta', textContent: `Deliver to: ${order.shipping_address}` }) : '',
+    returnedOrderNote(order),
     pickupDirections(order),
     h('div', { className: 'meta', textContent: `Expected: ${expectedDeliveryText(order)}` }),
+    order.collection_awaiting ? h('button', { type: 'button', textContent: 'Show collection OTP', onclick: showOtp }) : '',
+    otpBox,
     delivered ? h('div', { className: 'row wrap', style: 'margin-top:8px' },
       h('button', { type: 'button', textContent: 'Track delivery / OTP', onclick: () => orderDeliveryScreen(order, representedOrdersScreen, true) })) : '');
 }
@@ -1249,7 +1326,7 @@ async function orderDetailScreen(order, onBack = myOrdersScreen) {
   const detail = res.data;
   const row = (label, value) => h('div', { className: 'row' }, h('span', { className: 'meta', textContent: label }), h('strong', { textContent: value }));
   const delivered = detail.delivery_option && detail.delivery_option !== 'self_pickup';
-  const cancellable = CUSTOMER_CANCELLABLE_ORDER_STATUSES.includes(detail.status);
+  const cancellable = CUSTOMER_CANCELLABLE_ORDER_STATUSES.includes(detail.status) || isBackAtPickup(detail);
   const message = h('div', { className: 'err' });
   content.append(
     h('div', { className: 'card stack' },
@@ -1276,6 +1353,9 @@ async function orderDetailScreen(order, onBack = myOrdersScreen) {
       detail.representative_name ? row('Received by', detail.representative_name) : '',
       detail.shipping_address ? h('div', { className: 'meta', textContent: detail.shipping_address }) : '',
       detail.notes ? row('Notes', detail.notes) : ''),
+    returnedOrderNote(detail),
+    collectionOtpBlock(detail, '/me/orders', () => orderDetailScreen(detail, onBack)),
+    detail.collection_awaiting && !detail.collection_otp ? h('div', { className: 'hint', textContent: `${detail.representative_name} has the collection OTP.` }) : '',
     pickupDirections(detail),
     orderRatingsBlock(detail),
     h('div', { className: 'row wrap' },
@@ -2903,7 +2983,7 @@ function lostFoundImagesScreen(item) {
 
 const POST_TEXT_LIMIT = 500;
 const POST_MAX_IMAGES = 5;
-const DEAL_MAX_IMAGES = 4;
+const DEAL_SOLD_AS_SET = 'all_together';
 const DEAL_CATEGORY_SLUG = 'deals';
 const PERCENT = 100;
 const DEAL_STATUS_CHIPS = [
@@ -3132,11 +3212,18 @@ function deliveryOptionPicker(selected) {
   return { el, values };
 }
 
+function purchaseModePicker(selected) {
+  return h('select', {},
+    h('option', { value: 'individual', textContent: 'Item by item' }),
+    h('option', { value: DEAL_SOLD_AS_SET, textContent: 'All together, as one set (needs 2 items)', selected: selected === DEAL_SOLD_AS_SET }));
+}
+
 function dealItemRow(state, onRemove) {
   const productMode = Boolean(state.businessId);
   const nameInput = h('input', { type: 'text', placeholder: 'Item name' });
   const unitInput = h('input', { type: 'text', placeholder: 'Unit (kg, pack…)' });
   const quantityInput = h('input', { type: 'number', min: '1', placeholder: 'Quantity' });
+  const minimumInput = h('input', { type: 'number', min: '1', placeholder: 'Minimum per buyer (1)' });
   const originalInput = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Original price (optional)' });
   const dealInput = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Deal price' });
   const discount = h('span', { className: 'meta', textContent: 'Discount 0%' });
@@ -3160,9 +3247,9 @@ function dealItemRow(state, onRemove) {
   const layout = productMode
     ? [productSelect, h('div', { className: 'row' }, quantityInput, dealInput)]
     : [nameInput, h('div', { className: 'row' }, unitInput, quantityInput), h('div', { className: 'row' }, originalInput, dealInput), discount];
-  const el = h('div', { className: 'card stack' }, ...layout, remove);
+  const el = h('div', { className: 'card stack' }, ...layout, minimumInput, remove);
   const read = () => {
-    const item = { quantity: Number(quantityInput.value), deal_price: dealInput.value };
+    const item = { quantity: Number(quantityInput.value), min_quantity: Number(minimumInput.value) || 1, deal_price: dealInput.value };
     if (productMode) return { ...item, product_id: productSelect.value };
     const manualItem = { ...item, name: nameInput.value, unit: unitInput.value };
     if (originalInput.value !== '') manualItem.original_price = originalInput.value;
@@ -3179,7 +3266,8 @@ function promotableLabel(business) {
 
 function dealCreateScreen() {
   const state = { businessId: '', isMine: true };
-  const images = h('input', { type: 'file', multiple: true, accept: 'image/*' });
+  const images = h('input', { type: 'file', accept: 'image/*' });
+  const purchaseMode = purchaseModePicker();
   const title = h('input', { type: 'text', placeholder: 'eg. fresh vegetable bulk deal' });
   const category = h('select', {}, h('option', { value: '', textContent: 'Loading…' }));
   loadAllOptions(`/categories?parent_slug=${DEAL_CATEGORY_SLUG}`).then(async (children) => {
@@ -3244,13 +3332,14 @@ function dealCreateScreen() {
   const error = h('div', { className: 'err' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Publish Deal' });
   const el = h('form', { className: 'stack' },
-    h('label', { textContent: `Cover images (up to ${DEAL_MAX_IMAGES}) — the first one is the thumbnail` }), images,
+    h('label', { textContent: 'Cover photo *' }), images,
     h('label', { textContent: 'Deal title *' }), title,
     h('label', { textContent: 'Category *' }), category,
     h('label', { textContent: 'Description' }), description,
     sellAs, businessBox,
     h('label', { textContent: 'Items & prices *' }), itemsBox,
     h('button', { type: 'button', textContent: '+ Add item', onclick: addRow }),
+    h('label', { textContent: 'How it is sold' }), purchaseMode,
     h('label', { textContent: 'Target & progress' }), minJoiners,
     h('label', { textContent: 'Start date & time *' }), startsAt,
     h('label', { textContent: 'End date & time *' }), validUntil,
@@ -3263,10 +3352,6 @@ function dealCreateScreen() {
   el.onsubmit = async (event) => {
     event.preventDefault();
     error.textContent = '';
-    if (images.files.length > DEAL_MAX_IMAGES) {
-      error.textContent = `You can add up to ${DEAL_MAX_IMAGES} photos.`;
-      return;
-    }
     if (!startsAt.value || !validUntil.value) {
       error.textContent = 'Choose a start and an end date.';
       return;
@@ -3297,6 +3382,7 @@ function dealCreateScreen() {
       pickup_latitude: pin.latitude.value,
       pickup_longitude: pin.longitude.value,
       delivery_details: delivery.value,
+      purchase_mode: purchaseMode.value,
       items: JSON.stringify(rows.map((r) => r.read())),
     });
     [...images.files].forEach((file) => body.append('images', file));
@@ -3324,10 +3410,10 @@ function dealCreatedScreen(deal, submitResult) {
     : backToDraft
     ? [submitResult.message, 'Open My deals to edit it and submit again.']
     : submitResult.ok
-    ? ['Sent to the nearest Promoter. If they decline or do not answer in time, it goes to the next one.', 'The deal goes live once a Promoter accepts it.']
+    ? [submitResult.message, 'You are told when a business or a Promoter answers. If nobody is left to ask, the deal comes back to your drafts.']
     : [`The deal was saved as a draft, but submitting failed: ${errorText(submitResult)}`, 'Open My deals to fix it and submit again.'];
   screenOf(
-    h('h2', { textContent: publishedByYou ? 'Deal published' : backToDraft ? 'No Promoter nearby' : submitResult.ok ? 'Deal submitted' : 'Deal saved as draft' }),
+    h('h2', { textContent: publishedByYou ? 'Deal published' : backToDraft ? 'Back in your drafts' : submitResult.ok ? 'Deal submitted' : 'Deal saved as draft' }),
     h('div', { className: 'card' }, h('strong', { textContent: deal.name }), lines.map((line) => h('div', { className: submitResult.ok ? '' : 'err', textContent: line }))),
     h('button', { className: 'primary', type: 'button', textContent: 'Open My deals', onclick: myDealsScreen }),
     linkButton('Back to Home', () => homeScreen('home')),
@@ -3346,6 +3432,12 @@ function dateTimeLocalValue(text) {
   return `${year}-${month}-${day}T${String(hours24).padStart(2, '0')}:${minute}`;
 }
 
+function setPriceLine(deal) {
+  if (deal.purchase_mode !== DEAL_SOLD_AS_SET) return '';
+  const was = deal.set_original_price ? ` (was ${deal.set_original_price})` : '';
+  return h('div', { className: 'meta', textContent: `Sold as a set: ${deal.set_price ?? 'price missing'}${was} per set` });
+}
+
 async function dealPreviewScreen(dealId) {
   const content = h('div', {});
   screenOf(backBar('Deal preview', myDealsScreen), content);
@@ -3362,9 +3454,12 @@ async function dealPreviewScreen(dealId) {
     line(`Status: ${deal.status} · ${deal.category.name}`),
     dealHoldLine(deal),
     line(`By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''}`),
+    participationLine(deal),
     deal.description ? h('div', { textContent: deal.description }) : '',
+    setPriceLine(deal),
     h('div', { style: 'margin-top:8px' }, deal.items.map((item) => h('div', { className: 'row' },
-      h('span', { textContent: `${item.name}${item.unit ? ` (${item.unit})` : ''}${item.quantity ? ` × ${item.quantity}` : ''}` }),
+      item.image_url ? privateImage(item.image_url) : '',
+      h('span', { textContent: `${item.name}${item.unit ? ` (${item.unit})` : ''}${item.quantity ? ` × ${item.quantity}` : ''} · minimum ${item.min_quantity}` }),
       h('span', { className: 'meta', textContent: `${item.deal_price ?? ''}${item.original_price ? ` (was ${item.original_price}${item.discount_percent != null ? `, ${item.discount_percent}% off` : ''})` : ''}` })))),
     line(`${deal.joined_count}${deal.min_joiners ? ` / ${deal.min_joiners}` : ''} joined`),
     line(`Starts ${formatDate(deal.starts_at)} · valid until ${formatDate(deal.valid_until)}`),
@@ -3388,8 +3483,15 @@ function dealItemEditor(deal, item, reload) {
     if (res.ok) reload(res.data);
     else message.textContent = errorText(res);
   };
+  const minimum = h('input', { type: 'number', min: '1', placeholder: 'Minimum', value: item.min_quantity });
+  const photo = h('input', { type: 'file', accept: 'image/*' });
+  photo.onchange = () => {
+    const body = formOf({});
+    body.append('file', photo.files[0]);
+    return run(() => api('POST', `/deals/${deal.id}/items/${item.id}/image`, { form: body }));
+  };
   const save = () => {
-    const json = { quantity: Number(quantity.value) || null, deal_price: price.value };
+    const json = { quantity: Number(quantity.value) || null, min_quantity: Number(minimum.value) || 1, deal_price: price.value };
     if (!item.product_id) Object.assign(json, { name: name.value, unit: unit.value || null, original_price: original.value || null });
     return run(() => api('PATCH', `/deals/${deal.id}/items/${item.id}`, { json }));
   };
@@ -3399,7 +3501,11 @@ function dealItemEditor(deal, item, reload) {
     item.product_id ? quantity : '',
     item.product_id ? '' : h('div', { className: 'row' }, original, price),
     item.product_id ? price : '',
+    h('label', { textContent: 'Minimum per buyer' }), minimum,
+    item.image_url ? privateImage(item.image_url) : '',
+    h('label', { textContent: item.image_url ? 'Replace item photo' : 'Add item photo' }), photo,
     h('div', { className: 'row wrap' },
+      item.image_url ? h('button', { type: 'button', textContent: 'Remove item photo', onclick: () => run(() => api('DELETE', `/deals/${deal.id}/items/${item.id}/image`)) }) : '',
       h('button', { type: 'button', textContent: 'Save item', onclick: save }),
       h('button', { type: 'button', textContent: 'Remove item', onclick: () => run(() => api('DELETE', `/deals/${deal.id}/items/${item.id}`)) })),
     message);
@@ -3428,6 +3534,7 @@ async function dealEditScreen(dealId) {
   const delivery = h('input', { type: 'text', placeholder: 'Delivery details', value: deal.delivery_details ?? '' });
   const pin = pickupPin(deal);
   const deliveryPicker = deliveryOptionPicker(deal.delivery_options);
+  const purchaseMode = purchaseModePicker(deal.purchase_mode);
   const error = h('div', { className: 'err' });
   const ok = h('div', { className: 'ok' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Save changes' });
@@ -3439,6 +3546,7 @@ async function dealEditScreen(dealId) {
     h('label', { textContent: 'Start date & time' }), startsAt,
     h('label', { textContent: 'End date & time' }), validUntil,
     h('label', { textContent: 'Delivery options offered *' }), deliveryPicker.el,
+    h('label', { textContent: 'How it is sold' }), purchaseMode,
     h('label', { textContent: 'Pickup / delivery details (at least one)' }), pickup, delivery,
     pin.el,
     button, error, ok);
@@ -3460,6 +3568,7 @@ async function dealEditScreen(dealId) {
         pickup_longitude: pin.longitude.value ? Number(pin.longitude.value) : null,
         delivery_details: delivery.value || null,
         delivery_options: deliveryPicker.values(),
+        purchase_mode: purchaseMode.value,
       },
     });
     button.disabled = false;
@@ -3471,6 +3580,7 @@ async function dealEditScreen(dealId) {
   };
   const itemsBox = h('div', {});
   const drawItems = (current) => {
+    purchaseMode.value = current.purchase_mode;
     itemsBox.replaceChildren(...current.items.map((item) => dealItemEditor(current, item, drawItems)));
     if (!current.items.length) itemsBox.append(h('div', { className: 'hint', textContent: 'No items. A deal needs at least one item to be submitted.' }));
   };
@@ -3506,8 +3616,8 @@ async function dealEditScreen(dealId) {
     addPhoto.value = '';
   };
   drawPhotos(deal);
-  content.append(form, h('h3', { textContent: 'Photos', style: 'margin:16px 0 0' }), photosBox,
-    h('label', { textContent: 'Add a photo' }), addPhoto, photoMessage,
+  content.append(form, h('h3', { textContent: 'Cover photo', style: 'margin:16px 0 0' }), photosBox,
+    h('label', { textContent: 'Choose a cover photo (replaces the current one)' }), addPhoto, photoMessage,
     h('h3', { textContent: 'Items', style: 'margin:16px 0 0' }), itemsBox,
     h('div', { className: 'hint', textContent: 'Only drafts can be edited. The business cannot be changed here.' }),
     linkButton('Back to My deals', myDealsScreen));
@@ -3764,7 +3874,6 @@ const SELLER_ORDER_STATUS_CHIPS = [
 const NEXT_ORDER_STATUS = { pending: 'confirmed', confirmed: 'shipped', shipped: 'delivered' };
 const SELLER_CANCELLABLE = ['pending', 'confirmed'];
 
-const COURIER_DELIVERY_OPTIONS = ['instant', 'route'];
 const DEAL_ORDERS_BASE = '/me/deal-orders';
 
 function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
@@ -3775,10 +3884,10 @@ function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
     if (res.ok) reload();
     else message.textContent = errorText(res);
   };
-  const byCourier = COURIER_DELIVERY_OPTIONS.includes(order.delivery_option);
+  const byCourier = DELIVERED_OPTIONS.includes(order.delivery_option);
   const next = NEXT_ORDER_STATUS[order.status];
   const buttons = [];
-  if (next && !(next === 'delivered' && byCourier) && !(next === 'shipped' && order.delivery_option === 'instant')) {
+  if (next && !(next === 'delivered' && (byCourier || order.collection_awaiting)) && !(next === 'shipped' && order.delivery_option === 'instant')) {
     buttons.push(h('button', {
       className: 'primary',
       type: 'button',
@@ -3786,29 +3895,7 @@ function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
       onclick: () => run(() => api('POST', `${base}/${order.id}/status`, { json: { status: next } })),
     }));
   }
-  const awaitsPickup = order.delivery_option === 'instant' && order.status === 'confirmed';
-  const showPickupLock = (fresh) => {
-    pickupLock.className = fresh.pickup_locked ? 'err' : 'hint';
-    pickupLock.textContent = fresh.pickup_locked ? 'Too many wrong codes. Ask the Delivery Partner for a new code.' : (fresh.pickup_awaiting ? `${fresh.pickup_attempts_left} tries left.` : '');
-  };
-  const pickupLock = h('div', { className: 'hint' });
-  showPickupLock(order);
-  const pickupCode = h('input', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: '6-digit code from the Delivery Partner' });
-  const pickupForm = awaitsPickup ? h('form', { className: 'stack', style: 'margin-top:8px' },
-    h('div', { className: 'hint', textContent: 'When a Delivery Partner collects this order, enter the code they show you.' }),
-    pickupLock,
-    pickupCode,
-    h('button', { className: 'primary', type: 'submit', textContent: 'Confirm pickup' })) : '';
-  if (pickupForm) {
-    pickupForm.onsubmit = (event) => {
-      event.preventDefault();
-      run(() => api('POST', `${base}/${order.id}/pickup`, { json: { code: pickupCode.value.trim() } })).then(async () => {
-        const fresh = await api('GET', `${base}/${order.id}`);
-        if (fresh.ok) showPickupLock(fresh.data);
-      });
-    };
-  }
-  if (SELLER_CANCELLABLE.includes(order.status)) {
+  if (SELLER_CANCELLABLE.includes(order.status) || isBackAtPickup(order)) {
     buttons.push(h('button', {
       type: 'button',
       textContent: 'Cancel order',
@@ -3827,8 +3914,10 @@ function sellerOrderCard(order, reload, base = DEAL_ORDERS_BASE) {
     order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity} — ${item.line_total}` })),
     h('div', { className: 'meta', textContent: `Platform fee ${order.platform_fee_amount} ${order.currency} (${order.platform_fee_percent}%)` }),
     orderPaymentBlock(order, { customer: false, reload, message }),
-    byCourier && order.status === 'shipped' ? h('div', { className: 'hint', textContent: 'Out for delivery. The delivery team completes it with the customer\'s OTP and a photo of the parcel.' }) : '',
-    pickupForm,
+    returnedOrderNote(order),
+    byCourier && order.status === 'shipped' && !order.returned_at ? h('div', { className: 'hint', textContent: 'Out for delivery. The delivery team completes it with the customer\'s OTP and a photo of the parcel.' }) : '',
+    handoverCodeForm(order, base, 'pickup', reload),
+    handoverCodeForm(order, base, 'collect', reload),
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, buttons),
     message);
 }
@@ -3950,7 +4039,8 @@ function newMap(container) {
 
 function quantityPicker(item) {
   const remaining = item.remaining_quantity;
-  const input = h('input', { type: 'number', min: '1', value: '1', style: 'width:72px' });
+  const minimum = item.min_quantity ?? 1;
+  const input = h('input', { type: 'number', min: String(minimum), value: String(minimum), style: 'width:72px' });
   if (remaining != null) input.max = String(remaining);
   const all = h('button', {
     type: 'button',
@@ -3959,7 +4049,26 @@ function quantityPicker(item) {
     onclick: () => { input.value = String(remaining); },
   });
   const left = remaining != null ? h('span', { className: 'meta', textContent: `${remaining} of ${item.quantity} left` }) : '';
-  return { el: h('div', { className: 'row wrap' }, input, all, left), read: () => Number(input.value) || 1 };
+  return { el: h('div', { className: 'row wrap' }, input, all, left), read: () => Number(input.value) || minimum };
+}
+
+function setsPicker(sets, label, save) {
+  const input = h('input', { type: 'number', min: '1', value: String(sets), style: 'width:72px' });
+  return h('div', { className: 'row wrap' }, input, h('span', { textContent: 'sets' }),
+    h('button', { className: 'fit', type: 'button', textContent: label, onclick: () => save(Number(input.value) || 1) }));
+}
+
+function cartSetLines(deal, reload) {
+  const message = h('div', { className: 'err' });
+  const save = async (sets) => {
+    const res = await api('PATCH', `/me/cart/deals/${deal.deal_id}`, { json: { sets } });
+    if (res.ok) reload();
+    else message.textContent = errorText(res);
+  };
+  return h('div', { className: 'stack' },
+    deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} × ${item.quantity}${item.unit ? ` ${item.unit}` : ''} = ${item.line_total}` })),
+    setsPicker(deal.sets, 'Update sets', save),
+    message);
 }
 
 function cartLine(item, reload) {
@@ -4050,7 +4159,7 @@ function cartScreen() {
     res.data.deals.forEach((deal) => content.append(h('div', { className: 'card stack' },
       h('strong', { textContent: deal.deal_name }),
       deal.business_name ? h('div', { className: 'meta', textContent: deal.business_name }) : '',
-      deal.items.map((item) => cartLine(item, load)),
+      deal.purchase_mode === DEAL_SOLD_AS_SET ? cartSetLines(deal, load) : deal.items.map((item) => cartLine(item, load)),
       h('div', { className: 'meta', style: 'font-weight:600', textContent: `Subtotal ${deal.subtotal}` }),
       h('div', { className: 'row wrap' },
         h('button', { className: 'primary', type: 'button', textContent: 'Continue to order', onclick: () => checkoutScreen(deal) }),
@@ -5409,6 +5518,9 @@ async function orderDeliveryScreen(order, onBack = () => homeScreen('activity'),
       choose('Cancel the order', () => (window.confirm(`Cancel ${order.order_number}?`) ? api('POST', `/me/orders/${order.id}/cancel`, { json: {} }) : Promise.resolve({ ok: false, status: 0, message: 'Not cancelled', errors: [] }))),
       failure));
   }
+  if (delivery.status === 'failed' && order.status === 'shipped') {
+    info.append(h('div', { className: 'hint', textContent: delivery.returned_at ? 'The order is back at the pickup point. Open the order to collect or cancel it.' : 'The delivery failed. The parcel is going back to the pickup point.' }));
+  }
   if (!receiving) info.append(attemptsCard(delivery.attempts, (attemptId) => `/me/orders/${order.id}/delivery/attempts/${attemptId}/photo`));
   if (delivery.status === 'delivered') {
     info.append(h('div', { className: 'card' },
@@ -5616,6 +5728,7 @@ async function deliveryRequestsScreen(onBack = () => homeScreen('profile')) {
 
 const PROMOTER_ROLE_SLUG = 'promoter';
 const DEAL_ACCEPTANCE_REQUESTED_TYPE = 'deal_acceptance_requested';
+const DEAL_PARTICIPATION_REQUESTED_TYPE = 'deal_participation_requested';
 
 function dealInvitationCard(invitation, reload) {
   const deal = invitation.deal;
@@ -5648,6 +5761,119 @@ function dealInvitationCard(invitation, reload) {
     message);
 }
 
+function participationRequestCard(request, reload) {
+  const deal = request.deal;
+  const message = h('div', { className: 'err' });
+  const answer = async (action) => {
+    message.textContent = '';
+    const res = await api('POST', `/me/participation-requests/${deal.id}/${action}`);
+    if (res.ok) reload();
+    else message.textContent = errorText(res);
+  };
+  return h('div', { className: 'card' },
+    deal.thumbnail_url ? privateImage(deal.thumbnail_url) : '',
+    h('strong', { textContent: deal.name }),
+    h('div', { className: 'meta', textContent: `By ${deal.creator.name} · asks ${request.business.name}` }),
+    deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
+    h('div', { className: 'meta', textContent: `Respond by ${formatDate(request.expires_at)}` }),
+    h('div', { className: 'row wrap', style: 'margin-top:8px' },
+      h('button', { className: 'primary', type: 'button', textContent: 'Accept', onclick: () => answer('accept') }),
+      h('button', { type: 'button', textContent: 'Decline', onclick: () => answer('decline') })),
+    message);
+}
+
+async function participationRequestsScreen(onBack = () => homeScreen('profile')) {
+  const list = h('div', {});
+  const load = async () => {
+    const res = await api('GET', '/me/participation-requests');
+    if (!res.ok) {
+      list.replaceChildren(h('div', { className: 'err', textContent: errorText(res) }));
+      return;
+    }
+    const cards = res.data.map((request) => participationRequestCard(request, load));
+    list.replaceChildren(...(cards.length ? cards : [h('div', { className: 'hint', textContent: 'No deals are asking your businesses to take part.' })]));
+  };
+  screenOf(backBar('Participation requests', onBack), list);
+  await load();
+}
+
+const AWAITING_BUSINESS_STATUSES = ['pending_acceptance', 'in_review'];
+
+function participationLine(deal) {
+  if (!deal.participating_business) {
+    const waiting = !deal.business && AWAITING_BUSINESS_STATUSES.includes(deal.status);
+    return waiting ? h('div', { className: 'meta', textContent: 'Waiting for a business to take part' }) : '';
+  }
+  const stock = deal.stock_received_at ? `stock received ${formatDate(deal.stock_received_at)}` : 'stock not received yet';
+  return h('div', { className: 'meta', textContent: `Taking part: ${deal.participating_business.name} · ${stock}` });
+}
+
+function participatingDealCard(deal, reload) {
+  const message = h('div', { className: 'err' });
+  const received = h('button', {
+    className: 'primary',
+    type: 'button',
+    textContent: 'Stock received',
+    onclick: async () => {
+      message.textContent = '';
+      const res = await api('POST', `/me/participating-deals/${deal.id}/stock-received`);
+      if (res.ok) reload();
+      else message.textContent = errorText(res);
+    },
+  });
+  return h('div', { className: 'card' },
+    h('strong', { textContent: deal.name }),
+    h('div', { className: 'meta', textContent: `By ${deal.creator.name} · ${deal.status}` }),
+    participationLine(deal),
+    h('div', { className: 'meta', textContent: `Pickup: ${deal.pickup_location ?? ''} (${deal.pickup_latitude}, ${deal.pickup_longitude})` }),
+    h('div', { className: 'row wrap', style: 'margin-top:8px' },
+      deal.stock_received_at ? '' : received,
+      h('button', { type: 'button', textContent: 'Orders to hand over', onclick: () => hostedOrdersScreen(deal) })),
+    message);
+}
+
+function hostedOrderCard(order, reload, base) {
+  return h('div', { className: 'card' },
+    h('strong', { textContent: order.order_number }),
+    h('div', { className: 'meta', style: 'font-weight:600', textContent: `${orderStatusLabel(order.status)} · ${order.total_amount} ${order.currency} · ${paymentLabel(order.payment_method)}` }),
+    h('div', { className: 'meta', textContent: `${order.customer_name}${order.representative_name ? ` · collected by ${order.representative_name}` : ''}` }),
+    order.delivery_option ? h('div', { className: 'meta', textContent: DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option }) : '',
+    order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity}` })),
+    returnedOrderNote(order),
+    handoverCodeForm(order, base, 'pickup', reload),
+    handoverCodeForm(order, base, 'collect', reload));
+}
+
+function hostedOrdersScreen(deal) {
+  const list = h('div', {});
+  const state = { status: '' };
+  const base = `/me/participating-deals/${deal.id}/orders`;
+  const load = () => {
+    list.replaceChildren();
+    pagedList(list, withQuery(base, { status: state.status }), (order) => hostedOrderCard(order, load, base), { empty: 'No orders on this deal yet.' });
+  };
+  const { row, select } = chipRow(SELLER_ORDER_STATUS_CHIPS, (status) => {
+    state.status = status;
+    load();
+  });
+  screenOf(
+    backBar(`${deal.name} · Orders`, () => participatingDealsScreen()),
+    h('div', { className: 'hint', textContent: 'Hand orders over here. The seller confirms and cancels them.' }),
+    row,
+    list);
+  select('');
+}
+
+function participatingDealsScreen(onBack = () => homeScreen('profile')) {
+  const list = h('div', {});
+  const load = () => {
+    list.replaceChildren();
+    pagedList(list, '/me/participating-deals', (deal) => participatingDealCard(deal, load), { empty: 'Your businesses are not taking part in any deal yet.' });
+  };
+  screenOf(backBar('Deals my businesses take part in', onBack), list);
+  load();
+}
+
 function dealReviewControls(deal, run) {
   if (deal.status !== 'in_review') return '';
   const hasRoute = deal.delivery_options.includes('route');
@@ -5676,6 +5902,7 @@ function acceptedDealCard(deal, reload, onBack) {
     h('strong', { textContent: deal.name }),
     h('div', { className: 'meta', style: 'font-weight:600', textContent: `Status: ${dealStatusLabel(deal.status)}` }),
     dealHoldLine(deal),
+    participationLine(deal),
     h('div', { className: 'meta', textContent: `By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''} · ${deal.joined_count} joined · until ${formatDate(deal.valid_until)}` }),
     dealReviewControls(deal, run),
     h('div', { className: 'row wrap', style: 'margin-top:8px' }, dealHoldControls(deal, run, holdBox, onBack)),
@@ -5695,7 +5922,7 @@ function acceptedDealsScreen(onBack = () => homeScreen('profile')) {
     state.status = status;
     load();
   });
-  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. A deal in review is not live until you publish it. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
+  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. A deal in review is not live until you publish it, and a deal without a business can be published only after one agrees to take part. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
   select('');
 }
 
@@ -6857,7 +7084,7 @@ function courierHandoverPanel(request, reload, openRoute) {
   }
   if (request.status === 'failed' && request.return_pending) {
     return h('div', { className: 'card stack' },
-      h('strong', { textContent: 'Delivery failed. The order was cancelled.' }),
+      h('strong', { textContent: 'Delivery failed. Bring the parcel back.' }),
       h('div', { className: 'hint', textContent: `Take the parcel back to ${request.pickup_name}, then mark it returned. You get no new offers until you do.` }),
       h('button', { className: 'primary', type: 'button', textContent: 'Parcel returned to pickup point', onclick: () => run(() => api('POST', `/me/courier/requests/${request.id}/return`)) }),
       message);
@@ -7084,6 +7311,8 @@ function profileTab(content) {
     action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', () => homeScreen('profile'))),
     action('My deals', myDealsScreen),
     action('Deals on my businesses', ownerReviewScreen),
+    action('Participation requests', () => participationRequestsScreen()),
+    action('Deals my businesses take part in', () => participatingDealsScreen()),
     action('Orders on my deals', () => sellerOrdersScreen()),
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Saved location', promoterLocationScreen) : '',
     me.roles.some((role) => role.slug === PROMOTER_ROLE_SLUG) ? action('Deal invitations', () => dealInvitationsScreen()) : '',
@@ -7178,7 +7407,23 @@ function dealCard(deal) {
   const card = h('div', {});
   const draw = (current) => {
     const message = h('div', { className: 'ok' });
-    const items = current.items.map((item) => {
+    const addSets = async (sets) => {
+      const res = await api('POST', '/me/cart/deals', { json: { deal_id: current.id, sets } });
+      message.className = res.ok ? 'ok' : 'err';
+      if (!res.ok) {
+        message.textContent = errorText(res);
+        return;
+      }
+      message.replaceChildren(
+        h('div', { textContent: `${sets} × ${current.name} in your cart.` }),
+        h('button', { className: 'primary', type: 'button', textContent: 'Go to cart', onclick: cartScreen }));
+    };
+    const setItems = () => [
+      setPriceLine(current),
+      ...current.items.map((item) => h('div', { className: 'meta', textContent: `${item.name}: ${item.min_quantity}${item.unit ? ` ${item.unit}` : ''} in each set` })),
+      setsPicker(1, 'Add the whole deal', addSets),
+    ];
+    const items = current.purchase_mode === DEAL_SOLD_AS_SET ? setItems() : current.items.map((item) => {
       const picker = quantityPicker(item);
       return h('div', { className: 'stack', style: 'margin-top:6px' },
         h('div', { textContent: `${item.name}${item.unit ? ` (${item.unit})` : ''} — ${item.deal_price ?? ''}${item.original_price ? ` (was ${item.original_price})` : ''}` }),
@@ -7238,6 +7483,7 @@ function dealCard(deal) {
       h('div', { className: 'meta', textContent: `${current.category ? current.category.name : ''} · by ${current.business ? current.business.name : current.creator.name}` }),
       h('div', { className: 'meta', textContent: `${current.joined_count}${current.min_joiners ? ` / ${current.min_joiners}` : ''} joined${current.valid_until ? ` · until ${formatDate(current.valid_until)}` : ''}` }),
       current.description ? h('div', { textContent: current.description }) : '',
+      participationLine(current),
       current.pickup_location ? h('div', { className: 'meta', textContent: `Pickup: ${current.pickup_location}` }) : '',
       items,
       h('div', { className: 'row wrap', style: 'margin-top:8px' }, joinButton, unpublishButton),
@@ -8990,6 +9236,11 @@ const ADMIN_SECTIONS = [
         label: 'Delivery Partner settings',
         view: ['delivery_partner_settings.view'],
         toolbar: [{ label: 'Show current values (edit them under Settings)', perm: ['delivery_partner_settings.view'], show: '/admin/delivery-partner-settings' }],
+      },
+      {
+        label: 'Participation settings',
+        view: ['participation_settings.view'],
+        toolbar: [{ label: 'Show current values (edit them under Settings)', perm: ['participation_settings.view'], show: '/admin/participation-settings' }],
       },
       {
         label: 'Popular places',

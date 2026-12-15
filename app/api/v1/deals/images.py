@@ -24,11 +24,9 @@ def add_deal_image(
     settings: SettingsDep,
     current_user: CurrentActiveUserDep,
     file: Annotated[UploadFile, File()],
-    is_thumbnail: Annotated[bool, Form()] = False,
+    is_thumbnail: Annotated[bool, Form(deprecated=True)] = True,
 ) -> SuccessResponse[DealRead]:
-    deal = DealImageService(db).add(
-        deal_id, file, is_thumbnail, settings.private_upload_dir, current_user
-    )
+    deal = DealImageService(db).set_cover(deal_id, file, settings.private_upload_dir, current_user)
     return SuccessResponse(message=DealMessages.IMAGE_ADDED, data=deal)
 
 

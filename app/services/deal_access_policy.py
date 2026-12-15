@@ -30,6 +30,11 @@ def ensure_draft(deal: Deal) -> None:
         raise ConflictError(DealMessages.NOT_DRAFT)
 
 
+def is_participating_owner(deal: Deal, user: User) -> bool:
+    business = deal.participating_business
+    return business is not None and business.owner_id == user.id
+
+
 class DealAccessPolicy:
     def __init__(self, db: Session) -> None:
         self._deals = DealRepository(db)
@@ -77,12 +82,20 @@ class DealAccessPolicy:
             return True
         if deal.business is not None and deal.business.owner_id == viewer.id:
             return True
+        if is_participating_owner(deal, viewer):
+            return True
+        if self._is_asked_to_participate(deal, viewer):
+            return True
         if self._is_participating_invitee(deal, viewer):
             return True
         if deal.status == DealStatus.ON_HOLD and self._participants.exists(deal.id, viewer.id):
             return True
         village_ids = [place.village_id for place in self._places.list_hierarchy(viewer.id)]
         return self._deals.is_published_visible_in(deal.id, village_ids, deal_clock_now())
+
+    def _is_asked_to_participate(self, deal: Deal, viewer: User) -> bool:
+        offer = self._offers.get_pending(OfferKind.DEAL_PARTICIPATION, deal.id)
+        return offer is not None and offer.candidate_id == viewer.id
 
     def _is_participating_invitee(self, deal: Deal, viewer: User) -> bool:
         offer = self._offers.get_pending(OfferKind.DEAL_PUBLICATION, deal.id)

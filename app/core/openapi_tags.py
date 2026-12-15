@@ -42,6 +42,7 @@ class ApiTag:
     DEAL_EXPLORE = "1.6 Deals · Explore"
     DEAL_ORDERS = "1.6 Deals · Orders"
     DEAL_OWNER_REVIEW = "1.6 Deals · Business Owner Review"
+    DEAL_PARTICIPATION_REQUESTS = "1.6 Deals · Business Participation Requests"
     DEAL_HOLD = "1.6 Deals · Hold"
     CART = "1.7 Orders · Cart"
     ORDERS = "1.7 Orders · My Orders"

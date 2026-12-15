@@ -17,7 +17,7 @@ from app.services.delivery_partner_eligibility_service import DeliveryPartnerEli
 from app.services.delivery_partner_ranking_service import DeliveryPartnerRankingService
 from app.services.delivery_partner_settings_service import DeliveryPartnerSettingsService
 from app.services.notification_service import NotificationService
-from app.services.offer_service import OfferService
+from app.services.offer_service import OfferCandidate, OfferService
 
 KIND = OfferKind.ROUTE_RUN
 ENTITY_TYPE = "delivery_route_run"
@@ -36,7 +36,7 @@ class RouteRunSearch:
         self._notifications = NotificationService(db, publisher)
         self._activity_logs = ActivityLogService(db)
 
-    def ranked_candidate_ids(self, subject_id: UUID) -> list[UUID]:
+    def ranked_candidates(self, subject_id: UUID) -> list[OfferCandidate]:
         self._availability.lock_offering()
         run = self._runs.get(subject_id)
         if run is None or run.status != RouteRunStatus.OFFERING:
@@ -45,20 +45,20 @@ class RouteRunSearch:
         if route is None:
             return []
         distances = self._eligibility.route_run_distances_km(route)
-        return [candidate.id for candidate in self._ranking.rank(distances, {})]
+        return [OfferCandidate(candidate.id) for candidate in self._ranking.rank(distances, {})]
 
     def window(self) -> timedelta:
         return timedelta(minutes=self._settings.current().offer_timeout_minutes)
 
     def start(self, run: DeliveryRouteRun, actor: User | None) -> None:
         offer = self._offers.start(
-            KIND, run.id, self.ranked_candidate_ids(run.id), self.window(), actor
+            KIND, run.id, self.ranked_candidates(run.id), self.window(), actor
         )
         self._follow_up(run.id, offer)
 
     def decline(self, run_id: UUID, actor: User) -> None:
         following = self._offers.reject(
-            KIND, run_id, self.ranked_candidate_ids(run_id), self.window(), actor
+            KIND, run_id, self.ranked_candidates(run_id), self.window(), actor
         )
         self._follow_up(run_id, following)
 

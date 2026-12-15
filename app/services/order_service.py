@@ -12,10 +12,12 @@ from app.repositories.delivery_request_repository import DeliveryRequestReposito
 from app.repositories.order_repository import OrderRepository
 from app.schemas.order import OrderCancel, OrderRead
 from app.schemas.pagination import PaginationParams
+from app.services.collection_otp import collection_otp_for
 from app.services.deal_expiry_service import deal_clock_now
 from app.services.delivery_choice_service import CHOICE_ORDER_STATUSES, DeliveryChoiceService
 from app.services.handover_otp import handover_otp, otp_expires_at, otp_is_active
 from app.services.order_cancellation import OrderCancellation
+from app.services.order_collection_service import OrderCollectionService
 
 
 class OrderService:
@@ -24,6 +26,7 @@ class OrderService:
         self._requests = DeliveryRequestRepository(db)
         self._cancellation = OrderCancellation(db, registry)
         self._choices = DeliveryChoiceService(db)
+        self._collection = OrderCollectionService(db)
 
     def list_mine(
         self, actor: User, status: OrderStatus | None, params: PaginationParams
@@ -33,7 +36,16 @@ class OrderService:
 
     def get_mine(self, order_id: UUID, actor: User) -> OrderRead:
         order = self._own_order(order_id, actor)
-        return self._with_handover_otp(OrderRead.from_order(order), order)
+        return self._with_handover_otp(self._with_collection_otp(order, actor), order)
+
+    def renew_collection_otp(self, order_id: UUID, actor: User) -> OrderRead:
+        order = self._own_locked_order(order_id, actor)
+        return self._with_collection_otp(self._collection.renew_otp(order, actor), actor)
+
+    def _with_collection_otp(self, order: Order, actor: User) -> OrderRead:
+        return OrderRead.from_order(order).model_copy(
+            update={"collection_otp": collection_otp_for(order, actor.id)}
+        )
 
     def _with_handover_otp(self, read: OrderRead, order: Order) -> OrderRead:
         if order.status != OrderStatus.SHIPPED or order.representative_id is not None:
@@ -53,16 +65,20 @@ class OrderService:
         )
 
     def cancel_mine(self, order_id: UUID, payload: OrderCancel, actor: User) -> OrderRead:
-        self._own_order(order_id, actor)
-        order = self._orders.get(order_id, for_update=True)
-        if order is None:
-            raise NotFoundError(OrderMessages.NOT_FOUND)
+        order = self._own_locked_order(order_id, actor)
         unserved = self._choices.unserved_request(order)
         statuses = CUSTOMER_CANCELLABLE_STATUSES if unserved is None else CHOICE_ORDER_STATUSES
         cancelled = self._cancellation.cancel(order, actor, payload.reason, statuses)
         if unserved is not None:
             self._choices.notify_cancelled(cancelled, unserved)
         return OrderRead.from_order(cancelled)
+
+    def _own_locked_order(self, order_id: UUID, actor: User) -> Order:
+        self._own_order(order_id, actor)
+        order = self._orders.get(order_id, for_update=True)
+        if order is None:
+            raise NotFoundError(OrderMessages.NOT_FOUND)
+        return order
 
     def _own_order(self, order_id: UUID, actor: User) -> Order:
         order = self._orders.get(order_id)
