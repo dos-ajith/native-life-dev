@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError
 from app.core.messages import DealMessages
-from app.models.deal import Deal
+from app.models.deal import Deal, DealPurchaseMode
 from app.models.notification import NotificationType
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
@@ -34,6 +34,14 @@ class DealSubmissionResult:
     deal: DealRead
     invited_count: int
     message: str
+
+
+def _ensure_sets_priced(deal: Deal) -> None:
+    if deal.purchase_mode != DealPurchaseMode.ALL_TOGETHER:
+        return
+    for item in deal.items:
+        if item.deal_price is None:
+            raise BusinessRuleError(DealMessages.ALL_TOGETHER_NEEDS_PRICE.format(name=item.name))
 
 
 class DealSubmissionService:
@@ -124,6 +132,7 @@ class DealSubmissionService:
     def _ensure_ready(self, deal: Deal, actor: User) -> UUID:
         if not deal.items:
             raise BusinessRuleError(DealMessages.ITEMS_REQUIRED)
+        _ensure_sets_priced(deal)
         if not any(image.is_thumbnail for image in deal.images):
             raise BusinessRuleError(DealMessages.THUMBNAIL_REQUIRED)
         if deal.valid_until is not None and deal.valid_until <= deal_clock_now():

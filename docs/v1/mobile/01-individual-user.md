@@ -335,3 +335,27 @@ Example `items` for two photos in `item_images`:
 |---|---|---|
 | 422 | `Each item image must be used by an item through image_index` | `image_index` points to no file, or a file in `item_images` is not used by any item |
 | 404 | `This item has no photo` | removing a photo from an item that has none |
+
+## Deals sold together (`purchase_mode`)
+
+Base `/api/v1`. A deal's creator chooses how buyers order: `individual` (default, as today) or `all_together`, where a buyer orders every item of the deal, 1 of each per set. No new endpoints.
+
+### Endpoint changes
+
+| Endpoint | Change |
+|---|---|
+| `POST /deals` (multipart) | new optional field `purchase_mode`: `individual` or `all_together` |
+| `PATCH /deals/{deal_id}` | accepts `purchase_mode`, while the deal is a draft |
+| Every response with a deal, including `GET /deals/{deal_id}` and `GET /deals/explore` | returns `purchase_mode` |
+| `POST /deals/{deal_id}/orders`, `POST /me/cart/checkout` | for an `all_together` deal, the order must have every item in the same quantity |
+
+- For several sets, send every item with the number of sets as its `quantity`. There is no `sets` field.
+- Cart endpoints are unchanged: add each item with `POST /me/cart/items`. An incomplete set is refused only at checkout.
+- The set price is the sum of the items' `deal_price`. The sets still available are the lowest `remaining_quantity` of the items, ignoring `null` (no limit).
+
+### New errors
+
+| Status | Message | When |
+|---|---|---|
+| 422 | `This deal is sold together. Order every item in the same quantity` | ordering or checking out with an item missing or with different quantities |
+| 422 | `'<item name>' needs a deal_price because this deal is sold together` | submitting an `all_together` deal with an unpriced item |

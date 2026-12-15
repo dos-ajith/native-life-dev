@@ -160,6 +160,7 @@ class DealService:
                     pickup_point=pickup_point,
                     delivery_details=payload.delivery_details,
                     delivery_options=[option.value for option in payload.delivery_options],
+                    purchase_mode=payload.purchase_mode,
                     starts_at=_naive(payload.starts_at),
                     valid_until=_naive(payload.valid_until),
                     natives=[DealNative(village_id=village_id, is_primary=True)],

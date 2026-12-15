@@ -72,6 +72,11 @@ Enum deal_status {
   "expired"
 }
 
+Enum deal_purchase_mode {
+  "individual"
+  "all_together"
+}
+
 Enum booking_status {
   "requested"
   "confirmed"
@@ -1021,6 +1026,7 @@ Table deals {
   pickup_point geometry(Point,4326)
   participating_business_id uuid
   stock_received_at timestamp
+  purchase_mode deal_purchase_mode [not null, default: 'individual']
 
   indexes {
     acceptance_deadline [name: "ix_deals_acceptance_deadline", note: "WHERE status = 'pending_acceptance'"]

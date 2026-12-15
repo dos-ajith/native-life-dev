@@ -47,6 +47,11 @@ class DealStatus(enum.StrEnum):
     EXPIRED = "expired"
 
 
+class DealPurchaseMode(enum.StrEnum):
+    INDIVIDUAL = "individual"
+    ALL_TOGETHER = "all_together"
+
+
 class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "deals"
     __table_args__ = (
@@ -90,6 +95,16 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             values_callable=lambda enum_cls: [member.value for member in enum_cls],
         ),
         default=DealStatus.DRAFT,
+    )
+    purchase_mode: Mapped[DealPurchaseMode] = mapped_column(
+        Enum(
+            DealPurchaseMode,
+            name="deal_purchase_mode",
+            native_enum=True,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        server_default=DealPurchaseMode.INDIVIDUAL.value,
+        default=DealPurchaseMode.INDIVIDUAL,
     )
     max_acceptances: Mapped[int] = mapped_column(
         SmallInteger(), server_default=text("1"), default=1

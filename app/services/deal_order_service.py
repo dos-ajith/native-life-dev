@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.messages import DealMessages, OrderMessages
 from app.core.payments import PaymentGateway
-from app.models.deal import Deal
+from app.models.deal import Deal, DealPurchaseMode
 from app.models.deal_item import DealItem
 from app.models.order import (
     DeliveryOption,
@@ -84,6 +84,13 @@ def _order_lines(deal: Deal, requested: list[DealOrderLineCreate]) -> list[Order
             raise BusinessRuleError(DealMessages.ORDER_ITEM_NOT_ORDERABLE.format(name=item.name))
         lines.append(OrderLine(item=item, product_id=item.product_id, quantity=line.quantity))
     return lines
+
+
+def _ensure_complete_sets(deal: Deal, lines: list[OrderLine]) -> None:
+    if deal.purchase_mode != DealPurchaseMode.ALL_TOGETHER:
+        return
+    if len(lines) != len(deal.items) or len({line.quantity for line in lines}) != 1:
+        raise BusinessRuleError(DealMessages.ALL_ITEMS_REQUIRED)
 
 
 def _ensure_products_orderable(lines: list[OrderLine], products: dict[UUID, DealProduct]) -> None:
@@ -165,6 +172,7 @@ class DealOrderService:
         )
         shipped_to = address if plan.option != DeliveryOption.SELF_PICKUP else None
         lines = _order_lines(deal, payload.items)
+        _ensure_complete_sets(deal, lines)
         if business_id is not None and provider is not None:
             _ensure_products_orderable(
                 lines,

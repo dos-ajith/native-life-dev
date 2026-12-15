@@ -8,6 +8,7 @@ from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep, Sett
 from app.api.v1.deals.permissions import DealCreateDep, DealUnpublishDep
 from app.core.messages import DealMessages
 from app.core.openapi_tags import ApiTag
+from app.models.deal import DealPurchaseMode
 from app.models.order import DeliveryOption
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.deal import (
@@ -44,6 +45,7 @@ def create_deal(
     valid_until: Annotated[datetime, Form()],
     items: Annotated[str, Form()],
     delivery_options: Annotated[list[DeliveryOption], Form()],
+    purchase_mode: Annotated[DealPurchaseMode, Form()] = DealPurchaseMode.INDIVIDUAL,
     description: Annotated[str | None, Form()] = None,
     business_id: Annotated[UUID | None, Form()] = None,
     min_joiners: Annotated[int | None, Form()] = None,
@@ -67,6 +69,7 @@ def create_deal(
         pickup_longitude=pickup_longitude,
         delivery_details=delivery_details,
         delivery_options=delivery_options,
+        purchase_mode=purchase_mode,
         items=parse_deal_items(items),
     )
     deal = DealService(db, registry).create(

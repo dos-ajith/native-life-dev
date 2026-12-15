@@ -18,6 +18,7 @@ Base `/api/v1`, Bearer token. Success: `{"success": true, "message": "...", "dat
 | `pickup_latitude`, `pickup_longitude` | before submit | send both or neither |
 | `images` | before submit | repeat the key, up to 6; the first is the thumbnail |
 | `item_images` | no | item photos; see below |
+| `purchase_mode` | no | `individual` (default) or `all_together`: buyers must order every item, in the same quantity |
 | `description`, `min_joiners`, `business_id` | no | `business_id` only for a business deal |
 
 Each item: `name` (required), `description`, `unit`, `quantity`, `original_price`, `deal_price`, `image_index`. `image_index` is the position of the item's photo in `item_images`, starting at 0. Every file in `item_images` must be used by an item.
@@ -98,6 +99,8 @@ Once a business accepts, `participating_business` is filled and `pickup_location
 
 `payment_method` is `cash_on_delivery` (default) or `online`. Optional: `customer_phone`, `address_id`, `route_id`, `representative_id`, `notes`.
 
+When the deal's `purchase_mode` is `all_together`, an order has every item of the deal in the same quantity. For 2 sets, send each item with `quantity` 2. Anything else gives 422 `This deal is sold together. Order every item in the same quantity`. The cart accepts items one at a time; the check runs at checkout.
+
 ## 6. Hand over
 
 | When | Who | Endpoint |
@@ -129,4 +132,4 @@ The hosting business's commission has `beneficiary_type` `participating_business
 
 ## Not in the API
 
-Selling a deal as a set was removed. Don't send or expect `purchase_mode`, `min_quantity`, `sets`, `set_price` or `set_original_price`.
+Don't send or expect `min_quantity`, `sets`, `set_price` or `set_original_price`. A deal sold together uses `purchase_mode` and the normal `items` list.

@@ -3217,6 +3217,15 @@ function deliveryOptionPicker(selected) {
   return { el, values };
 }
 
+const DEAL_PURCHASE_MODES = {
+  individual: 'Individual — buyers choose items',
+  all_together: 'All together — buyers order every item, same quantity',
+};
+
+function purchaseModePicker(selected = 'individual') {
+  return h('select', {}, Object.entries(DEAL_PURCHASE_MODES).map(([value, label]) => h('option', { value, textContent: label, selected: value === selected })));
+}
+
 function dealItemRow(state, onRemove) {
   const productMode = Boolean(state.businessId);
   const nameInput = h('input', { type: 'text', placeholder: 'Item name' });
@@ -3319,6 +3328,7 @@ function dealCreateScreen() {
     resetItems();
   };
   const minJoiners = h('input', { type: 'number', min: '1', placeholder: 'Minimum joiners (optional)' });
+  const purchaseMode = purchaseModePicker();
   const startsAt = h('input', { type: 'datetime-local' });
   const validUntil = h('input', { type: 'datetime-local' });
   const pickup = h('input', { type: 'text', placeholder: 'Pickup location — address or landmark' });
@@ -3340,6 +3350,7 @@ function dealCreateScreen() {
     sellAs, businessBox,
     h('label', { textContent: 'Items & prices *' }), itemsBox,
     h('button', { type: 'button', textContent: '+ Add item', onclick: addRow }),
+    h('label', { textContent: 'How buyers order *' }), purchaseMode,
     h('label', { textContent: 'Target & progress' }), minJoiners,
     h('label', { textContent: 'Start date & time *' }), startsAt,
     h('label', { textContent: 'End date & time *' }), validUntil,
@@ -3385,6 +3396,7 @@ function dealCreateScreen() {
       description: description.value,
       business_id: business.value,
       min_joiners: minJoiners.value,
+      purchase_mode: purchaseMode.value,
       starts_at: new Date(startsAt.value).toISOString(),
       valid_until: new Date(validUntil.value).toISOString(),
       pickup_location: pickup.value,
@@ -3475,6 +3487,7 @@ async function dealPreviewScreen(dealId) {
     deal.description ? h('div', { textContent: deal.description }) : '',
     h('div', { style: 'margin-top:8px' }, deal.items.map(dealItemDetails)),
     line(`${deal.joined_count}${deal.min_joiners ? ` / ${deal.min_joiners}` : ''} joined`),
+    line(`Ordering: ${DEAL_PURCHASE_MODES[deal.purchase_mode]}`),
     line(`Starts ${formatDate(deal.starts_at)} · valid until ${formatDate(deal.valid_until)}`),
     deal.pickup_location ? line(`Pickup: ${deal.pickup_location}`) : '',
     line(deal.pickup_latitude != null ? `Pickup pin: ${deal.pickup_latitude}, ${deal.pickup_longitude}` : 'Pickup pin: not set'),
@@ -3539,6 +3552,7 @@ async function dealEditScreen(dealId) {
   });
   const description = h('textarea', { maxLength: POST_TEXT_LIMIT, value: deal.description ?? '' });
   const minJoiners = h('input', { type: 'number', min: '1', placeholder: 'Minimum joiners (optional)', value: deal.min_joiners ?? '' });
+  const purchaseMode = purchaseModePicker(deal.purchase_mode);
   const startsAt = h('input', { type: 'datetime-local', value: dateTimeLocalValue(deal.starts_at) });
   const validUntil = h('input', { type: 'datetime-local', value: dateTimeLocalValue(deal.valid_until) });
   const pickup = h('input', { type: 'text', placeholder: 'Pickup location', value: deal.pickup_location ?? '' });
@@ -3552,6 +3566,7 @@ async function dealEditScreen(dealId) {
     h('label', { textContent: 'Deal title *' }), title,
     h('label', { textContent: 'Category *' }), category,
     h('label', { textContent: 'Description' }), description,
+    h('label', { textContent: 'How buyers order *' }), purchaseMode,
     h('label', { textContent: 'Target & progress' }), minJoiners,
     h('label', { textContent: 'Start date & time' }), startsAt,
     h('label', { textContent: 'End date & time' }), validUntil,
@@ -3570,6 +3585,7 @@ async function dealEditScreen(dealId) {
         category_id: category.value,
         description: description.value || null,
         min_joiners: minJoiners.value ? Number(minJoiners.value) : null,
+        purchase_mode: purchaseMode.value,
         starts_at: startsAt.value ? new Date(startsAt.value).toISOString() : null,
         valid_until: validUntil.value ? new Date(validUntil.value).toISOString() : null,
         pickup_location: pickup.value || null,
@@ -7473,6 +7489,7 @@ function dealCard(deal) {
       h('div', { className: 'meta', textContent: `${current.category ? current.category.name : ''} · by ${current.business ? current.business.name : current.creator.name}` }),
       h('div', { className: 'meta', textContent: `${current.joined_count}${current.min_joiners ? ` / ${current.min_joiners}` : ''} joined${current.valid_until ? ` · until ${formatDate(current.valid_until)}` : ''}` }),
       current.description ? h('div', { textContent: current.description }) : '',
+      current.purchase_mode === 'all_together' ? h('div', { className: 'hint', textContent: 'Sold together: add every item in the same quantity.' }) : '',
       participationLine(current),
       current.pickup_location ? h('div', { className: 'meta', textContent: `Pickup: ${current.pickup_location}` }) : '',
       items,

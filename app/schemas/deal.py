@@ -16,7 +16,7 @@ from pydantic import (
 from app.core.config import get_settings
 from app.core.messages import DealMessages
 from app.core.timezone import app_now, to_naive_app_time
-from app.models.deal import DealStatus
+from app.models.deal import DealPurchaseMode, DealStatus
 from app.models.deal_invitation import DealInvitationStatus
 from app.models.deal_item import PRICE_PRECISION, PRICE_SCALE
 from app.models.order import DeliveryOption
@@ -153,6 +153,7 @@ class DealCreate(BaseModel):
     pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
     delivery_options: list[DeliveryOption] = Field(min_length=1)
+    purchase_mode: DealPurchaseMode = DealPurchaseMode.INDIVIDUAL
     items: list[NewDealItem] = Field(min_length=1, max_length=MAX_DEAL_ITEMS)
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
@@ -180,6 +181,7 @@ class DealUpdate(BaseModel):
     pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
     delivery_options: list[DeliveryOption] | None = Field(default=None, min_length=1)
+    purchase_mode: DealPurchaseMode | None = None
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
 
@@ -361,6 +363,7 @@ class DealRead(BaseReadSchema):
     pickup_longitude: float | None
     delivery_details: str | None
     delivery_options: list[DeliveryOption]
+    purchase_mode: DealPurchaseMode
     starts_at: datetime | None
     valid_until: datetime | None
     submitted_at: datetime | None
@@ -407,6 +410,7 @@ class DealRead(BaseReadSchema):
             pickup_longitude=deal.hub_longitude,
             delivery_details=deal.delivery_details,
             delivery_options=[DeliveryOption(option) for option in deal.delivery_options],
+            purchase_mode=deal.purchase_mode,
             starts_at=deal.starts_at,
             valid_until=deal.valid_until,
             submitted_at=deal.submitted_at,

@@ -447,6 +447,8 @@ class DealMessages:
     ENDED = "This deal has ended"
     ORDER_ITEMS_DUPLICATED = "Each deal item can only appear once in an order"
     ORDER_ITEM_NOT_ORDERABLE = "Deal item '{name}' cannot be ordered"
+    ALL_ITEMS_REQUIRED = "This deal is sold together. Order every item in the same quantity"
+    ALL_TOGETHER_NEEDS_PRICE = "'{name}' needs a deal_price because this deal is sold together"
     ORDER_ITEM_LIMIT_EXCEEDED = "Only {remaining} of '{name}' left in this deal"
     JOINED = "You joined the deal"
     LEFT = "You left the deal"
