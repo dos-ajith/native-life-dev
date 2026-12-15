@@ -29,7 +29,7 @@ from app.models.payout import PayeeType, Payout, PayoutMethod, PayoutStatus
 from app.models.payout_account import PayoutAccount
 from app.models.user import User
 from app.repositories.business_repository import BusinessRepository
-from app.repositories.earning_repository import EarningRepository
+from app.repositories.earning_repository import ALWAYS_PAYABLE_BENEFICIARIES, EarningRepository
 from app.repositories.payout_repository import PayoutAccountRepository, PayoutRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.earning import EarningRead
@@ -342,9 +342,10 @@ class PayoutService:
         for row in self._earnings.for_payout(payout.id):
             if row.dues_status == DuesStatus.OWED:
                 row.dues_status = DuesStatus.OFFSET
-            else:
-                row.status = EarningStatus.SETTLED
-                row.settled_at = now
+                if row.beneficiary_type not in ALWAYS_PAYABLE_BENEFICIARIES:
+                    continue
+            row.status = EarningStatus.SETTLED
+            row.settled_at = now
 
     def _release(self, payout: Payout) -> None:
         for row in self._earnings.for_payout(payout.id):

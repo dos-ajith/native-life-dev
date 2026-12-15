@@ -7,7 +7,7 @@ from app.models.earning import Earning, EarningBeneficiary
 from app.models.payout import PayeeType
 
 BENEFICIARIES_BY_PAYEE = {
-    PayeeType.BUSINESS: (EarningBeneficiary.BUSINESS,),
+    PayeeType.BUSINESS: (EarningBeneficiary.BUSINESS, EarningBeneficiary.PARTICIPATING_BUSINESS),
     PayeeType.INDIVIDUAL_SELLER: (EarningBeneficiary.INDIVIDUAL_SELLER,),
     PayeeType.PROMOTER: (EarningBeneficiary.PROMOTER, EarningBeneficiary.PROMOTER_COMMISSION),
     PayeeType.NATIVE_ADMIN: (EarningBeneficiary.NATIVE_ADMIN,),

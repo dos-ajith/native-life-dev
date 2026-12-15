@@ -7,6 +7,7 @@ from uuid import UUID
 from geoalchemy2 import Geometry
 from geoalchemy2.shape import to_shape
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Enum,
     ForeignKey,
@@ -204,6 +205,18 @@ class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     gateway_charge_percent: Mapped[Decimal] = mapped_column(
         Numeric(TAX_PERCENT_PRECISION, PRICE_SCALE), server_default=text("0"), default=Decimal(0)
+    )
+    participating_business_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("businesses.id", ondelete="SET NULL"), default=None
+    )
+    participation_commission_percent: Mapped[Decimal] = mapped_column(
+        Numeric(TAX_PERCENT_PRECISION, PRICE_SCALE), server_default=text("0"), default=Decimal(0)
+    )
+    participation_commission_amount: Mapped[Decimal] = mapped_column(
+        Numeric(LINE_TOTAL_PRECISION, PRICE_SCALE), server_default=text("0"), default=Decimal(0)
+    )
+    cash_collected_by_host: Mapped[bool] = mapped_column(
+        Boolean(), server_default=text("false"), default=False
     )
     cancellation_reason: Mapped[str | None] = mapped_column(
         String(CANCELLATION_REASON_LENGTH), default=None

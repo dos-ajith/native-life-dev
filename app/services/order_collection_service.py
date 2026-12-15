@@ -24,7 +24,7 @@ class OrderCollectionService:
         self._notifications = NotificationService(db)
         self._activity_logs = ActivityLogService(db)
 
-    def collect(self, order: Order, code: str, actor: User) -> Order:
+    def collect(self, order: Order, code: str, actor: User, by_host: bool = False) -> Order:
         self._ensure_collectable(order)
         if order.collection_otp_attempts >= COLLECTION_OTP_MAX_ATTEMPTS:
             self._db.rollback()
@@ -35,7 +35,7 @@ class OrderCollectionService:
             raise BusinessRuleError(OrderMessages.COLLECTION_OTP_INVALID)
         order.collection_otp_attempts = 0
         try:
-            self._fulfilment.complete_collection(order, actor)
+            self._fulfilment.complete_collection(order, actor, by_host)
         except Exception:
             self._db.rollback()
             raise

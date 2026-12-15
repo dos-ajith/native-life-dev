@@ -24,7 +24,13 @@ class PartnerStatementService:
 
     def statement(self, actor: User) -> PartnerStatementRead:
         mine = Earning.user_id == actor.id
-        earnings = sum((row.net_amount for row in self._earnings.courier_credits(mine)), ZERO)
+        earnings = sum(
+            (
+                row.net_amount
+                for row in self._earnings.dues_credits(EarningBeneficiary.COURIER, mine)
+            ),
+            ZERO,
+        )
         owed_rows = self._earnings.dues_owed(
             and_(mine, Earning.beneficiary_type == EarningBeneficiary.COURIER)
         )

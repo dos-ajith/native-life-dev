@@ -44,7 +44,7 @@ class HostedOrderService:
         self, deal_id: UUID, order_id: UUID, payload: CollectionOtpConfirm, owner: User
     ) -> HostedOrderRead:
         order = self._order_of(deal_id, order_id, owner, for_update=True)
-        return self._read(self._collection.collect(order, payload.code, owner))
+        return self._read(self._collection.collect(order, payload.code, owner, by_host=True))
 
     def _read(self, order: Order) -> HostedOrderRead:
         return self._pickup.annotate([HostedOrderRead.from_order(order)])[0]

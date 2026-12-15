@@ -35,6 +35,7 @@ class EarningBeneficiary(enum.StrEnum):
     NATIVE_ADMIN = "native_admin"
     PLATFORM = "platform"
     COURIER = "courier"
+    PARTICIPATING_BUSINESS = "participating_business"
 
 
 class EarningSource(enum.StrEnum):
@@ -119,6 +120,9 @@ class Earning(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Numeric(AMOUNT_PRECISION, AMOUNT_SCALE), server_default="0", default=Decimal(0)
     )
     gateway_charge_amount: Mapped[Decimal] = mapped_column(
+        Numeric(AMOUNT_PRECISION, AMOUNT_SCALE), server_default="0", default=Decimal(0)
+    )
+    participation_commission_amount: Mapped[Decimal] = mapped_column(
         Numeric(AMOUNT_PRECISION, AMOUNT_SCALE), server_default="0", default=Decimal(0)
     )
     net_amount: Mapped[Decimal] = mapped_column(Numeric(AMOUNT_PRECISION, AMOUNT_SCALE))

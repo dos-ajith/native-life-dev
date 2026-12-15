@@ -4567,6 +4567,7 @@ function earningTotalsCard(totals) {
     row('Platform fee', totals.platform_fee_amount),
     row('Commission', totals.commission_amount),
     row('Gateway charge', totals.gateway_charge_amount),
+    row('Participation commission', totals.participation_commission_amount),
     Number(totals.dues_owed) > 0 ? row('COD dues owed to platform', totals.dues_owed) : '');
 }
 
@@ -4576,7 +4577,7 @@ function earningCard(earning) {
   return h('div', { className: 'card' },
     h('strong', { textContent: `${earning.reference_number} · ${money(earning.net_amount, earning.currency)}` }),
     h('div', { className: 'meta', textContent: `${earning.status} · ${earning.beneficiary_type.replace('_', ' ')} · ${EARNING_SOURCE_LABELS[earning.source_type] || earning.source_type} · ${earning.payment_mode}` }),
-    h('div', { className: 'meta', textContent: `Gross ${earning.gross_amount} − fee ${earning.platform_fee_amount} − commission ${earning.commission_amount} − gateway ${earning.gateway_charge_amount} = net ${earning.net_amount}` }),
+    h('div', { className: 'meta', textContent: `Gross ${earning.gross_amount} − fee ${earning.platform_fee_amount} − commission ${earning.commission_amount} − gateway ${earning.gateway_charge_amount} − participation ${earning.participation_commission_amount} = net ${earning.net_amount}` }),
     earning.dues_status ? h('div', { className: 'meta', textContent: `COD dues ${earning.dues_amount} ${earning.currency}: ${earning.dues_status}` }) : '',
     h('div', { className: 'meta', textContent: `Recorded ${earning.created_at}${earning.available_at ? ` · available ${earning.available_at}` : ''}${earning.reversed_at ? ` · reversed ${earning.reversed_at}` : ''}` }));
 }
@@ -4650,7 +4651,7 @@ function duesCard(path) {
     const pending = dues.pending_payment;
     box.replaceChildren(
       h('strong', { textContent: `COD dues owed to the platform: ${dues.total_owed} ${dues.currency}` }),
-      h('div', { className: 'hint', textContent: 'Sellers: platform fee + commission on cash orders. Delivery Partners: instant COD cash. Unpaid dues are deducted from your next payout.' }),
+      h('div', { className: 'hint', textContent: 'Sellers: platform fee + commission + participation commission on cash orders. Participating businesses: all the cash they take at the counter, less their commission. Delivery Partners: instant COD cash. Unpaid dues are deducted from your next payout.' }),
       ...dues.entries.map((entry) => h('div', { className: 'meta', textContent: `${entry.reference_number}: ${entry.dues_amount} ${entry.currency}` })),
       Number(dues.earnings_offset) > 0 ? h('div', { className: 'meta', textContent: `Less your available earnings ${dues.earnings_offset} → to pay ${dues.amount_to_pay} ${dues.currency}` }) : '',
       pending ? h('a', { href: pending.payment_url, target: '_blank', rel: 'noopener', textContent: `Open pending payment link (${pending.total_amount} ${pending.currency})` }) : '',
@@ -5821,6 +5822,8 @@ function hostedOrderCard(order, reload, base) {
     h('div', { className: 'meta', textContent: `${order.customer_name}${order.representative_name ? ` · collected by ${order.representative_name}` : ''}` }),
     order.delivery_option ? h('div', { className: 'meta', textContent: DELIVERY_OPTION_LABELS[order.delivery_option] || order.delivery_option }) : '',
     order.items.map((item) => h('div', { className: 'meta', textContent: `${item.product_name} × ${item.quantity}` })),
+    h('div', { className: 'meta', textContent: `You earn ${order.participation_commission_amount} ${order.currency} once this order is complete` }),
+    order.collection_awaiting && order.payment_method === 'cash_on_delivery' ? h('div', { className: 'hint', textContent: `Take ${order.total_amount} ${order.currency} in cash. It becomes your business's dues to the platform.` }) : '',
     returnedOrderNote(order),
     handoverCodeForm(order, base, 'pickup', reload),
     handoverCodeForm(order, base, 'collect', reload));
@@ -8955,7 +8958,7 @@ const ADMIN_SECTIONS = [
         view: ['earning.view_any'],
         path: '/admin/earnings',
         title: (i) => `${i.reference_number} · ${i.beneficiary_type} · ${i.net_amount} ${i.currency}`,
-        subtitle: (i) => `${i.status} · ${i.source_type} · ${i.payment_mode} · fee ${i.platform_fee_amount} · commission ${i.commission_amount} · gateway ${i.gateway_charge_amount}${i.dues_status ? ` · dues ${i.dues_amount} ${i.dues_status}` : ''}`,
+        subtitle: (i) => `${i.status} · ${i.source_type} · ${i.payment_mode} · fee ${i.platform_fee_amount} · commission ${i.commission_amount} · gateway ${i.gateway_charge_amount} · participation ${i.participation_commission_amount}${i.dues_status ? ` · dues ${i.dues_amount} ${i.dues_status}` : ''}`,
         toolbar: [
           { label: 'Platform revenue', perm: ['earning.view_any'], show: '/admin/earnings/summary?beneficiary_type=platform' },
           { label: 'All totals', perm: ['earning.view_any'], show: '/admin/earnings/summary' },

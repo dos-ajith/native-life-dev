@@ -315,7 +315,7 @@ Base `/api/v1`. A deal item can have its own photo. Everything else about creati
 | `DELETE /deals/{deal_id}/items/{item_id}/image` | new. Removes the item's photo. Returns 200 and the deal |
 
 - `image_index` is the position of the photo in `item_images`, starting at 0. Leave it out for an item without a photo.
-- Photos are JPEG, PNG or WebP, max 5 MB each. They don't count towards the 4 deal images and are never in the deal's `images`.
+- Photos are JPEG, PNG or WebP, max 5 MB each. They don't count towards the 6 deal images and are never in the deal's `images`.
 - The two new endpoints work only for the deal's creator, while the deal is a draft.
 - To show the photo, use the item's `image_url` (`null` without a photo). It needs the Bearer token, like the deal images.
 - `description` on an item is not new: it is accepted on `POST /deals`, `POST` and `PATCH` of deal items, and returned on every item.

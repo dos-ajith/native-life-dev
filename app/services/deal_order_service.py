@@ -44,6 +44,7 @@ from app.services.earning_ledger import EarningLedger
 from app.services.finance_settings_service import (
     FeeKind,
     FinanceSettingsService,
+    percent_of,
     snapshot_charges,
 )
 from app.services.notification_service import NotificationService
@@ -56,6 +57,7 @@ from app.services.order_representative import (
     OrderRepresentativePolicy,
     notify_representative_named,
 )
+from app.services.participation_settings_service import ParticipationSettingsService
 from app.services.user_address_service import UserAddressService, format_shipping_address
 
 ENTITY_TYPE = "deal"
@@ -132,6 +134,7 @@ class DealOrderService:
         self._expiry = DealExpiryService(db)
         self._businesses = BusinessService(db)
         self._finance = FinanceSettingsService(db)
+        self._participation = ParticipationSettingsService(db)
         self._earnings = EarningLedger(db)
         self._resolver = DealCommerceResolver(db, registry)
         self._addresses = UserAddressService(db)
@@ -201,6 +204,11 @@ class DealOrderService:
         subtotal = sum((item.line_total for item in order.items), Decimal(0))
         order.total_amount = subtotal + plan.fee
         snapshot_charges(order, self._finance.charges_for(FeeKind.DEAL_ORDER, subtotal))
+        if deal.participating_business_id is not None:
+            percent = self._participation.current().commission_percent
+            order.participating_business_id = deal.participating_business_id
+            order.participation_commission_percent = percent
+            order.participation_commission_amount = percent_of(subtotal, percent)
         if business_id is not None and provider is not None:
             provider.reserve_stock(
                 self._db,

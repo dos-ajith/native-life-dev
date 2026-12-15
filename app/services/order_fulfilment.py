@@ -3,7 +3,13 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError
 from app.core.messages import OrderMessages
-from app.models.order import ORDER_TRANSITIONS, DeliveryOption, Order, OrderStatus
+from app.models.order import (
+    ORDER_TRANSITIONS,
+    DeliveryOption,
+    Order,
+    OrderStatus,
+    PaymentMethod,
+)
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.services.activity_log_service import ActivityLogService
@@ -50,8 +56,11 @@ class OrderFulfilment:
             self._instant_search.start_for_order(order, actor)
         return order
 
-    def complete_collection(self, order: Order, actor: User) -> Order:
+    def complete_collection(self, order: Order, actor: User, by_host: bool = False) -> Order:
         ensure_paid_if_online(order)
+        order.cash_collected_by_host = (
+            by_host and order.payment_method == PaymentMethod.CASH_ON_DELIVERY
+        )
         self._save_status(order, OrderStatus.DELIVERED, actor)
         return order
 

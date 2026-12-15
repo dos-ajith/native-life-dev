@@ -29,7 +29,7 @@ from app.schemas.payout import DuesOwedRead, DuesPaymentRead, DuesSummaryRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.business_service import BusinessService
 from app.services.notification_service import NotificationService
-from app.services.payees import payee_key
+from app.services.payees import BENEFICIARIES_BY_PAYEE, payee_key
 from app.services.payment_links import link_expires_at, minor_units, settled_status
 
 ENTITY_TYPE = "dues_payment"
@@ -44,6 +44,11 @@ PERSONAL_DUES_BENEFICIARIES = (
 )
 
 
+CREDIT_BENEFICIARIES = frozenset(
+    {EarningBeneficiary.COURIER, EarningBeneficiary.PARTICIPATING_BUSINESS}
+)
+
+
 @dataclass(frozen=True)
 class DuesPayer:
     user_id: UUID | None
@@ -52,7 +57,8 @@ class DuesPayer:
     payment_scope: ColumnElement[bool]
     name: str
     phone: str | None
-    credit_scope: ColumnElement[bool] | None = None
+    credit_beneficiary: EarningBeneficiary
+    credit_scope: ColumnElement[bool]
 
 
 @dataclass
@@ -188,9 +194,9 @@ class DuesService:
         )
 
     def _credits(self, payer: DuesPayer, lock: bool = False) -> list[Earning]:
-        if payer.credit_scope is None:
-            return []
-        return self._earnings.courier_credits(payer.credit_scope, lock=lock, unlinked=lock)
+        return self._earnings.dues_credits(
+            payer.credit_beneficiary, payer.credit_scope, lock=lock, unlinked=lock
+        )
 
     def _pay(self, payer: DuesPayer, actor: User) -> DuesPaymentRead:
         pending = self._payments.pending_for(payer.payment_scope)
@@ -252,6 +258,7 @@ class DuesService:
             payment_scope=and_(DuesPayment.user_id == actor.id, DuesPayment.business_id.is_(None)),
             name=f"{actor.first_name} {actor.last_name}".strip(),
             phone=actor.phone,
+            credit_beneficiary=EarningBeneficiary.COURIER,
             credit_scope=Earning.user_id == actor.id,
         )
 
@@ -263,11 +270,13 @@ class DuesService:
             business_id=business.id,
             earnings_scope=and_(
                 Earning.business_id == business.id,
-                Earning.beneficiary_type == EarningBeneficiary.BUSINESS,
+                Earning.beneficiary_type.in_(BENEFICIARIES_BY_PAYEE[PayeeType.BUSINESS]),
             ),
             payment_scope=DuesPayment.business_id == business.id,
             name=business.name,
             phone=owner.phone if owner is not None else None,
+            credit_beneficiary=EarningBeneficiary.PARTICIPATING_BUSINESS,
+            credit_scope=Earning.business_id == business.id,
         )
 
     def _payee_name(self, user_id: UUID | None, business_id: UUID | None) -> str:
@@ -303,7 +312,7 @@ def _credit_total(credits: list[Earning]) -> Decimal:
 def _settle(row: Earning, paid_at: datetime | None) -> None:
     if row.dues_status == DuesStatus.OWED:
         row.dues_status = DuesStatus.PAID
-    if row.beneficiary_type == EarningBeneficiary.COURIER and row.status == EarningStatus.AVAILABLE:
+    if row.beneficiary_type in CREDIT_BENEFICIARIES and row.status == EarningStatus.AVAILABLE:
         row.status = EarningStatus.SETTLED
         row.settled_at = paid_at
 

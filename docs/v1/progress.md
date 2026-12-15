@@ -4,9 +4,9 @@ Last updated: 2026-12-15
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 4, Business / Service Provider. **Done:** 44 of 53 tasks. Steps 1 to 3 are complete.
+**Current step:** 4, Business / Service Provider. **Done:** 45 of 53 tasks. Steps 1 to 3 are complete.
 
-**Next:** BIZ-9, participation commission.
+**Next:** BIZ-10, ratings on the profile.
 
 ## By role
 
@@ -15,7 +15,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 1 | Individual User | 7 | 7 | Done |
 | 2 | Promoter | 10 | 10 | Done |
 | 3 | Delivery Partner | 19 | 19 | Done |
-| 4 | Business / Service Provider | 10 | 8 | In progress |
+| 4 | Business / Service Provider | 10 | 9 | In progress |
 | 5 | Club / Community | 0 | — | No changes |
 | 6 | Native Admin | 3 | 0 | Not started |
 | 7 | Super Admin | 4 | 0 | Not started |
@@ -83,7 +83,7 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | BIZ-6 | Participant hub | Done |
 | BIZ-7 | Parallel submission | Done |
 | BIZ-8 | Handover at the business | Done |
-| BIZ-9 | Participation commission | Not started |
+| BIZ-9 | Participation commission | Done |
 | BIZ-10 | Ratings on the profile | Not started |
 
 ## Step 6: [Native Admin](06-native-admin/tasks.md)
@@ -138,7 +138,8 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - BIZ-5 needs migration `e4c8a1d7b3f6` and `python -m scripts.seed` (new setting `business_ranking_weights`) on each server. No participation request is sent until BIZ-7 starts the search.
 - BIZ-6 needs migration `f7b2d9c4a6e1` on each server. No seed change.
 - BIZ-7 needs migration `a3e9c5b1d8f2` on each server. From this release a deal without a business cannot go live unless an active, verified, located Product business is within `publication_max_distance_km`. Deals already with a Promoter when it is released can still be published without one.
-- BIZ-8 needs migration `c4f8a2e6d9b1` on each server. No seed change. Sellers can no longer mark self pickup orders delivered by hand, so the app's collection OTP screens must go out with this release. Cash a buyer pays at a participating business is held by that business while the ledger treats the individual seller as holding it; BIZ-9 should settle this.
+- BIZ-8 needs migration `c4f8a2e6d9b1` on each server. No seed change. Sellers can no longer mark self pickup orders delivered by hand, so the app's collection OTP screens must go out with this release.
+- BIZ-9 needs migration `e5a9c3d7f2b8` on each server. No seed change. `participation_commission_percent` starts at 0, so a Super Admin must set it for businesses to earn. Open orders are linked to their hosting business by the migration and keep a 0 commission.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -204,3 +205,4 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-15 | BIZ-6 done: Q57 answered (the business confirms the stock; nothing is blocked). Accepting stores `deals.participating_business_id` and tells the seller; deal and self pickup order responses, Delivery Partner pickup and Promoter distance then use the business's address and pin. The seller's own pickup is kept and applies again when the deal returns to draft or is unpublished, which also clears the participant. Owners use `GET /me/participating-deals` and `POST /me/participating-deals/{deal_id}/stock-received`. A participating owner is never offered the delivery as a partner. Migration `f7b2d9c4a6e1` applied to the local database and checked against `schema.dbml`. 11 new tests pass; run through the flow tester in a browser. Related deal, order, delivery and cart tests: 39 fail or error, the same names as without the change; no full run, at the user's request. Left for BIZ-8: the participating owner cannot see the orders or enter the pickup code yet. Undecided: a published deal stays live if its participating business is deactivated. |
 | 2026-12-15 | BIZ-7 done: Q58 answered (a Promoter's own deal is published as soon as a business accepts). Submitting a deal without a business starts the participation and Promoter searches together; nobody is asked when either side has no candidate. Publishing gives 409 until a business accepts, then the Promoter gets `deal_ready_to_publish`. When either search ends with nobody (`DealDraftReturn`), the deal returns to draft from pending or review, the other request is withdrawn and anyone who had accepted gets `deal_acceptance_cancelled`. An ended deal can no longer be accepted by a business, and a Promoter whose own deal is waiting cannot be downgraded. Migration `a3e9c5b1d8f2` applied to the local database. 15 new tests pass and the older publication, review and self-publish tests were adapted; run through the flow tester in a browser. Only this task's and related tests were run, at the user's request; no full run. |
 | 2026-12-15 | BIZ-8 done: Q59 to Q62 answered. Every self pickup order is completed with a 6-digit collection OTP held by the buyer or representative (5 tries, renewable). The owner of a participating business lists the deal's orders under `/me/participating-deals/{deal_id}/orders` and enters the pickup code and the collection OTP; confirming and cancelling stay with the seller. A failed instant order stays open: once returned, it is collected with the OTP, or cancelled by the buyer or seller with the delivery fee kept; the seller's COD dues then include that fee. Migration `c4f8a2e6d9b1` applied to the local database and checked against `schema.dbml`. 11 new tests pass; related tests show no new failures; the full suite was not run. Run through the flow tester in a browser. |
+| 2026-12-15 | BIZ-9 done: Q63 and Q64 answered. A business that hosts a deal earns `participation_commission_percent` of the items total on each order, fixed at checkout and taken from the seller (new beneficiary `participating_business`, paid with the business's own payouts). When the hosting business enters the collection OTP of a cash order it owes the full cash, less its commission, and the seller is paid through payouts. Also fixed, for Delivery Partners too: a payout that netted dues left the earning on the same entry unsettled, and left it out when it became available after the cut-off. Migration `e5a9c3d7f2b8` applied to the local database and checked against `schema.dbml`. 11 new tests pass; run through the flow tester in a browser. Related tests: 12 remaining failures and 6 files that cannot be imported come from old tests, none from this change; the full suite was not run. |

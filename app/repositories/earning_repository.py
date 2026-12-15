@@ -25,6 +25,7 @@ ALWAYS_PAYABLE_BENEFICIARIES = (
     EarningBeneficiary.NATIVE_ADMIN,
     EarningBeneficiary.PROMOTER_COMMISSION,
     EarningBeneficiary.COURIER,
+    EarningBeneficiary.PARTICIPATING_BUSINESS,
 )
 
 
@@ -48,6 +49,7 @@ class EarningTotals:
     platform_fee_amount: Decimal
     commission_amount: Decimal
     gateway_charge_amount: Decimal
+    participation_commission_amount: Decimal
     dues_owed: Decimal
 
 
@@ -122,6 +124,7 @@ class EarningRepository:
             _sum_where(not_reversed, Earning.platform_fee_amount),
             _sum_where(not_reversed, Earning.commission_amount),
             _sum_where(not_reversed, Earning.gateway_charge_amount),
+            _sum_where(not_reversed, Earning.participation_commission_amount),
             _sum_where(Earning.dues_status == DuesStatus.OWED, Earning.dues_amount),
         )
         if filters:
@@ -143,7 +146,8 @@ class EarningRepository:
                 platform_fee_amount=_money(row[7]),
                 commission_amount=_money(row[8]),
                 gateway_charge_amount=_money(row[9]),
-                dues_owed=_money(row[10]),
+                participation_commission_amount=_money(row[10]),
+                dues_owed=_money(row[11]),
             )
             for row in rows
         ]
@@ -170,7 +174,13 @@ class EarningRepository:
             Earning.status == EarningStatus.AVAILABLE,
             Earning.payout_id.is_(None),
             Earning.dues_payment_id.is_(None),
-            Earning.available_at < before,
+            or_(
+                Earning.available_at < before,
+                and_(
+                    Earning.dues_status == DuesStatus.OWED,
+                    Earning.beneficiary_type.in_(ALWAYS_PAYABLE_BENEFICIARIES),
+                ),
+            ),
             Earning.beneficiary_type != EarningBeneficiary.PLATFORM,
             or_(
                 Earning.payment_mode == EarningPaymentMode.ONLINE,
@@ -189,11 +199,15 @@ class EarningRepository:
             query = query.where(Earning.dues_payment_id.is_(None))
         return self._rows(query, payee, lock)
 
-    def courier_credits(
-        self, payee: ColumnElement[bool], lock: bool = False, unlinked: bool = False
+    def dues_credits(
+        self,
+        beneficiary: EarningBeneficiary,
+        payee: ColumnElement[bool],
+        lock: bool = False,
+        unlinked: bool = False,
     ) -> list[Earning]:
         query = select(Earning).where(
-            Earning.beneficiary_type == EarningBeneficiary.COURIER,
+            Earning.beneficiary_type == beneficiary,
             Earning.status == EarningStatus.AVAILABLE,
             Earning.payout_id.is_(None),
             Earning.net_amount > 0,

@@ -159,6 +159,8 @@ class OrderRead(OrderHandoverRead):
     commission_percent: Decimal
     commission_amount: Decimal
     gateway_charge_percent: Decimal
+    participation_commission_percent: Decimal
+    participation_commission_amount: Decimal
     cancellation_reason: str | None
     cancelled_at: datetime | None
     items: list[OrderItemRead]
@@ -205,6 +207,8 @@ class OrderRead(OrderHandoverRead):
             commission_percent=order.commission_percent,
             commission_amount=order.commission_amount,
             gateway_charge_percent=order.gateway_charge_percent,
+            participation_commission_percent=order.participation_commission_percent,
+            participation_commission_amount=order.participation_commission_amount,
             cancellation_reason=order.cancellation_reason,
             cancelled_at=order.cancelled_at,
             items=[OrderItemRead.from_item(item) for item in order.items],
@@ -226,6 +230,7 @@ class HostedOrderRead(OrderHandoverRead):
     payment_method: PaymentMethod
     currency: str
     total_amount: Decimal
+    participation_commission_amount: Decimal
     cancellation_reason: str | None
     items: list[OrderItemRead]
     created_at: datetime
@@ -244,6 +249,7 @@ class HostedOrderRead(OrderHandoverRead):
             payment_method=order.payment_method,
             currency=order.currency,
             total_amount=order.total_amount,
+            participation_commission_amount=order.participation_commission_amount,
             cancellation_reason=order.cancellation_reason,
             items=[OrderItemRead.from_item(item) for item in order.items],
             created_at=order.created_at,

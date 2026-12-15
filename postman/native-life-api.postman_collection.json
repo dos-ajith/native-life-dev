@@ -12732,7 +12732,7 @@
                         "collect"
                       ]
                     },
-                    "description": "Enter the 6-digit collection OTP the buyer or their representative reads out. For a confirmed or shipped self pickup order, or an instant order that came back to the pickup point. The order becomes delivered. Five wrong codes lock it until they ask for a new one; see `collection_awaiting`, `collection_locked` and `collection_attempts_left`. The seller is told.",
+                    "description": "Enter the 6-digit collection OTP the buyer or their representative reads out. For a confirmed or shipped self pickup order, or an instant order that came back to the pickup point. The order becomes delivered. Five wrong codes lock it until they ask for a new one; see `collection_awaiting`, `collection_locked` and `collection_attempts_left`. The seller is told. On a cash order the full amount becomes the business's dues to the platform (`/me/businesses/{business_id}/dues`), less its participation commission.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"code\": \"123456\"\n}"
@@ -17399,7 +17399,7 @@
                         }
                       ]
                     },
-                    "description": "Earnings of one business (owner or `business.view_any`), newest first."
+                    "description": "Earnings of one business (owner or `business.view_any`), newest first. `beneficiary_type` is `business` for the business's own sales and `participating_business` for deals it hosts: that line is the participation commission, and its `dues_amount` is the cash the business took at the counter."
                   }
                 },
                 {
@@ -17447,7 +17447,7 @@
                         }
                       ]
                     },
-                    "description": "Business totals, including the platform fee owed on cash payments."
+                    "description": "Business totals, including the platform fee owed on cash payments. Hosted deals are a separate total with `beneficiary_type` `participating_business`."
                   }
                 }
               ]

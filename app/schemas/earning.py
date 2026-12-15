@@ -69,6 +69,7 @@ class EarningRead(BaseReadSchema):
     platform_fee_amount: Decimal
     commission_amount: Decimal
     gateway_charge_amount: Decimal
+    participation_commission_amount: Decimal
     net_amount: Decimal
     dues_amount: Decimal
     dues_status: DuesStatus | None
@@ -95,6 +96,7 @@ class EarningTotalsRead(BaseModel):
     platform_fee_amount: Decimal
     commission_amount: Decimal
     gateway_charge_amount: Decimal
+    participation_commission_amount: Decimal
     dues_owed: Decimal
 
 

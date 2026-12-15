@@ -266,3 +266,36 @@ A failed route delivery still cancels the order after the last attempt.
 | Participating business opens an order with `pickup_awaiting: true` | `POST …/pickup` from a 6-digit field | `code` |
 | Any of them opens a self pickup order | remove the "Mark delivered" button | nothing |
 | Buyer or seller opens an order with `returned_at` set and `status: shipped` | show "Back at the pickup point" and Cancel; say the delivery fee is not refunded | optional `reason` |
+
+## BIZ-9: Participation commission
+
+A business that hosts an individual seller's deal now earns a commission on each of the deal's orders. The Super Admin sets the percent; it is fixed on the order at checkout and taken from the seller's earnings. No new endpoints, no new request fields, no new errors.
+
+### New fields
+
+| Field | Where | Meaning |
+|---|---|---|
+| `participation_commission_amount` | orders from `/me/participating-deals/{deal_id}/orders` | what the business earns on this order |
+| `participation_commission_percent`, `participation_commission_amount` | every other order response with `commission_amount` | what the seller pays the hosting business; `0.00` without one |
+| `participation_commission_amount` | every earnings entry and every total in an earnings summary | what was taken from the seller; `0.00` on the business's own line |
+
+### What changed
+
+| Endpoint | Change |
+|---|---|
+| `GET /me/businesses/{business_id}/earnings` and `/summary` | also return entries and a total with the new `beneficiary_type` value `participating_business`: the commission on deals the business hosts. `business` is still its own sales |
+| `GET /me/businesses/{business_id}/dues` | `total_owed` also has the cash of hosted orders, and `earnings_offset` the business's unpaid participation commission. `amount_to_pay` is what is left |
+| `POST /me/businesses/{business_id}/dues/pay` | the link is for `amount_to_pay`; paying it also settles the commission that was taken off |
+| `POST /me/participating-deals/{deal_id}/orders/{order_id}/collect` | on a `cash_on_delivery` order the business takes `total_amount` in cash and owes all of it to the platform. Its owner gets `cod_dues_owed` |
+| `GET /me/earnings` (individual seller) | when the hosting business took the cash, the entry has `payment_mode: "online"` and no dues: the platform pays the seller through payouts. When the seller entered the OTP, the seller owes the fees, now including the participation commission |
+
+If the commission covers the dues, `dues/pay` is refused with the existing `422`; the next payout settles both.
+
+### What the backend needs from the app
+
+| When | Call | Send |
+|---|---|---|
+| Any screen that reads `beneficiary_type` | accept `participating_business`, label "Participation commission" | nothing |
+| Hosting business opens a cash order with `collection_awaiting: true` | show "Take {total_amount} in cash" before the OTP field, and say it becomes the business's dues | nothing |
+| Hosting business opens an order | show `participation_commission_amount` as what it earns | nothing |
+| Seller opens an order or an earnings entry | show the participation commission next to the platform fee and commission when it is above 0 | nothing |

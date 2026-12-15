@@ -42,7 +42,8 @@ CLOSED_BOOKING_STATUSES = frozenset({BookingStatus.CANCELLED, BookingStatus.REJE
 SELLER_BENEFICIARIES = frozenset(
     {EarningBeneficiary.BUSINESS, EarningBeneficiary.INDIVIDUAL_SELLER}
 )
-DUES_BENEFICIARIES = SELLER_BENEFICIARIES | {EarningBeneficiary.PROMOTER}
+NOTIFIED_DUES_BENEFICIARIES = SELLER_BENEFICIARIES | {EarningBeneficiary.PARTICIPATING_BUSINESS}
+DUES_BENEFICIARIES = NOTIFIED_DUES_BENEFICIARIES | {EarningBeneficiary.PROMOTER}
 LOCKED_DUES_STATUSES = frozenset({DuesStatus.PAID, DuesStatus.OFFSET})
 
 
@@ -56,7 +57,9 @@ class EntryPlan:
     platform_fee_amount: Decimal = ZERO
     commission_amount: Decimal = ZERO
     gateway_charge_amount: Decimal = ZERO
+    participation_commission_amount: Decimal = ZERO
     dues_amount: Decimal = ZERO
+    payment_mode: EarningPaymentMode | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,7 @@ class SaleAmounts:
     gateway_charge: Decimal
     cash: bool
     partner_fee_collected: Decimal = ZERO
+    participation_commission: Decimal = ZERO
 
 
 def order_status_for_earnings(order: Order) -> EarningStatus | None:
@@ -185,19 +189,34 @@ def seller_entry(
     sale: SaleAmounts,
 ) -> EntryPlan:
     gross = sale.subtotal + sale.tax
-    deductions = sale.platform_fee + sale.commission + sale.gateway_charge
+    fees = sale.platform_fee + sale.commission + sale.participation_commission
     return EntryPlan(
         beneficiary,
         user_id,
         business_id,
         gross,
-        gross - deductions,
+        gross - fees - sale.gateway_charge,
         platform_fee_amount=sale.platform_fee,
         commission_amount=sale.commission,
         gateway_charge_amount=sale.gateway_charge,
-        dues_amount=(
-            sale.platform_fee + sale.commission + sale.partner_fee_collected if sale.cash else ZERO
-        ),
+        participation_commission_amount=sale.participation_commission,
+        dues_amount=fees + sale.partner_fee_collected if sale.cash else ZERO,
+    )
+
+
+def host_entry(order: Order, host: Business) -> EntryPlan | None:
+    commission = order.participation_commission_amount
+    cash_held = order.total_amount if order.cash_collected_by_host else ZERO
+    if commission <= ZERO and cash_held <= ZERO:
+        return None
+    return EntryPlan(
+        EarningBeneficiary.PARTICIPATING_BUSINESS,
+        host.owner_id,
+        host.id,
+        commission,
+        commission,
+        dues_amount=cash_held,
+        payment_mode=EarningPaymentMode.CASH if order.cash_collected_by_host else None,
     )
 
 
@@ -260,7 +279,13 @@ class EarningLedger:
 
     def _order_plan(self, order: Order) -> SourcePlan:
         online = order.payment_method == PaymentMethod.ONLINE
-        platform_collected = online or self._partner_collected_cash(order)
+        host = (
+            self._businesses.get_by_id(order.participating_business_id)
+            if order.participating_business_id is not None
+            else None
+        )
+        host_holds_cash = host is not None and order.cash_collected_by_host
+        platform_collected = online or host_holds_cash or self._partner_collected_cash(order)
         sale = SaleAmounts(
             subtotal=sum((item.line_total for item in order.items), ZERO),
             tax=order.tax_amount,
@@ -271,6 +296,9 @@ class EarningLedger:
             ),
             cash=not platform_collected,
             partner_fee_collected=order.delivery_fee if order.returned_at else ZERO,
+            participation_commission=(
+                order.participation_commission_amount if host is not None else ZERO
+            ),
         )
         business = self._businesses.get_by_id(order.business_id) if order.business_id else None
         if business is not None:
@@ -290,6 +318,9 @@ class EarningLedger:
             _native_admin_of(business),
             order.promoter_id,
         )
+        hosted = host_entry(order, host) if host is not None else None
+        if hosted is not None:
+            entries.append(hosted)
         if (
             order.promoter_id is not None
             and order.delivery_fee > ZERO
@@ -392,7 +423,7 @@ class EarningLedger:
             metadata={"reference_number": plan.reference_number, "status": status.value},
         )
         for row in result.dues_now_owed:
-            if row.user_id is not None and row.beneficiary_type in SELLER_BENEFICIARIES:
+            if row.user_id is not None and row.beneficiary_type in NOTIFIED_DUES_BENEFICIARIES:
                 self._notifications.notify_finance(
                     row.user_id,
                     None,
@@ -429,12 +460,13 @@ class EarningLedger:
             booking_id=plan.source_id if plan.source_type == EarningSource.BOOKING else None,
             reference_number=plan.reference_number,
             currency=plan.currency,
-            payment_mode=plan.payment_mode,
+            payment_mode=entry.payment_mode or plan.payment_mode,
             status=EarningStatus.PENDING,
             gross_amount=entry.gross_amount,
             platform_fee_amount=entry.platform_fee_amount,
             commission_amount=entry.commission_amount,
             gateway_charge_amount=entry.gateway_charge_amount,
+            participation_commission_amount=entry.participation_commission_amount,
             net_amount=entry.net_amount,
             dues_amount=entry.dues_amount,
         )
@@ -473,10 +505,11 @@ def _update_row(
             platform_fee_amount=entry.platform_fee_amount,
             commission_amount=entry.commission_amount,
             gateway_charge_amount=entry.gateway_charge_amount,
+            participation_commission_amount=entry.participation_commission_amount,
             net_amount=entry.net_amount,
             dues_amount=entry.dues_amount,
             currency=plan.currency,
-            payment_mode=plan.payment_mode,
+            payment_mode=entry.payment_mode or plan.payment_mode,
         )
     for name, value in values.items():
         if getattr(row, name) != value:

@@ -4,6 +4,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
 
 from app.models.earning import Earning, EarningBeneficiary
+from app.models.payout import PayeeType
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.earning_repository import EarningRepository, query_filters
@@ -20,6 +21,7 @@ from app.schemas.earning import (
 )
 from app.schemas.pagination import PaginationParams
 from app.services.business_service import BusinessService
+from app.services.payees import BENEFICIARIES_BY_PAYEE
 
 PERSONAL_BENEFICIARIES = (
     EarningBeneficiary.PROMOTER,
@@ -38,7 +40,7 @@ def _personal_scope(user_id: UUID) -> list[ColumnElement[bool]]:
 def _business_scope(business_id: UUID) -> list[ColumnElement[bool]]:
     return [
         Earning.business_id == business_id,
-        Earning.beneficiary_type == EarningBeneficiary.BUSINESS,
+        Earning.beneficiary_type.in_(BENEFICIARIES_BY_PAYEE[PayeeType.BUSINESS]),
     ]
 
 
