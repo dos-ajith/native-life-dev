@@ -53,6 +53,14 @@ class EarningTotals:
     dues_owed: Decimal
 
 
+@dataclass(frozen=True)
+class PartnerBalance:
+    user_id: UUID
+    currency: str
+    earnings: Decimal
+    dues: Decimal
+
+
 def query_filters(query: EarningListQuery) -> list[ColumnElement[bool]]:
     filters: list[ColumnElement[bool]] = []
     if query.status is not None:
@@ -233,6 +241,31 @@ class EarningRepository:
             for user_id, total in self._db.execute(statement)
             if user_id is not None and total is not None
         }
+
+    def partner_balances(self) -> list[PartnerBalance]:
+        credit = and_(Earning.status == EarningStatus.AVAILABLE, Earning.net_amount > 0)
+        owed = Earning.dues_status == DuesStatus.OWED
+        rows = self._db.execute(
+            select(
+                Earning.user_id,
+                Earning.currency,
+                _sum_where(credit, Earning.net_amount),
+                _sum_where(owed, Earning.dues_amount),
+            )
+            .where(
+                Earning.beneficiary_type == EarningBeneficiary.COURIER,
+                Earning.user_id.is_not(None),
+                Earning.payout_id.is_(None),
+                or_(credit, owed),
+            )
+            .group_by(Earning.user_id, Earning.currency)
+            .order_by(Earning.user_id, Earning.currency)
+        )
+        return [
+            PartnerBalance(user_id, currency, _money(earnings), _money(dues))
+            for user_id, currency, earnings, dues in rows
+            if user_id is not None
+        ]
 
     def for_payout(self, payout_id: UUID) -> list[Earning]:
         return list(

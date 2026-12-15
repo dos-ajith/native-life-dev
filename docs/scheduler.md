@@ -13,8 +13,10 @@ Times are in the app timezone (the `app_timezone` setting, else
 | Job | When | Script that does the work |
 |---|---|---|
 | Offer timeouts: schedule route runs, move on unanswered requests, take silent Delivery Partners offline | every minute | `scripts/process_offer_timeouts.py` |
+| Unpaid online orders: check links past their deadline with the payment provider, cancel unpaid orders and give the stock back | every minute | `scripts/close_unpaid_orders.py` |
 | Expire deals past their acceptance deadline | every hour, at minute 00 | `scripts/expire_deals.py` |
-| COD dues statements | 09:00, on Monday when `payout_frequency` is `weekly`, on the 1st when `monthly` | `scripts/send_dues_statements.py` |
+| Expire delivery requests nobody answered in time and tell the buyer | every hour, at minute 00 | `scripts/expire_delivery_requests.py` |
+| COD dues statements, and Delivery Partner statements (earnings minus dues) | 09:00, on Monday when `payout_frequency` is `weekly`, on the 1st when `monthly` | `scripts/send_dues_statements.py` |
 | Remind owners of businesses without a location | daily at 10:00 | `scripts/remind_business_locations.py` |
 
 The rules are in `app/services/scheduled_jobs.py`, and the runner is
@@ -33,8 +35,12 @@ Each run prints the jobs it ran:
 Scheduled 0 route run(s)
 Moved on 0 unanswered request(s)
 Took 0 silent Delivery Partner(s) offline
+[unpaid_orders]
+Settled 0 online order(s) past their payment deadline
 [expire_deals]
 Expired 0 deal(s) awaiting acceptance past their deadline
+[expire_delivery_requests]
+Expired 0 unanswered delivery request(s)
 ```
 
 If a job fails, its error is logged, the other jobs still run, and the run
@@ -56,7 +62,7 @@ python -m scripts.run_scheduler
 ```
 
 This runs whatever is due right now. Most minutes, that's only the offer
-timeouts.
+timeouts and unpaid orders.
 
 ### Keep it running, like cron
 
@@ -78,12 +84,15 @@ Each job's script still works on its own:
 
 ```powershell
 python -m scripts.process_offer_timeouts
+python -m scripts.close_unpaid_orders
 python -m scripts.expire_deals
+python -m scripts.expire_delivery_requests
 python -m scripts.send_dues_statements
 python -m scripts.remind_business_locations
 ```
 
-`send_dues_statements` notifies every payee who owes dues each time it runs,
+`send_dues_statements` notifies every payee who owes dues and every Delivery
+Partner with a balance each time it runs,
 so don't run it by hand casually against a real database.
 
 ### Point it at another database
@@ -120,7 +129,7 @@ cd /path/to/native-life-api
 echo $?
 ```
 
-It should print `[offer_timeouts]` and its three lines, and `echo $?` should
+It should print `[offer_timeouts]` with three lines and `[unpaid_orders]` with one, and `echo $?` should
 print `0`.
 
 ### 2. Add the cron line
@@ -160,8 +169,8 @@ crontab -l
 tail -f /var/log/nativelife-scheduler.log
 ```
 
-A new `[offer_timeouts]` block should appear every minute, and an
-`[expire_deals]` block at minute 00.
+New `[offer_timeouts]` and `[unpaid_orders]` blocks should appear every minute,
+and `[expire_deals]` and `[expire_delivery_requests]` blocks at minute 00.
 
 ### 4. Stop it
 

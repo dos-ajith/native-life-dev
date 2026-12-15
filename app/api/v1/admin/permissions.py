@@ -15,4 +15,7 @@ def get_dashboard_access(
 
 
 DashboardAccessDep = Annotated[DashboardAccess, Depends(get_dashboard_access)]
+OperationsDashboardDep = Annotated[
+    User, Depends(require_permission(PermissionName.DASHBOARD_VIEW_OPERATIONS))
+]
 ActivityLogViewDep = Annotated[User, Depends(require_permission(PermissionName.ACTIVITY_LOG_VIEW))]

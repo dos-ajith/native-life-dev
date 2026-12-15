@@ -12,6 +12,7 @@ from app.schemas.pagination import Page
 from app.schemas.response import SuccessResponse
 from app.schemas.role_management import (
     RoleDowngradeInput,
+    RoleDowngradeRead,
     RoleManagedUserRead,
     RoleManagementListQuery,
     RoleUpgradeInput,
@@ -56,12 +57,12 @@ def upgrade_user_role(
     return SuccessResponse(message=RoleManagementMessages.UPGRADED, data=user)
 
 
-@router.post("/users/{user_id}/downgrade", response_model=SuccessResponse[RoleManagedUserRead])
+@router.post("/users/{user_id}/downgrade", response_model=SuccessResponse[RoleDowngradeRead])
 def downgrade_user_role(
     user_id: UUID,
     payload: RoleDowngradeInput,
     db: DbSessionDep,
     actor: RoleManagementDowngradeDep,
-) -> SuccessResponse[RoleManagedUserRead]:
+) -> SuccessResponse[RoleDowngradeRead]:
     user = RoleManagementService(db).downgrade(user_id, payload, actor)
     return SuccessResponse(message=RoleManagementMessages.DOWNGRADED, data=user)

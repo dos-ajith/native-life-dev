@@ -89,6 +89,8 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.DEAL_HOLD_ANY,
     PermissionName.ROLE_UPGRADE_REQUEST_REVIEW_PROMOTER,
     PermissionName.DELIVERY_PARTNER_REVIEW,
+    PermissionName.DELIVERY_PARTNER_VIEW,
+    PermissionName.DELIVERY_PARTNER_SUSPEND,
     PermissionName.COMMUNITY_VIEW_PENDING,
     PermissionName.COMMUNITY_APPROVE,
     PermissionName.COMMUNITY_REJECT,
@@ -101,6 +103,10 @@ NATIVE_ADMIN_PERMISSIONS = (
     PermissionName.ROLE_MANAGEMENT_VIEW,
     PermissionName.ROLE_MANAGEMENT_UPGRADE,
     PermissionName.ROLE_MANAGEMENT_DOWNGRADE,
+    PermissionName.ESCALATION_VIEW,
+    PermissionName.ESCALATION_MANAGE,
+    PermissionName.RATING_REPORT_VIEW,
+    PermissionName.RATING_REPORT_MANAGE,
 )
 
 ROLE_DEFINITIONS: dict[str, tuple[str, tuple[str, ...]]] = {

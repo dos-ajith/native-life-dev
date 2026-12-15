@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
+from app.core.exceptions import ConflictError
 from app.core.timezone import naive_app_now
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
 from app.models.notification import NotificationType
@@ -22,7 +23,12 @@ from app.services.delivery_partner_ranking_service import DeliveryPartnerRanking
 from app.services.delivery_partner_settings_service import DeliveryPartnerSettingsService
 from app.services.escalation_service import EscalationService
 from app.services.notification_service import NotificationService
-from app.services.offer_service import RESPONSE_HISTORY_WINDOW, OfferCandidate, OfferService
+from app.services.offer_service import (
+    RESPONSE_HISTORY_WINDOW,
+    OfferCandidate,
+    OfferService,
+    picked_first,
+)
 from app.services.pickup_point import PickupPoint, order_pickup
 from app.services.ranking import ResponseHistory
 
@@ -59,6 +65,9 @@ class InstantDeliverySearch:
         order = self._orders.get(request.order_id) if request is not None else None
         if request is None or order is None or request.status != DeliveryRequestStatus.REQUESTED:
             return []
+        return self.candidates_for(order)
+
+    def candidates_for(self, order: Order) -> list[OfferCandidate]:
         pickup = self.pickup_for(order)
         if pickup is None:
             return []
@@ -71,7 +80,9 @@ class InstantDeliverySearch:
             if partner_id not in involved
         }
         ranked = self._ranking.rank(distances, self._cancellation_histories(distances.keys()))
-        return [OfferCandidate(candidate.id) for candidate in ranked]
+        return [
+            OfferCandidate(candidate.id, distance_km=candidate.distance_km) for candidate in ranked
+        ]
 
     def can_offer_to(self, order: Order, partner_id: UUID) -> bool:
         pickup = self.pickup_for(order)
@@ -84,7 +95,9 @@ class InstantDeliverySearch:
     def window(self) -> timedelta:
         return timedelta(minutes=self._settings.current().offer_timeout_minutes)
 
-    def start_for_order(self, order: Order, actor: User | None) -> None:
+    def start_for_order(
+        self, order: Order, actor: User | None, picked_id: UUID | None = None
+    ) -> None:
         if order.delivery_option != DeliveryOption.INSTANT:
             return
         request = self._requests.latest_for_order(order.id)
@@ -94,15 +107,28 @@ class InstantDeliverySearch:
             or request.status != DeliveryRequestStatus.REQUESTED
         ):
             return
-        offer = self._offers.start(
-            KIND, request.id, self.ranked_candidates(request.id), self.window(), actor
-        )
+        candidates = picked_first(self.ranked_candidates(request.id), picked_id)
+        offer = self._offers.start(KIND, request.id, candidates, self.window(), actor)
         self._follow_up(request.id, offer)
 
     def decline(self, request_id: UUID, actor: User) -> None:
         following = self._offers.reject(
             KIND, request_id, self.ranked_candidates(request_id), self.window(), actor
         )
+        self._follow_up(request_id, following)
+
+    def pass_on(self, request_id: UUID, partner_id: UUID, admin: User) -> None:
+        try:
+            following = self._offers.pass_on(
+                KIND,
+                request_id,
+                partner_id,
+                self.ranked_candidates(request_id),
+                self.window(),
+                admin,
+            )
+        except ConflictError:
+            return
         self._follow_up(request_id, following)
 
     def withdraw_for_order(self, order_id: UUID, actor: User) -> None:

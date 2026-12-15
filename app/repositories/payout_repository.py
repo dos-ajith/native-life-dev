@@ -55,6 +55,9 @@ class PayoutRepository:
         ).all()
         return list(rows), total
 
+    def flush(self) -> None:
+        self._db.flush()
+
     def commit(self) -> None:
         self._db.commit()
 

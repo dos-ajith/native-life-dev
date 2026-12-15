@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError
 from app.core.messages import OrderMessages, RatingMessages
-from app.core.timezone import naive_app_now
 from app.models.order import Order
 from app.models.rating import Rating, RatingSubject, is_low_score
 from app.models.user import User
@@ -14,11 +13,17 @@ from app.repositories.business_repository import BusinessRepository
 from app.repositories.order_repository import OrderRepository
 from app.repositories.rating_repository import RatingRepository, RatingSummary
 from app.repositories.user_repository import UserRepository
-from app.schemas.rating import RatingCreate, RatingModeration, RatingOption, RatingRead
+from app.schemas.rating import RatingCreate, RatingOption, RatingRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.rating_eligibility import RatingEligibility, RatingTarget
 
 ENTITY_TYPE = "rating"
+
+
+def target_id_of(rating: Rating) -> UUID:
+    target_id = rating.deal_id or rating.business_id or rating.user_id
+    assert target_id is not None
+    return target_id
 
 
 class RatingService:
@@ -81,30 +86,6 @@ class RatingService:
         )
         return rating
 
-    def hide_comment(self, rating_id: UUID, payload: RatingModeration, actor: User) -> Rating:
-        rating = self._locked(rating_id)
-        if rating.comment is None:
-            raise BusinessRuleError(RatingMessages.NO_COMMENT)
-        if rating.comment_hidden_at is not None:
-            raise BusinessRuleError(RatingMessages.COMMENT_ALREADY_HIDDEN)
-        rating.comment_hidden_at = naive_app_now()
-        rating.comment_hidden_by = actor.id
-        rating.comment_hidden_reason = payload.reason
-        self._db.commit()
-        self._log(actor, ActivityAction.RATING_COMMENT_HIDDEN, rating)
-        return rating
-
-    def invalidate(self, rating_id: UUID, payload: RatingModeration, actor: User) -> Rating:
-        rating = self._locked(rating_id)
-        if rating.invalidated_at is not None:
-            raise BusinessRuleError(RatingMessages.ALREADY_INVALID)
-        rating.invalidated_at = naive_app_now()
-        rating.invalidated_by = actor.id
-        rating.invalidation_reason = payload.reason
-        self._db.commit()
-        self._log(actor, ActivityAction.RATING_INVALIDATED, rating)
-        return rating
-
     def summary(self, subject: RatingSubject, target_id: UUID) -> RatingSummary:
         return self._ratings.summary(subject, target_id)
 
@@ -123,12 +104,6 @@ class RatingService:
         assert target.user_id is not None
         user = self._users.get_by_id_including_deleted(target.user_id)
         return target.user_id, f"{user.first_name} {user.last_name}".strip() if user else ""
-
-    def _locked(self, rating_id: UUID) -> Rating:
-        rating = self._ratings.get(rating_id, for_update=True)
-        if rating is None:
-            raise NotFoundError(RatingMessages.NOT_FOUND)
-        return rating
 
     def _log(
         self,

@@ -13,6 +13,7 @@ from app.models.offer import Offer
 from app.models.order import Order, OrderStatus, PaymentMethod
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
+from app.repositories.delivery_partner_repository import DeliveryPartnerRepository
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.offer_repository import OfferRepository
 from app.repositories.order_repository import OrderRepository
@@ -41,6 +42,7 @@ class InstantJobService:
         self._orders = OrderRepository(db)
         self._offer_rows = OfferRepository(db)
         self._availability = PartnerAvailabilityRepository(db)
+        self._partners = DeliveryPartnerRepository(db)
         self._offers = OfferService(db)
         self._search = InstantDeliverySearch(db)
         self._cancellation = OrderCancellation(db, registry)
@@ -56,7 +58,11 @@ class InstantJobService:
     def accept(self, request_id: UUID, actor: User) -> None:
         self._availability.lock_offering()
         request = self._requests.get(request_id, for_update=True)
-        if request is None or request.status != DeliveryRequestStatus.REQUESTED:
+        if (
+            request is None
+            or request.status != DeliveryRequestStatus.REQUESTED
+            or self._partners.get(actor.id) is None
+        ):
             self._db.rollback()
             raise ConflictError(OfferMessages.NOT_OPEN)
         if self._availability.is_on_a_job(actor.id):

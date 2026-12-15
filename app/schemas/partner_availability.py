@@ -14,6 +14,7 @@ class GoOnline(GeoPoint):
 class PartnerAvailabilityRead(BaseReadSchema):
     is_online: bool
     auto_offline_minutes: int
+    suspension_reason: str | None = None
     vehicle: DeliveryVehicleRead | None = None
     latitude: float | None = None
     longitude: float | None = None

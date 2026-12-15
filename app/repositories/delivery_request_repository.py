@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -26,6 +27,16 @@ def _partner_matched() -> ColumnElement[bool]:
         DeliveryRequest.promoter_id.is_(None),
         DeliveryRequest.route_id.is_(None),
         DeliveryRequest.escalated_at.is_(None),
+    )
+
+
+def courier_holds_promoter_cash() -> ColumnElement[bool]:
+    return and_(
+        DeliveryRequest.delivered_by_id.is_not(None),
+        DeliveryRequest.promoter_id.is_not(None),
+        DeliveryRequest.delivered_by_id != DeliveryRequest.promoter_id,
+        DeliveryRequest.cash_collected_at.is_not(None),
+        DeliveryRequest.cash_handover_id.is_(None),
     )
 
 
@@ -399,6 +410,24 @@ class DeliveryRequestRepository:
             courier_id: count
             for courier_id, count in self._db.execute(statement)
             if courier_id is not None
+        }
+
+    def promoter_cash_held_by(self, courier_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+        statement = (
+            select(
+                DeliveryRequest.delivered_by_id,
+                func.sum(DeliveryRequest.cash_collected_amount),
+            )
+            .where(
+                DeliveryRequest.delivered_by_id.in_(courier_ids),
+                courier_holds_promoter_cash(),
+            )
+            .group_by(DeliveryRequest.delivered_by_id)
+        )
+        return {
+            courier_id: total
+            for courier_id, total in self._db.execute(statement)
+            if courier_id is not None and total is not None
         }
 
     def distance_km(self, start: tuple[float, float], end: tuple[float, float]) -> float:

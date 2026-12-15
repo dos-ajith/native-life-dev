@@ -14,6 +14,7 @@ from app.models.offer import Offer, OfferKind, OfferStatus
 from app.models.user import User
 from app.repositories.offer_repository import OfferRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.escalation_service import EscalationService
 from app.services.ranking import ResponseHistory
 
 ENTITY_TYPE = "offer"
@@ -25,12 +26,24 @@ ANSWERED_STATUSES = (OfferStatus.ACCEPTED, OfferStatus.REJECTED)
 class OfferCandidate:
     user_id: UUID
     business_id: UUID | None = None
+    distance_km: float = 0.0
+
+    @property
+    def id(self) -> UUID:
+        return self.business_id or self.user_id
+
+
+def picked_first(
+    candidates: Sequence[OfferCandidate], picked_id: UUID | None
+) -> list[OfferCandidate]:
+    return sorted(candidates, key=lambda candidate: candidate.id != picked_id)
 
 
 class OfferService:
     def __init__(self, db: Session) -> None:
         self._db = db
         self._offers = OfferRepository(db)
+        self._escalations = EscalationService(db)
         self._activity_logs = ActivityLogService(db)
 
     def start(
@@ -53,9 +66,11 @@ class OfferService:
         return offer
 
     def accept(self, kind: OfferKind, subject_id: UUID, actor: User) -> Offer:
-        offer = self._answer(kind, subject_id, actor, OfferStatus.ACCEPTED)
+        offer = self._answer(kind, subject_id, actor.id, OfferStatus.ACCEPTED)
+        escalations = self._escalations.resolve_accepted(kind, subject_id)
         self._db.commit()
         self._log(actor, ActivityAction.OFFER_ACCEPTED, offer)
+        self._escalations.log_accepted(escalations, actor)
         return offer
 
     def reject(
@@ -66,10 +81,26 @@ class OfferService:
         window: timedelta,
         actor: User,
     ) -> Offer | None:
-        offer = self._answer(kind, subject_id, actor, OfferStatus.REJECTED)
+        offer = self._answer(kind, subject_id, actor.id, OfferStatus.REJECTED)
         next_offer = self._offer_next(kind, subject_id, offer.search_id, ranked_candidates, window)
         self._db.commit()
         self._log(actor, ActivityAction.OFFER_REJECTED, offer)
+        self._log_sent(next_offer, None)
+        return next_offer
+
+    def pass_on(
+        self,
+        kind: OfferKind,
+        subject_id: UUID,
+        candidate_id: UUID,
+        ranked_candidates: Sequence[OfferCandidate],
+        window: timedelta,
+        actor: User,
+    ) -> Offer | None:
+        offer = self._answer(kind, subject_id, candidate_id, OfferStatus.WITHDRAWN)
+        next_offer = self._offer_next(kind, subject_id, offer.search_id, ranked_candidates, window)
+        self._db.commit()
+        self._log(actor, ActivityAction.OFFER_WITHDRAWN, offer)
         self._log_sent(next_offer, None)
         return next_offer
 
@@ -122,9 +153,9 @@ class OfferService:
         }
 
     def _answer(
-        self, kind: OfferKind, subject_id: UUID, actor: User, status: OfferStatus
+        self, kind: OfferKind, subject_id: UUID, candidate_id: UUID, status: OfferStatus
     ) -> Offer:
-        offer = self._offers.answer(kind, subject_id, actor.id, status, naive_app_now())
+        offer = self._offers.answer(kind, subject_id, candidate_id, status, naive_app_now())
         if offer is None:
             self._db.rollback()
             raise ConflictError(OfferMessages.NOT_OPEN)

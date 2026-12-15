@@ -165,7 +165,7 @@ class DuesService:
             if owed.payee_type == PayeeType.BUSINESS and owed.business_id is not None:
                 business = self._businesses.get_by_id(owed.business_id)
                 recipient = business.owner_id if business is not None else None
-            if recipient is None or owed.total_owed <= ZERO:
+            if recipient is None or owed.payee_type == PayeeType.COURIER or owed.total_owed <= ZERO:
                 continue
             self._notifications.notify_finance(
                 recipient,

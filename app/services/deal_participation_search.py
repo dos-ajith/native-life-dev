@@ -15,7 +15,7 @@ from app.repositories.deal_repository import DealRepository
 from app.services.business_ranking_service import BusinessRankingService
 from app.services.deal_draft_return import DealDraftReturn
 from app.services.notification_service import NotificationService
-from app.services.offer_service import OfferCandidate, OfferService
+from app.services.offer_service import OfferCandidate, OfferService, picked_first
 from app.services.participation_settings_service import ParticipationSettingsService
 from app.services.publication_settings_service import PublicationSettingsService
 
@@ -46,17 +46,20 @@ class DealParticipationSearch:
             KIND, {business.owner_id for business in businesses}
         )
         return [
-            OfferCandidate(user_id=business.owner_id, business_id=business.id)
+            OfferCandidate(
+                user_id=business.owner_id,
+                business_id=business.id,
+                distance_km=business.distance_km,
+            )
             for business in self._ranking.rank(businesses, histories, max_distance_km)
         ]
 
     def window(self) -> timedelta:
         return timedelta(minutes=self._settings.current().timeout_minutes)
 
-    def start(self, deal: Deal, actor: User) -> Offer | None:
-        offer = self._offers.start(
-            KIND, deal.id, self.ranked_candidates(deal.id), self.window(), actor
-        )
+    def start(self, deal: Deal, actor: User, picked_id: UUID | None = None) -> Offer | None:
+        candidates = picked_first(self.ranked_candidates(deal.id), picked_id)
+        offer = self._offers.start(KIND, deal.id, candidates, self.window(), actor)
         self._follow_up(deal.id, offer, actor)
         return offer
 

@@ -47,15 +47,20 @@ BUSINESS_ENTITY_TYPE = "business"
 BUSINESS_NAME_METADATA_KEY = "business_name"
 DELIVERY_VEHICLE_ENTITY_TYPE = "delivery_vehicle"
 PARTNER_AVAILABILITY_ENTITY_TYPE = "partner_availability"
+PARTNER_STATEMENT_ENTITY_TYPE = "partner_statement"
 VEHICLE_NAME_METADATA_KEY = "vehicle_name"
 DEAL_ENTITY_TYPE = "deal"
 ORDER_ENTITY_TYPE = "order"
 BOOKING_ENTITY_TYPE = "booking"
+RATING_ENTITY_TYPE = "rating"
+RATING_REPORT_ENTITY_TYPE = "rating_report"
 BOOKING_REFUND_ENTITY_TYPE = "booking_refund"
 DEAL_NAME_METADATA_KEY = "deal_name"
 PLUGIN_ITEM_NAME_METADATA_KEY = "plugin_item_name"
 DELIVERY_ENTITY_TYPE = "delivery_request"
 ORDER_NUMBER_METADATA_KEY = "order_number"
+EARNINGS_METADATA_KEY = "earnings"
+DUES_METADATA_KEY = "dues"
 AMOUNT_METADATA_KEY = "amount"
 HANDOVER_OTP_METADATA_KEY = "handover_otp"
 DELIVERY_DATE_METADATA_KEY = "delivery_date"
@@ -119,6 +124,10 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DELIVERY_PARTNER_AUTO_OFFLINE: (
         NotificationMessages.DELIVERY_PARTNER_AUTO_OFFLINE
     ),
+    NotificationType.DELIVERY_PARTNER_SUSPENDED: NotificationMessages.DELIVERY_PARTNER_SUSPENDED,
+    NotificationType.DELIVERY_PARTNER_REACTIVATED: (
+        NotificationMessages.DELIVERY_PARTNER_REACTIVATED
+    ),
     NotificationType.COMMUNITY_SUBMITTED: NotificationMessages.COMMUNITY_SUBMITTED,
     NotificationType.COMMUNITY_APPROVED: NotificationMessages.COMMUNITY_APPROVED,
     NotificationType.COMMUNITY_REJECTED: NotificationMessages.COMMUNITY_REJECTED,
@@ -179,6 +188,8 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DUES_STATEMENT: NotificationMessages.DUES_STATEMENT,
     NotificationType.DUES_PAID: NotificationMessages.DUES_PAID,
     NotificationType.PAYOUT_PAID: NotificationMessages.PAYOUT_PAID,
+    NotificationType.PARTNER_STATEMENT_PAYOUT: NotificationMessages.PARTNER_STATEMENT_PAYOUT,
+    NotificationType.PARTNER_STATEMENT_TO_PAY: NotificationMessages.PARTNER_STATEMENT_TO_PAY,
     NotificationType.DEAL_REPUBLISH_APPROVED: NotificationMessages.DEAL_REPUBLISH_APPROVED,
     NotificationType.DEAL_REPUBLISH_REJECTED: NotificationMessages.DEAL_REPUBLISH_REJECTED,
     NotificationType.DEAL_CANCELLED: NotificationMessages.DEAL_CANCELLED,
@@ -187,6 +198,12 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_ORDER_CANCELLED: NotificationMessages.DEAL_ORDER_CANCELLED,
     NotificationType.DEAL_ORDER_REFUND_DUE: NotificationMessages.DEAL_ORDER_REFUND_DUE,
     NotificationType.DEAL_ORDER_PLACED: NotificationMessages.DEAL_ORDER_PLACED,
+    NotificationType.DEAL_RESUBMITTED_BY_ADMIN: NotificationMessages.DEAL_RESUBMITTED_BY_ADMIN,
+    NotificationType.RATING_REPORTED: NotificationMessages.RATING_REPORTED,
+    NotificationType.RATING_REPORT_UPHELD: NotificationMessages.RATING_REPORT_UPHELD,
+    NotificationType.RATING_REPORT_DISMISSED: NotificationMessages.RATING_REPORT_DISMISSED,
+    NotificationType.DEAL_JOINED: NotificationMessages.DEAL_JOINED,
+    NotificationType.DEAL_LEFT: NotificationMessages.DEAL_LEFT,
     NotificationType.DELIVERY_REQUESTED: NotificationMessages.DELIVERY_REQUESTED,
     NotificationType.DELIVERY_ACCEPTED: NotificationMessages.DELIVERY_ACCEPTED,
     NotificationType.ROLE_UPGRADED: NotificationMessages.ROLE_UPGRADED,
@@ -222,6 +239,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     ),
     NotificationType.DELIVERY_RUN_ACCEPTED: NotificationMessages.DELIVERY_RUN_ACCEPTED,
     NotificationType.DELIVERY_RUN_NOT_ACCEPTED: NotificationMessages.DELIVERY_RUN_NOT_ACCEPTED,
+    NotificationType.DELIVERY_RUN_ESCALATED: NotificationMessages.DELIVERY_RUN_ESCALATED,
     NotificationType.DELIVERY_ROUTE_ASSIGNED: NotificationMessages.DELIVERY_ROUTE_ASSIGNED,
     NotificationType.DELIVERY_ROUTE_UNASSIGNED: NotificationMessages.DELIVERY_ROUTE_UNASSIGNED,
     NotificationType.DELIVERY_STOP_RESCHEDULED: NotificationMessages.DELIVERY_STOP_RESCHEDULED,
@@ -424,6 +442,29 @@ class NotificationService:
             entity_type=PARTNER_AVAILABILITY_ENTITY_TYPE,
             entity_id=availability_id,
             is_enabled=lambda settings: settings.delivery_alerts,
+        )
+
+    def notify_partner_suspended(self, partner_id: UUID, admin: User, reason: str) -> None:
+        self._notify_partner_status(
+            partner_id, admin, NotificationType.DELIVERY_PARTNER_SUSPENDED, reason
+        )
+
+    def notify_partner_reactivated(self, partner_id: UUID, admin: User, reason: str) -> None:
+        self._notify_partner_status(
+            partner_id, admin, NotificationType.DELIVERY_PARTNER_REACTIVATED, reason
+        )
+
+    def _notify_partner_status(
+        self, partner_id: UUID, admin: User, type_: NotificationType, reason: str
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=partner_id,
+            actor_id=admin.id,
+            type_=type_,
+            entity_type=USER_ENTITY_TYPE,
+            entity_id=partner_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={REVIEW_NOTE_METADATA_KEY: reason},
         )
 
     def _delivery_partner_reviewers(self, native_admin_id: UUID | None) -> list[User]:
@@ -702,6 +743,48 @@ class NotificationService:
         for admin in self._escalation_recipients(native_admin_id):
             self.notify_delivery(admin.id, None, type_, request_id, order_number)
 
+    def notify_route_run_escalated(
+        self, native_admin_id: UUID | None, route_id: UUID, route_name: str
+    ) -> None:
+        for admin in self._escalation_recipients(native_admin_id):
+            self.notify_route_courier_change(
+                admin.id, None, NotificationType.DELIVERY_RUN_ESCALATED, route_id, route_name
+            )
+
+    def notify_rating_reported(self, native_admin_id: UUID | None, report_id: UUID) -> None:
+        for admin in self._escalation_recipients(native_admin_id):
+            self._create_if_enabled(
+                recipient_id=admin.id,
+                actor_id=None,
+                type_=NotificationType.RATING_REPORTED,
+                entity_type=RATING_REPORT_ENTITY_TYPE,
+                entity_id=report_id,
+                is_enabled=lambda settings: settings.system_updates,
+            )
+
+    def notify_rating_report_resolved(
+        self,
+        reporter_id: UUID,
+        actor_id: UUID,
+        rating_id: UUID,
+        *,
+        upheld: bool,
+        note: str | None,
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=reporter_id,
+            actor_id=actor_id,
+            type_=(
+                NotificationType.RATING_REPORT_UPHELD
+                if upheld
+                else NotificationType.RATING_REPORT_DISMISSED
+            ),
+            entity_type=RATING_ENTITY_TYPE,
+            entity_id=rating_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={RESPONSE_NOTE_METADATA_KEY: note} if note else None,
+        )
+
     def _escalation_recipients(self, native_admin_id: UUID | None) -> list[User]:
         admins = self._users.list_active_with_permission([], ADMIN_ROLE_SLUGS)
         village_admins = [admin for admin in admins if admin.id == native_admin_id]
@@ -921,6 +1004,23 @@ class NotificationService:
             entity_id=entity_id,
             is_enabled=lambda settings: settings.system_updates,
             metadata={AMOUNT_METADATA_KEY: amount, ORDER_NUMBER_METADATA_KEY: reference},
+        )
+
+    def notify_partner_statement(
+        self, recipient_id: UUID, type_: NotificationType, earnings: str, dues: str, amount: str
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=None,
+            type_=type_,
+            entity_type=PARTNER_STATEMENT_ENTITY_TYPE,
+            entity_id=recipient_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={
+                EARNINGS_METADATA_KEY: earnings,
+                DUES_METADATA_KEY: dues,
+                AMOUNT_METADATA_KEY: amount,
+            },
         )
 
     def notify_delivery(
@@ -1368,6 +1468,8 @@ class NotificationService:
             item_title=metadata.get(ITEM_TITLE_METADATA_KEY, ""),
             item_kind=metadata.get(ITEM_KIND_METADATA_KEY, ""),
             amount=metadata.get(AMOUNT_METADATA_KEY, ""),
+            earnings=metadata.get(EARNINGS_METADATA_KEY, ""),
+            dues=metadata.get(DUES_METADATA_KEY, ""),
             delivery_date=metadata.get(DELIVERY_DATE_METADATA_KEY, ""),
             route_name=metadata.get(ROUTE_NAME_METADATA_KEY, ""),
             stop_count=metadata.get(STOP_COUNT_METADATA_KEY, ""),

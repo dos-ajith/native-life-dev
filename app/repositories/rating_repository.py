@@ -25,6 +25,17 @@ def _target_column(subject: RatingSubject) -> InstrumentedAttribute[UUID | None]
     return Rating.user_id
 
 
+def rating_summary(count: int, average: Decimal | None) -> RatingSummary:
+    return RatingSummary(
+        count=count,
+        average=(
+            Decimal(average).quantize(AVERAGE_STEP, rounding=ROUND_HALF_UP)
+            if average is not None
+            else None
+        ),
+    )
+
+
 class RatingRepository:
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -73,11 +84,4 @@ class RatingRepository:
             Rating.invalidated_at.is_(None),
         )
         count, average = self._db.execute(stmt).one()
-        return RatingSummary(
-            count=count,
-            average=(
-                Decimal(average).quantize(AVERAGE_STEP, rounding=ROUND_HALF_UP)
-                if average is not None
-                else None
-            ),
-        )
+        return rating_summary(count, average)

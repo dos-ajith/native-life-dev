@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.messages import DealMessages
+from app.models.deal import Deal
 from app.models.deal_participant import DealParticipant
+from app.models.notification import NotificationType
 from app.models.user import User
 from app.repositories.cart_repository import CartRepository
 from app.repositories.deal_participant_repository import DealParticipantRepository
@@ -19,6 +21,8 @@ from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import DealAccessPolicy, get_deal
 from app.services.deal_availability import ensure_deal_open
 from app.services.deal_expiry_service import DealExpiryService
+from app.services.deal_order_notifier import seller_of
+from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "deal"
 
@@ -33,6 +37,7 @@ class DealParticipationService:
         self._access = DealAccessPolicy(db)
         self._expiry = DealExpiryService(db)
         self._activity_logs = ActivityLogService(db)
+        self._notifications = NotificationService(db)
 
     def join(self, deal_id: UUID, actor: User) -> DealRead:
         self._expiry.expire_overdue()
@@ -55,6 +60,7 @@ class DealParticipationService:
             entity_type=ENTITY_TYPE,
             entity_id=deal.id,
         )
+        self._notify_seller(deal, actor, NotificationType.DEAL_JOINED)
         return DealRead.from_deal(get_deal(self._deals, deal.id), actor, has_joined=True)
 
     def leave(self, deal_id: UUID, actor: User) -> None:
@@ -70,6 +76,7 @@ class DealParticipationService:
         self._activity_logs.log(
             actor=actor, action=ActivityAction.DEAL_LEFT, entity_type=ENTITY_TYPE, entity_id=deal.id
         )
+        self._notify_seller(deal, actor, NotificationType.DEAL_LEFT)
 
     def list_participants(
         self, deal_id: UUID, actor: User, params: PaginationParams
@@ -86,3 +93,8 @@ class DealParticipationService:
         self._expiry.expire_overdue()
         deals, total = self._deals.list_joined_by(actor.id, params)
         return [DealRead.from_deal(deal, actor, has_joined=True) for deal in deals], total
+
+    def _notify_seller(self, deal: Deal, actor: User, type_: NotificationType) -> None:
+        seller_id = seller_of(deal)
+        if seller_id != actor.id:
+            self._notifications.notify_deal_event(seller_id, actor, type_, deal.id, deal.name)

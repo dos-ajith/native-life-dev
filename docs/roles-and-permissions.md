@@ -119,7 +119,14 @@ keeps full access even if a new permission is added before the seeder runs.
 | `role_upgrade_request.approve` | ✓ |  |  |  |  |  |  |
 | `role_upgrade_request.reject` | ✓ |  |  |  |  |  |  |
 | `delivery_partner.review` | ✓ | ✓ |  |  |  |  |  |
+| `delivery_partner.view` | ✓ | ✓ |  |  |  |  |  |
+| `delivery_partner.suspend` | ✓ | ✓ |  |  |  |  |  |
 | `delivery_cash.mark_received` | ✓ |  |  |  |  |  |  |
+| `escalation.view` | ✓ | ✓ |  |  |  |  |  |
+| `escalation.manage` | ✓ | ✓ |  |  |  |  |  |
+| `rating_report.view` | ✓ | ✓ |  |  |  |  |  |
+| `rating_report.manage` | ✓ | ✓ |  |  |  |  |  |
+| `dashboard.view_operations` | ✓ |  |  |  |  |  |  |
 | `role_management.view` | ✓ | ✓ |  |  |  |  |  |
 | `role_management.upgrade` | ✓ | ✓ |  |  |  |  |  |
 | `role_management.downgrade` | ✓ | ✓ |  |  |  |  |  |
@@ -155,6 +162,57 @@ to one nearby business at a time, and only the owner of the business being asked
 can see, accept or decline the request. Once accepted, only that owner can list
 the deal under `/me/participating-deals` and mark the seller's stock as received.
 
+## Escalation queue
+
+A search that nobody accepts (Promoter, business or Delivery Partner) and an
+instant order a partner cancelled land in `/admin/escalations`. `escalation.view`
+lists and opens them; `escalation.manage` lists eligible candidates, retries, picks
+and closes. A Native Admin sees only escalations of the village they administer,
+Super Admin sees and acts on all of them and can filter by village, and any other
+role with the permission sees none.
+
+A retry or pick of a deal submits the creator's draft again on their behalf, with
+the checks of a normal submit. The picked candidate still has to accept.
+
+## Reported reviews
+
+The person who was rated (business owner, deal seller, Promoter or Delivery Partner)
+lists the reviews they received under `/me/received-ratings`, without the buyer's name
+or order number, and can report each one once with a reason.
+
+Reports land in `/admin/rating-reports`. `rating_report.view` lists and opens them;
+`rating_report.manage` accepts a report (hide the text, mark the review invalid, or
+both) or dismisses it, always with a note. Hidden text still counts in the average; an
+invalid review does not. A report belongs to the village of the rated business or deal,
+otherwise to the reporter's primary native place. A Native Admin sees only their
+village, Super Admin sees all, and nobody decides on a review they wrote or reported.
+
+## Delivery Partner management
+
+`/admin/delivery-partners` shows ratings, accepted and cancelled instant orders of the
+last 90 days, cash in hand and dues. `delivery_partner.view` lists and opens partners;
+`delivery_partner.suspend` suspends and reactivates them, always with a reason. A
+Native Admin sees only partners whose primary native place is their village, Super
+Admin sees all.
+
+A suspended partner is taken offline, gets no offers and cannot go online. An offer
+still waiting for their answer moves to the next partner. Work they already accepted
+can be finished. Removing the role stays with `role_management.downgrade_delivery_partner`.
+
+## Operations dashboard
+
+`GET /admin/dashboard/operations` needs `dashboard.view_operations` (Super Admin only)
+and covers every village: Delivery Partners online, open escalations, partner cash,
+deals waiting for an answer, and delivery health.
+
+- Online partners are counted under their primary native place.
+- Platform cash includes former partners who still owe it. The over-limit list has
+  current partners only, because only they can be offered work.
+- Acceptance time runs from the first offer of a search to the acceptance. It and the
+  cancellation rate cover the last 90 days; the rate is the share of accepted instant
+  orders the partner then cancelled.
+- Average ratings cover all time and leave out reviews marked invalid.
+
 ## Role management
 
 Admins change a user's role directly, without a request: list and search users,
@@ -167,8 +225,13 @@ upgrade one to a verified role, or downgrade back to Individual User. The four
   Business). Pending requests of that user are cancelled.
 - Downgrade needs `role_management.downgrade` and a written reason.
   Downgrading a Delivery Partner also needs
-  `role_management.downgrade_delivery_partner` (Super Admin only by default) and
-  takes them offline.
+  `role_management.downgrade_delivery_partner` (Super Admin only by default). It
+  takes them offline, moves a job offer they have not answered to the next partner,
+  and creates a draft payout of their earnings minus COD dues. If they owe as much
+  or more there is no payout, and they can still pay the debt online.
+- A Delivery Partner can be removed only here: the general user role editor refuses
+  it. A partner who switches to another role in the app follows the same rule about
+  active jobs, and their balance stays under payouts due.
 - A downgrade is refused while work is open: a Delivery Partner on a job, a
   Promoter with open route orders or a deal in review, a Business with active
   orders.

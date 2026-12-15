@@ -270,7 +270,11 @@ class DeliveryRequestService:
         )
 
     def search_again(
-        self, order: Order, previous: DeliveryRequest, actor: User | None
+        self,
+        order: Order,
+        previous: DeliveryRequest,
+        actor: User | None,
+        picked_id: UUID | None = None,
     ) -> DeliveryRequestRead:
         now = deal_clock_now()
         plan = DeliveryPlan(
@@ -288,7 +292,7 @@ class DeliveryRequestService:
         self._earnings.sync_order(order.id, actor)
         self.announce(request, order, actor)
         if order.status == OrderStatus.CONFIRMED:
-            self._search.start_for_order(order, actor)
+            self._search.start_for_order(order, actor, picked_id)
         return self._read(request)
 
     def _deal_promoter_id(self, order: Order) -> UUID | None:

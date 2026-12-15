@@ -73,6 +73,9 @@ class UserMessages:
     ADMIN_ROLE_CHANGE_FORBIDDEN = "Only a Super Admin can grant or remove administrative roles"
     SUPER_ADMIN_PROTECTED = "Only a Super Admin can modify a Super Admin account"
     SINGLE_ROLE_ONLY = "A user can hold only one role"
+    PARTNER_REMOVED_IN_ROLE_MANAGEMENT = (
+        "Remove a Delivery Partner from Role management, with a reason"
+    )
     NATIVE_ADMIN_ROLE_MANAGED_BY_NATIVE_PLACE = (
         "The Native Admin role can only be granted or removed through a native place"
     )
@@ -621,7 +624,18 @@ class DeliveryVehicleMessages:
     JURISDICTION_NOT_SET = "No native place is assigned to you to review Delivery Partners"
 
 
+class DeliveryPartnerMessages:
+    LIST_RETRIEVED = "Delivery Partners retrieved"
+    RETRIEVED = "Delivery Partner retrieved"
+    SUSPENDED = "Delivery Partner suspended"
+    REACTIVATED = "Delivery Partner reactivated"
+    NOT_FOUND = "Delivery Partner not found"
+    ALREADY_SUSPENDED = "This Delivery Partner is already suspended"
+    NOT_SUSPENDED = "This Delivery Partner is not suspended"
+
+
 class PartnerAvailabilityMessages:
+    SUSPENDED = "You are suspended as a Delivery Partner and cannot go online"
     RETRIEVED = "Availability retrieved"
     WENT_ONLINE = "You are online"
     WENT_OFFLINE = "You are offline"
@@ -875,6 +889,13 @@ class NotificationMessages:
         "submitted for it until you do."
     )
     DELIVERY_VEHICLE_SUBMITTED = "{actor} sent the vehicle '{vehicle_name}' for verification"
+    DELIVERY_PARTNER_SUSPENDED = (
+        "You were suspended as a Delivery Partner. Finish any delivery you already accepted; "
+        "you will get no new offers. Reason: {review_note}"
+    )
+    DELIVERY_PARTNER_REACTIVATED = (
+        "You can deliver again. Go online to receive offers. Note: {review_note}"
+    )
     DELIVERY_PARTNER_AUTO_OFFLINE = (
         "You were taken offline because your location stopped updating. "
         "Go online again to receive offers."
@@ -960,6 +981,13 @@ class NotificationMessages:
     DUES_STATEMENT = "You have {amount} in unpaid COD dues. Please pay them to the platform"
     DUES_PAID = "Your COD dues payment of {amount} was received"
     PAYOUT_PAID = "Payout {order_number} of {amount} has been sent to you"
+    PARTNER_STATEMENT_PAYOUT = (
+        "Delivery statement: earnings {earnings}, COD dues {dues}. Your next payout is {amount}"
+    )
+    PARTNER_STATEMENT_TO_PAY = (
+        "Delivery statement: earnings {earnings}, COD dues {dues}. "
+        "Please pay {amount} to the platform"
+    )
     DEAL_REPUBLISH_APPROVED = "{actor} approved your deal '{deal_name}'. It is published again."
     DEAL_REPUBLISH_REJECTED = "{actor} rejected publishing your deal '{deal_name}' again"
     DEAL_CANCELLED = "{actor} cancelled the deal '{deal_name}' you joined"
@@ -975,6 +1003,12 @@ class NotificationMessages:
         "Your online payment of {amount} will be refunded"
     )
     DEAL_ORDER_PLACED = "New order {order_number} on your deal '{deal_name}'"
+    RATING_REPORTED = "A review was reported and is waiting for your decision"
+    RATING_REPORT_UPHELD = "Your report on a review was accepted."
+    RATING_REPORT_DISMISSED = "Your report on a review was dismissed."
+    DEAL_RESUBMITTED_BY_ADMIN = "An admin submitted your deal '{deal_name}' again"
+    DEAL_JOINED = "{actor} joined your deal '{deal_name}'"
+    DEAL_LEFT = "{actor} left your deal '{deal_name}'"
     DELIVERY_REQUESTED = "New delivery request for order {order_number}"
     DELIVERY_ACCEPTED = "The delivery of your order {order_number} was accepted"
     DELIVERY_OFFERED = "New instant delivery: order {order_number}"
@@ -1059,6 +1093,7 @@ class NotificationMessages:
     DELIVERY_RUN_OFFERED = "New route run: {route_name}"
     DELIVERY_RUN_ACCEPTED = "A Delivery Partner accepted today's run of {route_name}"
     DELIVERY_RUN_NOT_ACCEPTED = "No Delivery Partner accepted today's run of {route_name}"
+    DELIVERY_RUN_ESCALATED = "No Delivery Partner accepted the run of {route_name}"
     DELIVERY_RUN_FINISHED_BY_ADMIN = (
         "An admin finished today's run of {route_name}; its cash is still to be handed over"
     )
@@ -1437,6 +1472,7 @@ class AccountRoleMessages:
     VERIFICATION_RETRIEVED = "Verification status retrieved"
     VERIFICATION_DOCUMENT_UPDATED = "Verification document uploaded. It is now under review"
     NOT_SELECTABLE = "This role cannot be selected as an account role"
+    PARTNER_JOB_ACTIVE = "Finish your active delivery or run before you change your role"
     SELECTION_UNAVAILABLE = "Account role selection is not available for this account"
     NO_ACCOUNT_ROLE = "This account has no account role"
     ROLE_ALREADY_SELECTED = (
@@ -1898,6 +1934,7 @@ class DuesMessages:
 
 class DashboardMessages:
     SUMMARY_RETRIEVED = "Dashboard summary retrieved"
+    OPERATIONS_RETRIEVED = "Dashboard operations retrieved"
 
 
 class ActivityLogMessages:
@@ -1927,6 +1964,21 @@ class OfferMessages:
     ALREADY_PENDING = "A request is already waiting for an answer"
 
 
+class EscalationMessages:
+    LIST_RETRIEVED = "Escalations retrieved"
+    RETRIEVED = "Escalation retrieved"
+    CANDIDATES_RETRIEVED = "Eligible candidates retrieved"
+    SEARCH_RESTARTED = "The search has started again"
+    STILL_UNANSWERED = "Nobody could be asked; the escalation is still waiting"
+    CLOSED = "Escalation closed"
+    NOT_FOUND = "Escalation not found"
+    ALREADY_RESOLVED = "This escalation is already resolved"
+    ALREADY_SEARCHING = "A search is already running; wait for an answer"
+    NOT_RETRYABLE = "This can no longer be retried; close the escalation with a note"
+    NOBODY_ELIGIBLE = "Nobody is eligible right now; try again later"
+    CANDIDATE_NOT_ELIGIBLE = "This candidate is no longer eligible; refresh the list"
+
+
 class RatingMessages:
     NOT_FOUND = "Rating not found"
     LIST_RETRIEVED = "Ratings retrieved"
@@ -1941,8 +1993,21 @@ class RatingMessages:
     BOOKING_NOT_RATEABLE = "Only completed bookings can be rated"
     BOOKING_ALREADY_RATED = "You have already rated this booking"
     NO_COMMENT = "This rating has no text to hide"
-    COMMENT_ALREADY_HIDDEN = "The text of this rating is already hidden"
     ALREADY_INVALID = "This rating is already marked invalid"
+
+
+class RatingReportMessages:
+    RECEIVED_RETRIEVED = "Reviews you received retrieved"
+    REPORTED = "Review reported; an admin will check it"
+    LIST_RETRIEVED = "Reported reviews retrieved"
+    RETRIEVED = "Reported review retrieved"
+    UPHELD = "Report accepted"
+    DISMISSED = "Report dismissed"
+    NOT_FOUND = "Reported review not found"
+    ALREADY_REPORTED = "You have already reported this review"
+    ALREADY_RESOLVED = "This report is already resolved"
+    OWN_REVIEW = "Another admin must decide on a review you wrote or reported"
+    ACTION_REQUIRED = "Choose to hide the text, mark the review invalid, or both"
 
 
 class PromoterLocationMessages:

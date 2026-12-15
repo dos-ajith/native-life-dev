@@ -34,7 +34,7 @@ class OrderPaymentRepository:
                 .join(Order, Order.id == OrderPayment.order_id)
                 .where(
                     Order.status == OrderStatus.AWAITING_PAYMENT,
-                    OrderPayment.status == PaymentStatus.PENDING,
+                    OrderPayment.status != PaymentStatus.PAID,
                     OrderPayment.expires_at < now,
                 )
             )

@@ -33,10 +33,6 @@ class RatingCreate(RatingScore):
     subject_type: RatingSubject
 
 
-class RatingModeration(BaseModel):
-    reason: ModerationReason
-
-
 class RatingRead(BaseModel):
     id: UUID
     subject_type: RatingSubject

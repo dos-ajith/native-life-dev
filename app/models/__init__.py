@@ -28,6 +28,7 @@ from app.models.deal_native import DealNative
 from app.models.deal_participant import DealParticipant
 from app.models.delivery_attempt import DeliveryAttempt
 from app.models.delivery_cash_handover import DeliveryCashHandover
+from app.models.delivery_partner_suspension import DeliveryPartnerSuspension
 from app.models.delivery_request import DeliveryRequest
 from app.models.delivery_route import DeliveryRoute
 from app.models.delivery_route_run import DeliveryRouteRun
@@ -75,6 +76,7 @@ from app.models.post_tag import post_tags
 from app.models.product_cart_item import ProductCartItem
 from app.models.promoter_location import PromoterLocation
 from app.models.rating import Rating
+from app.models.rating_report import RatingReport
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
 from app.models.role_document_requirement import RoleDocumentRequirement
@@ -160,11 +162,13 @@ __all__ = [
     "Plugin",
     "ProductCartItem",
     "Rating",
+    "RatingReport",
     "PluginCategoryBinding",
     "PluginInstallation",
     "PopularPlace",
     "DeliveryAttempt",
     "DeliveryCashHandover",
+    "DeliveryPartnerSuspension",
     "DeliveryRequest",
     "DeliveryRoute",
     "DeliveryRouteRun",

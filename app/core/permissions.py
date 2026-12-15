@@ -139,7 +139,15 @@ class PermissionName:
     ROLE_UPGRADE_REQUEST_REJECT = "role_upgrade_request.reject"
 
     DELIVERY_PARTNER_REVIEW = "delivery_partner.review"
+    DELIVERY_PARTNER_VIEW = "delivery_partner.view"
+    DELIVERY_PARTNER_SUSPEND = "delivery_partner.suspend"
     DELIVERY_CASH_MARK_RECEIVED = "delivery_cash.mark_received"
+
+    ESCALATION_VIEW = "escalation.view"
+    ESCALATION_MANAGE = "escalation.manage"
+
+    RATING_REPORT_VIEW = "rating_report.view"
+    RATING_REPORT_MANAGE = "rating_report.manage"
 
     ROLE_MANAGEMENT_VIEW = "role_management.view"
     ROLE_MANAGEMENT_UPGRADE = "role_management.upgrade"
@@ -160,6 +168,7 @@ class PermissionName:
     DASHBOARD_VIEW_NATIVE_PLACES = "dashboard.view_native_places"
     DASHBOARD_VIEW_APPROVALS = "dashboard.view_approvals"
     DASHBOARD_VIEW_ORDERS = "dashboard.view_orders"
+    DASHBOARD_VIEW_OPERATIONS = "dashboard.view_operations"
 
     ACTIVITY_LOG_VIEW = "activity_log.view"
 

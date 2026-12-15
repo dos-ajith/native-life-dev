@@ -18,14 +18,17 @@ from app.schemas.pagination import PaginationParams
 from app.schemas.role import RoleSummary
 from app.schemas.role_management import (
     RoleDowngradeInput,
+    RoleDowngradeRead,
     RoleManagedUserRead,
     RoleManagementListQuery,
     RoleUpgradeInput,
 )
 from app.services.activity_log_service import ActivityLogService
 from app.services.authorization_service import has_permission
+from app.services.delivery_partner_exit import DeliveryPartnerExit
 from app.services.notification_service import NotificationService
-from app.services.partner_availability_service import PartnerAvailabilityService
+from app.services.partner_statement_service import PartnerStatementService
+from app.services.payout_service import PayoutService
 from app.services.role_downgrade_guard import RoleDowngradeGuard
 from app.services.role_management_scope import (
     RoleManagementScope,
@@ -58,6 +61,9 @@ class RoleManagementService:
         self._requests = RoleUpgradeRequestRepository(db)
         self._scope = RoleManagementScope(db)
         self._guard = RoleDowngradeGuard(db)
+        self._partner_exit = DeliveryPartnerExit(db)
+        self._payouts = PayoutService(db)
+        self._statements = PartnerStatementService(db)
         self._notifications = NotificationService(db)
         self._activity_logs = ActivityLogService(db)
 
@@ -93,7 +99,7 @@ class RoleManagementService:
 
     def downgrade(
         self, user_id: UUID, payload: RoleDowngradeInput, actor: User
-    ) -> RoleManagedUserRead:
+    ) -> RoleDowngradeRead:
         user = self._target(user_id, actor)
         held = _held_role(user)
         if held is None:
@@ -105,18 +111,26 @@ class RoleManagementService:
             actor, PermissionName.ROLE_MANAGEMENT_DOWNGRADE_DELIVERY_PARTNER
         ):
             raise AuthorizationError(RoleManagementMessages.PARTNER_DOWNGRADE_FORBIDDEN)
+        if partner:
+            self._partner_exit.stage(user.id, RoleManagementMessages.OPEN_PARTNER_JOB)
         self._guard.ensure_clear(user, held.slug)
         individual = self._roles.get_by_slug(RoleSlug.INDIVIDUAL_USER)
         assert individual is not None
         role_id, role_name = held.id, held.name
         user.roles = [individual]
         self._requests.cancel_pending_for_user(user.id)
+        payout = self._payouts.stage_partner_final(user.id, actor) if partner else None
         self._users.save(user)
-        if partner:
-            PartnerAvailabilityService(self._db).go_offline(user)
         self._log(actor, ActivityAction.ROLE_REMOVED, user, role_id, role_name, payload.reason)
+        final_payout = self._payouts.announce_created(payout, actor) if payout else None
         self._notifications.notify_role_downgraded(user.id, actor, role_name, payload.reason)
-        return self._read(user, self._village_of(user), actor)
+        if partner:
+            self._partner_exit.finish(user.id, actor)
+        return RoleDowngradeRead(
+            **self._read(user, self._village_of(user), actor).model_dump(),
+            final_payout=final_payout,
+            amount_owed=self._statements.statement(user).amount_to_pay if partner else None,
+        )
 
     def _target(self, user_id: UUID, actor: User) -> User:
         user = self._users.get_by_id(user_id)

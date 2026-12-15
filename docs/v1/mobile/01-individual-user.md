@@ -359,3 +359,14 @@ Base `/api/v1`. A deal's creator chooses how buyers order: `individual` (default
 |---|---|---|
 | 422 | `This deal is sold together. Order every item in the same quantity` | ordering or checking out with an item missing or with different quantities |
 | 422 | `'<item name>' needs a deal_price because this deal is sold together` | submitting an `all_together` deal with an unpriced item |
+
+## Deal joined and left notifications
+
+Base `/api/v1`. The seller is now told when someone joins or leaves their deal. The seller is the business owner on a business deal, otherwise the deal's creator. Endpoints and their responses are unchanged.
+
+| Notification type | Message | Sent when | Opens |
+|---|---|---|---|
+| `deal_joined` | `<name> joined your deal '<deal>'` | `POST /deals/{deal_id}/join` succeeds | the deal (`entity_type` `deal`, `entity_id` is the deal) |
+| `deal_left` | `<name> left your deal '<deal>'` | `DELETE /deals/{deal_id}/join` succeeds | the deal |
+
+They arrive like every other notification and follow the seller's `system_updates` setting. A participant list is at `GET /deals/{deal_id}/participants`.

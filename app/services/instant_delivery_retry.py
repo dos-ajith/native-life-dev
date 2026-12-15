@@ -1,4 +1,5 @@
 from datetime import datetime, time
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -35,16 +36,13 @@ class InstantDeliveryRetry:
             order = self._orders.get(waiting.order_id)
             if order is None or not self._is_new_to(waiting, order, partner):
                 continue
-            if self._restart(waiting):
+            if self.restart(waiting, None):
                 restarted += 1
         return restarted
 
-    def _is_new_to(self, waiting: DeliveryRequest, order: Order, partner: User) -> bool:
-        if self._offers.was_offered(KIND, waiting.id, partner.id):
-            return False
-        return self._search.can_offer_to(order, partner.id)
-
-    def _restart(self, waiting: DeliveryRequest) -> bool:
+    def restart(
+        self, waiting: DeliveryRequest, actor: User | None, picked_id: UUID | None = None
+    ) -> bool:
         order = self._orders.get(waiting.order_id, for_update=True)
         latest = self._requests.latest_for_order(waiting.order_id)
         if (
@@ -57,5 +55,10 @@ class InstantDeliveryRetry:
         ):
             self._db.rollback()
             return False
-        self._deliveries.search_again(order, waiting, None)
+        self._deliveries.search_again(order, waiting, actor, picked_id)
         return True
+
+    def _is_new_to(self, waiting: DeliveryRequest, order: Order, partner: User) -> bool:
+        if self._offers.was_offered(KIND, waiting.id, partner.id):
+            return False
+        return self._search.can_offer_to(order, partner.id)

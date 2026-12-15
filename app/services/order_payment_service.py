@@ -113,10 +113,25 @@ class OrderPaymentService:
             self._db.rollback()
             raise
 
-    def expire_overdue_holds(self) -> None:
+    def expire_overdue_holds(self) -> int:
         cutoff = to_naive_app_time(app_now()) - EXPIRY_GRACE
-        for payment in self._payments.list_overdue_holds(cutoff):
-            self._settle(payment, self._remote_status(payment), None, None)
+        return sum(
+            self._close_overdue_hold(payment)
+            for payment in self._payments.list_overdue_holds(cutoff)
+        )
+
+    def _close_overdue_hold(self, payment: OrderPayment) -> bool:
+        order_id = payment.order_id
+        try:
+            if payment.status == PaymentStatus.PENDING:
+                settled = self._settle(payment, self._remote_status(payment), None, None)
+                return settled.status != PaymentStatus.PENDING
+            self._lifecycle.discard(order_id, OrderMessages.PAYMENT_NOT_COMPLETED)
+            return True
+        except AppError:
+            self._db.rollback()
+            logger.exception("Could not close the unpaid hold of order %s", order_id)
+            return False
 
     def _remote_status(self, payment: OrderPayment) -> str:
         if self._gateway is None:

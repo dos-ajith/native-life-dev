@@ -14658,6 +14658,87 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "Reviews I Received",
+              "item": [
+                {
+                  "name": "List reviews I received",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/received-ratings?subject_type=business&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "received-ratings"
+                      ],
+                      "query": [
+                        {
+                          "key": "subject_type",
+                          "value": "business"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Report a review",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Abusive language\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/me/received-ratings/:rating_id/report",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "received-ratings",
+                        ":rating_id",
+                        "report"
+                      ],
+                      "variable": [
+                        {
+                          "key": "rating_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
             }
           ]
         },
@@ -17612,6 +17693,30 @@
                   }
                 },
                 {
+                  "name": "Get my payout",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/payouts/{{payout_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "payouts",
+                        "{{payout_id}}"
+                      ]
+                    },
+                    "description": "One of my payouts with the earnings it covers."
+                  }
+                },
+                {
                   "name": "List business payouts",
                   "request": {
                     "method": "GET",
@@ -18651,7 +18756,7 @@
                         "downgrade"
                       ]
                     },
-                    "description": "Needs `role_management.downgrade` (Delivery Partner also needs `role_management.downgrade_delivery_partner`). Returns the user to Individual User and notifies them. Blocked while work is open.\n\n**Body (JSON)**\n- `reason` (string, required, 3 to 500 characters)",
+                    "description": "Needs `role_management.downgrade` (Delivery Partner also needs `role_management.downgrade_delivery_partner`). Returns the user to Individual User and notifies them. Blocked while work is open. For a Delivery Partner it also creates a draft payout of earnings minus COD dues (`final_payout`, `null` when nothing is due) and returns what they still owe (`amount_owed`).\n\n**Body (JSON)**\n- `reason` (string, required, 3 to 500 characters)",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"reason\": \"Left the area\"\n}"
@@ -20462,6 +20567,164 @@
               ]
             },
             {
+              "name": "Delivery Partners",
+              "item": [
+                {
+                  "name": "List Delivery Partners",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-partners?search=&suspended=false&online=true&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-partners"
+                      ],
+                      "query": [
+                        {
+                          "key": "search",
+                          "value": ""
+                        },
+                        {
+                          "key": "suspended",
+                          "value": "false"
+                        },
+                        {
+                          "key": "online",
+                          "value": "true"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get Delivery Partner",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-partners/:partner_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-partners",
+                        ":partner_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "partner_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Suspend Delivery Partner",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Repeated complaints from buyers\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-partners/:partner_id/suspend",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-partners",
+                        ":partner_id",
+                        "suspend"
+                      ],
+                      "variable": [
+                        {
+                          "key": "partner_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Reactivate Delivery Partner",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Issue settled\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/delivery-partners/:partner_id/reactivate",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "delivery-partners",
+                        ":partner_id",
+                        "reactivate"
+                      ],
+                      "variable": [
+                        {
+                          "key": "partner_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
               "name": "Route Runs Awaiting Cash",
               "item": [
                 {
@@ -20583,6 +20846,380 @@
                         "admin",
                         "delivery-cash",
                         "handovers"
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Escalations",
+              "item": [
+                {
+                  "name": "List escalations",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/escalations?status=open&kind=instant_delivery&village_id=&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "escalations"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "open"
+                        },
+                        {
+                          "key": "kind",
+                          "value": "instant_delivery"
+                        },
+                        {
+                          "key": "village_id",
+                          "value": ""
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get escalation",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/escalations/:escalation_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "escalations",
+                        ":escalation_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "escalation_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "List eligible candidates",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/escalations/:escalation_id/candidates",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "escalations",
+                        ":escalation_id",
+                        "candidates"
+                      ],
+                      "variable": [
+                        {
+                          "key": "escalation_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Retry the search",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/escalations/:escalation_id/retry",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "escalations",
+                        ":escalation_id",
+                        "retry"
+                      ],
+                      "variable": [
+                        {
+                          "key": "escalation_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Pick a candidate",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"candidate_id\": \"\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/escalations/:escalation_id/pick",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "escalations",
+                        ":escalation_id",
+                        "pick"
+                      ],
+                      "variable": [
+                        {
+                          "key": "escalation_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Close with a note",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"note\": \"Called the buyer, they will collect it\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/escalations/:escalation_id/close",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "escalations",
+                        ":escalation_id",
+                        "close"
+                      ],
+                      "variable": [
+                        {
+                          "key": "escalation_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Reported Reviews",
+              "item": [
+                {
+                  "name": "List reported reviews",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/rating-reports?status=open&subject_type=business&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "rating-reports"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "open"
+                        },
+                        {
+                          "key": "subject_type",
+                          "value": "business"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get reported review",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/rating-reports/:report_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "rating-reports",
+                        ":report_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "report_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Accept report (hide text / mark invalid)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"hide_comment\": true,\n  \"invalidate\": false,\n  \"note\": \"Abusive text\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/rating-reports/:report_id/uphold",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "rating-reports",
+                        ":report_id",
+                        "uphold"
+                      ],
+                      "variable": [
+                        {
+                          "key": "report_id",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Dismiss report",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"note\": \"This is a fair review\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/rating-reports/:report_id/dismiss",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "rating-reports",
+                        ":report_id",
+                        "dismiss"
+                      ],
+                      "variable": [
+                        {
+                          "key": "report_id",
+                          "value": ""
+                        }
                       ]
                     }
                   },
@@ -22565,6 +23202,35 @@
                       ]
                     },
                     "description": "Stat cards (users, active businesses, native places with this/last month and % change; pending approvals), orders overview and monthly trends for the last `months` (1-24) calendar months. Needs at least one `dashboard.view_*` permission; sections the caller lacks permission for are `null` (users, businesses, native_places, approvals, orders)."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Operations",
+              "item": [
+                {
+                  "name": "Dashboard operations",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/dashboard/operations",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "dashboard",
+                        "operations"
+                      ]
+                    },
+                    "description": "Live numbers across all villages: Delivery Partners online by village, open escalations (count per kind, oldest five), partner cash and partners over the limit, deals waiting for a business or a Promoter, acceptance time and partner cancellation rate over the last 90 days, and average ratings. Needs `dashboard.view_operations` (Super Admin)."
                   }
                 }
               ]

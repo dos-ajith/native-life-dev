@@ -122,6 +122,19 @@ class PayoutService:
     def create(self, payload: PayoutCreate, actor: User) -> PayoutRead:
         payout = self._create_draft(payload, actor)
         self._payouts.commit()
+        return self.announce_created(payout, actor)
+
+    def stage_partner_final(self, partner_id: UUID, actor: User) -> Payout | None:
+        return self._stage_draft(
+            PayoutCreate(
+                payee_type=PayeeType.COURIER,
+                user_id=partner_id,
+                currency=get_settings().default_currency,
+            ),
+            actor,
+        )
+
+    def announce_created(self, payout: Payout, actor: User) -> PayoutRead:
         self._log(actor, ActivityAction.PAYOUT_CREATED, payout)
         return self._read(payout)
 
@@ -130,7 +143,7 @@ class PayoutService:
         for due in self.due(
             PayoutDueQuery(period_end=payload.period_end, payee_type=payload.payee_type)
         ):
-            if due.payout_amount <= ZERO:
+            if not _is_payable(due.payout_amount, due.dues_owed):
                 continue
             request = PayoutCreate(
                 payee_type=due.payee_type,
@@ -248,7 +261,18 @@ class PayoutService:
         return self._page([Payout.business_id == business.id], params)
 
     def get(self, payout_id: UUID) -> PayoutDetailRead:
+        return self._detail(self._payouts.get(payout_id))
+
+    def get_mine(self, payout_id: UUID, actor: User) -> PayoutDetailRead:
         payout = self._payouts.get(payout_id)
+        is_mine = (
+            payout is not None
+            and payout.user_id == actor.id
+            and payout.payee_type != PayeeType.BUSINESS
+        )
+        return self._detail(payout if is_mine else None)
+
+    def _detail(self, payout: Payout | None) -> PayoutDetailRead:
         if payout is None:
             raise NotFoundError(PayoutMessages.NOT_FOUND)
         account = self._account_for(payout)
@@ -295,6 +319,13 @@ class PayoutService:
         return buffer.getvalue()
 
     def _create_draft(self, payload: PayoutCreate, actor: User) -> Payout:
+        payout = self._stage_draft(payload, actor)
+        if payout is None:
+            self._payouts.rollback()
+            raise BusinessRuleError(PayoutMessages.NOTHING_DUE)
+        return payout
+
+    def _stage_draft(self, payload: PayoutCreate, actor: User) -> Payout | None:
         period_end, before = _cutoff(payload.period_end)
         payee = payee_filter(
             payload.payee_type, payload.user_id, payload.business_id, payload.currency
@@ -303,9 +334,8 @@ class PayoutService:
         owed = self._earnings.dues_owed(payee, lock=True, unlinked=True)
         earnings_amount = sum((row.net_amount for row in payable), ZERO)
         dues = sum((row.dues_amount for row in owed), ZERO)
-        if earnings_amount - dues <= ZERO:
-            self._payouts.rollback()
-            raise BusinessRuleError(PayoutMessages.NOTHING_DUE)
+        if not _is_payable(earnings_amount - dues, dues):
+            return None
         payout = self._payouts.add(
             Payout(
                 payout_number=self._payouts.next_number(),
@@ -323,13 +353,16 @@ class PayoutService:
         )
         for row in (*payable, *owed):
             row.payout_id = payout.id
+        self._payouts.flush()
+        if payout.payout_amount == ZERO:
+            self._finalize(payout, None, None, actor.id, None)
         return payout
 
     def _finalize(
         self,
         payout: Payout,
-        method: PayoutMethod,
-        reference: str,
+        method: PayoutMethod | None,
+        reference: str | None,
         paid_by: UUID | None,
         paid_at: datetime | None,
     ) -> None:
@@ -456,6 +489,10 @@ class PayoutService:
                 "status": payout.status.value,
             },
         )
+
+
+def _is_payable(net: Decimal, dues: Decimal) -> bool:
+    return net > ZERO or (net == ZERO and dues > ZERO)
 
 
 def _release_row(row: Earning) -> None:

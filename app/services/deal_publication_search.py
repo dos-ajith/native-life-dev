@@ -11,7 +11,7 @@ from app.repositories.deal_repository import DealRepository
 from app.repositories.promoter_location_repository import PromoterLocationRepository
 from app.services.deal_draft_return import DealDraftReturn
 from app.services.notification_service import NotificationService
-from app.services.offer_service import OfferCandidate, OfferService
+from app.services.offer_service import OfferCandidate, OfferService, picked_first
 from app.services.promoter_ranking_service import PromoterRankingService
 from app.services.publication_settings_service import PublicationSettingsService
 
@@ -34,15 +34,16 @@ class DealPublicationSearch:
         )
         histories = self._offers.response_histories(KIND, distances.keys())
         ranked = self._ranking.rank(distances, histories)
-        return [OfferCandidate(candidate.id) for candidate in ranked]
+        return [
+            OfferCandidate(candidate.id, distance_km=candidate.distance_km) for candidate in ranked
+        ]
 
     def window(self) -> timedelta:
         return self._settings.timeout()
 
-    def start(self, deal: Deal, actor: User) -> Offer | None:
-        offer = self._offers.start(
-            KIND, deal.id, self.ranked_candidates(deal.id), self.window(), actor
-        )
+    def start(self, deal: Deal, actor: User, picked_id: UUID | None = None) -> Offer | None:
+        candidates = picked_first(self.ranked_candidates(deal.id), picked_id)
+        offer = self._offers.start(KIND, deal.id, candidates, self.window(), actor)
         self._follow_up(deal.id, offer, actor)
         return offer
 

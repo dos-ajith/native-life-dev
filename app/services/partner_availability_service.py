@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.activity_actions import ActivityAction
 from app.core.config import Settings, get_settings
-from app.core.exceptions import BusinessRuleError, ConflictError
+from app.core.exceptions import AuthorizationError, BusinessRuleError, ConflictError
 from app.core.messages import (
     DeliveryVehicleMessages,
     LiveLocationMessages,
@@ -15,6 +15,9 @@ from app.core.timezone import app_now, naive_app_now
 from app.models.delivery_vehicle import VehicleVerificationStatus
 from app.models.partner_availability import PartnerAvailability
 from app.models.user import User
+from app.repositories.delivery_partner_suspension_repository import (
+    DeliveryPartnerSuspensionRepository,
+)
 from app.repositories.partner_availability_repository import PartnerAvailabilityRepository
 from app.schemas.delivery_route import LocationUpdate
 from app.schemas.partner_availability import GoOnline, PartnerAvailabilityRead
@@ -32,6 +35,7 @@ class PartnerAvailabilityService:
         self._db = db
         self._settings = settings or get_settings()
         self._availability = PartnerAvailabilityRepository(db)
+        self._suspensions = DeliveryPartnerSuspensionRepository(db)
         self._partner_settings = DeliveryPartnerSettingsService(db)
         self._vehicles = DeliveryVehicleService(db)
         self._notifications = NotificationService(db)
@@ -41,10 +45,17 @@ class PartnerAvailabilityService:
         minutes = self._partner_settings.current().auto_offline_minutes
         row = self._availability.get_by_user(actor.id)
         if row is None or not self._is_online(row):
-            return PartnerAvailabilityRead(is_online=False, auto_offline_minutes=minutes)
+            suspension = self._suspensions.get_active(actor.id)
+            return PartnerAvailabilityRead(
+                is_online=False,
+                auto_offline_minutes=minutes,
+                suspension_reason=suspension.reason if suspension is not None else None,
+            )
         return PartnerAvailabilityRead.of(row, minutes)
 
     def go_online(self, payload: GoOnline, actor: User) -> PartnerAvailabilityRead:
+        if self._suspensions.get_active(actor.id) is not None:
+            raise AuthorizationError(PartnerAvailabilityMessages.SUSPENDED)
         vehicle = self._vehicles.get_owned(payload.vehicle_id, actor)
         if vehicle.verification_status != VehicleVerificationStatus.VERIFIED:
             raise BusinessRuleError(PartnerAvailabilityMessages.VEHICLE_NOT_VERIFIED)

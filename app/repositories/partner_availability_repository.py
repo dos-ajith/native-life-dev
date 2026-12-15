@@ -1,9 +1,10 @@
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.core.permissions import RoleSlug
 from app.models.delivery_request import DeliveryRequest, DeliveryRequestStatus
@@ -16,6 +17,7 @@ from app.models.role import Role
 from app.models.user import User, UserStatus
 from app.models.user_has_role import UserRoleAssignment
 from app.models.user_native_place import UserNativePlace
+from app.repositories.delivery_partner_suspension_repository import is_suspended
 from app.repositories.spatial import METERS_PER_KM, as_geography, point_from_coordinates
 
 OFFERING_LOCK = "delivery_partner_offering"
@@ -26,6 +28,12 @@ def _online(stale_before: datetime) -> ColumnElement[bool]:
         PartnerAvailability.is_online,
         PartnerAvailability.location_updated_at >= stale_before,
     )
+
+
+def has_online_partner(
+    user_id: InstrumentedAttribute[UUID], stale_before: datetime
+) -> ColumnElement[bool]:
+    return exists().where(PartnerAvailability.user_id == user_id, _online(stale_before))
 
 
 def _on_a_job() -> ColumnElement[bool]:
@@ -139,6 +147,7 @@ class PartnerAvailabilityRepository:
             .where(
                 _online(stale_before),
                 ~_on_a_job(),
+                ~is_suspended(PartnerAvailability.user_id),
                 ~_has_a_pending_delivery_offer(),
                 Role.slug == RoleSlug.DELIVERY_PARTNER,
                 UserRoleAssignment.verified_at.is_not(None),
@@ -163,6 +172,28 @@ class PartnerAvailabilityRepository:
             self._db.scalar(
                 select(
                     exists().where(PartnerAvailability.user_id == user_id, _on_a_job())
+                )
+            )
+        )
+
+    def take_offline(self, user_id: UUID) -> None:
+        self._db.execute(
+            update(PartnerAvailability)
+            .where(PartnerAvailability.user_id == user_id, PartnerAvailability.is_online)
+            .values(is_online=False)
+        )
+
+    def online_user_ids(self, user_ids: Collection[UUID], stale_before: datetime) -> set[UUID]:
+        return self._user_ids(user_ids, _online(stale_before))
+
+    def user_ids_on_a_job(self, user_ids: Collection[UUID]) -> set[UUID]:
+        return self._user_ids(user_ids, _on_a_job())
+
+    def _user_ids(self, user_ids: Collection[UUID], condition: ColumnElement[bool]) -> set[UUID]:
+        return set(
+            self._db.scalars(
+                select(PartnerAvailability.user_id).where(
+                    PartnerAvailability.user_id.in_(user_ids), condition
                 )
             )
         )

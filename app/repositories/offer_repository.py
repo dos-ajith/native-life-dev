@@ -46,6 +46,14 @@ class OfferRepository:
             )
         )
 
+    def last_statuses(self, kind: OfferKind, subject_id: UUID) -> dict[UUID, OfferStatus]:
+        rows = self._db.execute(
+            select(Offer.candidate_id, Offer.business_id, Offer.status)
+            .where(Offer.kind == kind, Offer.subject_id == subject_id)
+            .order_by(Offer.offered_at)
+        )
+        return {business_id or candidate_id: status for candidate_id, business_id, status in rows}
+
     def list_pending_for_candidate(
         self, kind: OfferKind, candidate_id: UUID, now: datetime
     ) -> list[Offer]:

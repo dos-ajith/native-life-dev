@@ -4,9 +4,9 @@ Last updated: 2026-12-15
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Current step:** 6, Native Admin. **Done:** 46 of 53 tasks. Steps 1 to 4 are complete; step 5 has no tasks.
+**Current step:** none; all role steps are complete (step 5 has no tasks). **Done:** 53 of 53 tasks.
 
-**Next:** NA-1, escalation queue.
+**Next:** REL-1, Sign in with Apple (release blocker).
 
 ## By role
 
@@ -17,8 +17,8 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 | 3 | Delivery Partner | 19 | 19 | Done |
 | 4 | Business / Service Provider | 10 | 10 | Done |
 | 5 | Club / Community | 0 | — | No changes |
-| 6 | Native Admin | 3 | 0 | Not started |
-| 7 | Super Admin | 4 | 0 | Not started |
+| 6 | Native Admin | 3 | 3 | Done |
+| 7 | Super Admin | 4 | 4 | Done |
 
 ## Step 1: [Individual User](01-individual-user/tasks.md)
 
@@ -90,22 +90,22 @@ Status values: Not started, In progress, Blocked, Done. Task status is recorded 
 
 | Task | Title | Status |
 |---|---|---|
-| NA-1 | Escalation queue | Not started |
-| NA-2 | Reported reviews | Not started |
-| NA-3 | Delivery Partner management | Not started |
+| NA-1 | Escalation queue | Done |
+| NA-2 | Reported reviews | Done |
+| NA-3 | Delivery Partner management | Done |
 
 ## Step 7: [Super Admin](07-super-admin/tasks.md)
 
 | Task | Title | Status |
 |---|---|---|
-| SA-1 | Escalations across all villages | Not started |
-| SA-2 | Dashboard statistics | Not started |
-| SA-3 | Delivery Partner role removal | Not started |
-| SA-4 | Delivery Partner payouts and statements | Not started |
+| SA-1 | Escalations across all villages | Done |
+| SA-2 | Dashboard statistics | Done |
+| SA-3 | Delivery Partner role removal | Done |
+| SA-4 | Delivery Partner payouts and statements | Done |
 
 ## Release blockers
 
-Not part of a role step or the 52 role tasks above.
+Not part of a role step or the 53 role tasks above.
 
 | Task | Title | Status |
 |---|---|---|
@@ -140,6 +140,8 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 - BIZ-7 needs migration `a3e9c5b1d8f2` on each server. From this release a deal without a business cannot go live unless an active, verified, located Product business is within `publication_max_distance_km`. Deals already with a Promoter when it is released can still be published without one.
 - BIZ-8 needs migration `c4f8a2e6d9b1` on each server. No seed change. Sellers can no longer mark self pickup orders delivered by hand, so the app's collection OTP screens must go out with this release.
 - BIZ-9 needs migration `e5a9c3d7f2b8` on each server. No seed change. `participation_commission_percent` starts at 0, so a Super Admin must set it for businesses to earn. Open orders are linked to their hosting business by the migration and keep a 0 commission.
+- NA-1 needs migration `c3f8a5d1e7b2` and `python -m scripts.seed` (new permissions `escalation.view` and `escalation.manage`) on each server.
+- SA-4 needs migration `a7d3f1b9c5e2` on each server before the next payout day; without it the statement job fails. No seed change.
 - The "Proposed Changes v2" Whimsical file lacks the later route changes; v1 is the current reference.
 
 ## Log
@@ -207,3 +209,11 @@ REL-1: Apple requires it because the app offers Google sign-in. Follow how Googl
 | 2026-12-15 | BIZ-8 done: Q59 to Q62 answered. Every self pickup order is completed with a 6-digit collection OTP held by the buyer or representative (5 tries, renewable). The owner of a participating business lists the deal's orders under `/me/participating-deals/{deal_id}/orders` and enters the pickup code and the collection OTP; confirming and cancelling stay with the seller. A failed instant order stays open: once returned, it is collected with the OTP, or cancelled by the buyer or seller with the delivery fee kept; the seller's COD dues then include that fee. Migration `c4f8a2e6d9b1` applied to the local database and checked against `schema.dbml`. 11 new tests pass; related tests show no new failures; the full suite was not run. Run through the flow tester in a browser. |
 | 2026-12-15 | BIZ-9 done: Q63 and Q64 answered. A business that hosts a deal earns `participation_commission_percent` of the items total on each order, fixed at checkout and taken from the seller (new beneficiary `participating_business`, paid with the business's own payouts). When the hosting business enters the collection OTP of a cash order it owes the full cash, less its commission, and the seller is paid through payouts. Also fixed, for Delivery Partners too: a payout that netted dues left the earning on the same entry unsettled, and left it out when it became available after the cut-off. Migration `e5a9c3d7f2b8` applied to the local database and checked against `schema.dbml`. 11 new tests pass; run through the flow tester in a browser. Related tests: 12 remaining failures and 6 files that cannot be imported come from old tests, none from this change; the full suite was not run. |
 | 2026-12-15 | BIZ-10 done: `GET /explore/businesses/{business_id}` and `GET /businesses/{business_id}` return `rating` (`average`, `count`) from valid order and booking ratings. Participation ranking already used the average since BIZ-5; a test now covers it. Review text is not shown and a hosting business cannot be rated on the deals it hosts (Q65 and Q66, open, not blocking). No migration. 4 new tests pass; run through the flow tester in a browser. Related tests: 73 passed; 2 failures and 3 files that cannot be imported come from old tests that use removed code; the full suite was not run. |
+| 2026-12-15 | NA-1 done: Q67 to Q69 answered. `/admin/escalations` lists the admin's village (Super Admin: all), shows eligible candidates, retries, picks who is asked first, and closes with a note, for deal publication, deal participation, instant orders and route runs. Retrying a deal resubmits the creator's draft and notifies them. Route runs nobody accepted are now escalated too. Repeat failures return to the same open escalation and any acceptance resolves it; a partner cancellation can only be closed. Nine integration tests; the full suite has the same failures with and without the change; run through the flow tester (route runs and picking a business are covered by tests only). Migration `c3f8a5d1e7b2` and the seed applied to the local database and checked against `schema.dbml`. |
+| 2026-12-15 | NA-2 done: Q70 and Q71 answered; Q72 (which village handles a report) uses a default the user has not confirmed. The rated person lists reviews they received (`GET /me/received-ratings`, no buyer name or order number) and reports each once with a reason. `/admin/rating-reports` lists the admin's village (Super Admin: all); an admin accepts a report (hide the text, mark invalid, or both) or dismisses it, always with a note, never for a review they wrote or reported. Hidden text still counts, an invalid review does not. Eight integration tests; the full suite has the same failures with and without the change; run through the flow tester in a browser. Migration `e8b4d2a6f9c1` and the seed applied to the local database and checked against `schema.dbml`. |
+| 2026-12-15 | NA-3 done: Q73 answered (a suspended partner finishes accepted work, no new work). `/admin/delivery-partners` lists partners whose primary native place is the admin's village (Super Admin: all) with rating, accepted and cancelled instant orders of the last 90 days and cash in hand; the detail adds the statement, vehicles and suspension history. Suspend and reactivate need a reason. Suspending takes the partner offline, refuses going online (403) and moves an unanswered offer to the next partner. New permissions `delivery_partner.view` and `.suspend`. Six integration tests; the full suite has the same failures with and without the change; run through the flow tester in a browser (finishing an accepted job and route run offers are covered by tests only). Migration `f2c6a9e4b7d3` and the seed applied to the local database and checked against `schema.dbml`. |
+| 2026-12-15 | SA-1 done: a Super Admin already saw and acted on every village's escalations since NA-1; `GET /admin/escalations` now also filters by `village_id` (a Native Admin asking for another village gets an empty list). One new integration test covers a Super Admin picking, retrying and closing across two villages; the full suite has the same failures as before the change. Run through the flow tester in a browser. No migration, seed or mobile change. |
+| 2026-12-15 | SA-2 done: `GET /admin/dashboard/operations` shows Delivery Partners online by village, open escalations (per kind, oldest five), partner cash outstanding and partners over the limit, deals waiting for a business or a Promoter, acceptance time and partner cancellation rate of the last 90 days, and average ratings. New permission `dashboard.view_operations`, Super Admin only; run `python -m scripts.seed` on each server to add it (run on the local database). How each number is counted uses defaults the user has not confirmed (Q74). Six integration tests; the full suite has the same failures as before the change. Run through the flow tester in a browser. No migration or mobile change. |
+| 2026-12-15 | SA-3 done: Q75 answered. Removing a Delivery Partner (the existing role downgrade, Super Admin only) now also creates a draft payout of earnings minus COD dues and returns `final_payout` and `amount_owed`; when they owe as much or more there is no payout and they pay online. A job offer they have not answered moves to the next partner, and an offer cannot be accepted once the role is gone. A partner who switches role in the app follows the same active-job rule, and the general user role editor refuses to remove the role. Seven integration tests; the full suite has the same failures as before the change. Run through the flow tester in a browser. No migration or seed change. |
+| 2026-12-15 | SA-4 done: Q76 answered. On payout day every Delivery Partner with a balance, former partners included, gets one statement with earnings, COD dues and the net result instead of the dues-only notice. Equal earnings and dues are now settled as a paid payout of 0, for every payee type. `GET /me/payouts/{payout_id}` shows one of my payouts with its jobs. Five integration tests; the full suite has the same failures as before the change. Run through the flow tester in a browser. Migration `a7d3f1b9c5e2` applied to the local database and checked against `schema.dbml`. No seed change. All 53 role tasks are done. |
+| 2026-12-15 | Two cleanups added to the scheduler (outside the role steps): unpaid online orders past their payment deadline are settled every minute, and unanswered delivery requests expire every hour. Both ran only when someone used a related screen before. An unpaid order whose stock could not be given back is now retried, and one failing order no longer blocks the others. No migration, seed or mobile change; the cron line stays the same. |

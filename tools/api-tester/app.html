@@ -1215,6 +1215,57 @@ function representedOrdersScreen() {
   select('');
 }
 
+const RECEIVED_RATING_CHIPS = [
+  { id: '', label: 'All' },
+  { id: 'business', label: 'Business' },
+  { id: 'deal', label: 'Deal' },
+  { id: 'promoter', label: 'Promoter' },
+  { id: 'delivery_partner', label: 'Delivery Partner' },
+];
+
+function ratingReportText(report) {
+  if (report.status === 'open') return `Reported: ${report.reason}. Waiting for an admin.`;
+  return `Report ${report.outcome === 'upheld' ? 'accepted' : 'dismissed'}: ${report.resolution_note}`;
+}
+
+function receivedRatingCard(rating, reload) {
+  const reason = h('input', { type: 'text', placeholder: 'Why are you reporting this review?' });
+  const message = h('div', { className: 'err' });
+  const report = h('button', {
+    type: 'button',
+    textContent: 'Report',
+    onclick: async () => {
+      const res = await api('POST', `/me/received-ratings/${rating.id}/report`, { json: { reason: reason.value } });
+      if (res.ok) reload();
+      else message.textContent = errorText(res);
+    },
+  });
+  return h('div', { className: 'card stack' },
+    h('strong', { textContent: `${stars(rating.score)} · ${RATING_SUBJECT_LABELS[rating.subject_type]} · ${rating.target_name}` }),
+    h('div', { className: 'meta', textContent: formatDate(rating.created_at) }),
+    rating.comment ? h('div', { textContent: rating.comment }) : '',
+    rating.comment_hidden ? h('div', { className: 'hint', textContent: 'Text hidden by a moderator.' }) : '',
+    rating.invalid ? h('div', { className: 'hint', textContent: 'Marked invalid; not counted.' }) : '',
+    rating.report ? h('div', { className: 'hint', textContent: ratingReportText(rating.report) }) : '',
+    rating.report || rating.invalid ? '' : h('div', { className: 'row wrap' }, reason, report),
+    message);
+}
+
+function receivedRatingsScreen() {
+  const list = h('div', {});
+  const state = { subject: '' };
+  const load = () => {
+    list.replaceChildren();
+    pagedList(list, withQuery('/me/received-ratings', { subject_type: state.subject }), (rating) => receivedRatingCard(rating, load), { empty: 'No reviews yet.' });
+  };
+  const { row, select } = chipRow(RECEIVED_RATING_CHIPS, (subject) => {
+    state.subject = subject;
+    load();
+  });
+  screenOf(backBar('Reviews I received', () => homeScreen('profile')), row, list);
+  select('');
+}
+
 const MY_ORDER_STATUS_CHIPS = [
   { id: '', label: 'All' },
   { id: 'pending', label: 'Pending' },
@@ -4704,10 +4755,32 @@ function payoutCard(payout) {
     h('div', { className: 'meta', textContent: `Earnings ${payout.earnings_amount} − COD dues ${payout.dues_offset_amount} · period to ${payout.period_end}${payout.paid_at ? ` · paid ${payout.paid_at}` : ''}` }));
 }
 
+function myPayoutCard(payout) {
+  const card = payoutCard(payout);
+  const jobs = h('div', {});
+  const button = h('button', {
+    type: 'button',
+    textContent: 'Show entries',
+    onclick: async () => {
+      const res = await api('GET', `/me/payouts/${payout.id}`);
+      if (!res.ok) {
+        jobs.replaceChildren(h('div', { className: 'err', textContent: errorText(res) }));
+        return;
+      }
+      jobs.replaceChildren(...res.data.earnings.map((entry) => h('div', {
+        className: 'meta',
+        textContent: `${entry.reference_number}: earned ${entry.net_amount}${Number(entry.dues_amount) > 0 ? ` · COD dues ${entry.dues_amount}` : ''} ${entry.currency}`,
+      })));
+    },
+  });
+  card.append(button, jobs);
+  return card;
+}
+
 function payoutsScreen(title, base, onBack) {
   const history = h('div', {});
   screenOf(backBar(title, onBack), payoutAccountCard(`${base}/payout-account`), duesCard(`${base}/dues`), h('h3', { textContent: 'Payout history', style: 'margin:16px 0 0' }), history);
-  pagedList(history, `${base}/payouts`, payoutCard, { empty: 'No payouts yet.' });
+  pagedList(history, `${base}/payouts`, base === '/me' ? myPayoutCard : payoutCard, { empty: 'No payouts yet.' });
 }
 
 async function businessDetailScreen(business) {
@@ -6718,6 +6791,7 @@ async function courierAvailability(box, onChange = () => {}) {
   box.replaceChildren(h('div', { className: 'card stack' },
     h('strong', { textContent: data.is_online ? 'Online' : 'Offline' }),
     h('div', { className: 'meta', textContent: data.is_online ? `${data.vehicle ? data.vehicle.name : 'no vehicle'} · last location ${data.location_updated_at}` : '' }),
+    data.suspension_reason ? h('div', { className: 'err', textContent: `Suspended: ${data.suspension_reason}` }) : '',
     h('div', { className: 'hint', textContent: `Goes offline after ${data.auto_offline_minutes} minutes without a location.` }),
     select,
     h('div', { className: 'row' }, latitude, longitude),
@@ -7313,6 +7387,7 @@ function profileTab(content) {
     action('My orders', myOrdersScreen),
     action('Orders I receive', representedOrdersScreen),
     action('My bookings', myBookingsScreen),
+    action('Reviews I received', receivedRatingsScreen),
     action('My businesses', myBusinessesScreen),
     action('My earnings', () => earningsScreen('My earnings', '/me/earnings', () => homeScreen('profile'))),
     action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', () => homeScreen('profile'))),
@@ -8797,6 +8872,13 @@ const ROLE_UPGRADE_FIELDS = [
   { name: 'note', label: 'Note (optional)', type: 'textarea' },
 ];
 const ROLE_DOWNGRADE_FIELDS = [{ name: 'reason', label: 'Reason (required)', type: 'textarea' }];
+function partnerSettlementText(user) {
+  if (user.amount_owed == null) return '';
+  if (user.final_payout && user.final_payout.status === 'paid') return `Removed. Earnings and COD dues were equal, so ${user.final_payout.payout_number} is settled with nothing to transfer.`;
+  if (user.final_payout) return `Removed. Draft payout ${user.final_payout.payout_number} created for ${user.final_payout.payout_amount} ${user.final_payout.currency}; mark it paid under Payouts.`;
+  if (Number(user.amount_owed) > 0) return `Removed. No payout: this person still owes ${user.amount_owed} and can pay it online.`;
+  return 'Removed. Nothing to settle.';
+}
 const ROLE_IDS_FIELD = { name: 'role_ids', label: 'Roles', type: 'checklist', optionsPath: '/admin/roles', lockedSlugs: ['native-admin'], initial: (i) => (i.roles || []).map((r) => r.id) };
 const PAGE_FIELDS = [
   { name: 'title', label: 'Title' },
@@ -8876,7 +8958,105 @@ const BOOKING_REFUND_STATUS_CHIPS = [
   { id: 'not_due', label: 'Not due' },
 ];
 
+const ESCALATION_STATUS_CHIPS = [
+  { id: 'open', label: 'Open' },
+  { id: 'resolved', label: 'Resolved' },
+];
+const ESCALATION_FILTERS = [
+  { name: 'kind', label: 'Kind', type: 'select', options: ['', 'deal_publication', 'deal_participation', 'instant_delivery', 'route_run'] },
+  { name: 'village_id', label: 'Village', type: 'village' },
+];
+const ESCALATION_REASON_LABELS = {
+  no_promoter: 'No Promoter accepted',
+  no_business: 'No business accepted',
+  no_delivery_partner: 'No Delivery Partner accepted',
+  partner_cancelled: 'The Delivery Partner cancelled',
+};
+const ESCALATION_STAGE_LABELS = {
+  waiting: 'waiting for you',
+  searching: 'asking candidates now',
+  ended: 'can only be closed',
+};
+const ESCALATION_PICK_FIELDS = [
+  {
+    name: 'candidate_id',
+    label: 'Ask first (best first)',
+    type: 'choice',
+    optionsPath: (i) => `/admin/escalations/${i.id}/candidates`,
+    optionLabel: (c) => `${c.name}${c.owner_name ? ` (${c.owner_name})` : ''} · ${c.distance_km} km · ${c.average_rating == null ? 'no ratings' : `${c.average_rating.toFixed(1)}★`}${c.last_answer ? ` · last: ${c.last_answer}` : ''}`,
+  },
+];
+
+const DELIVERY_PARTNER_FILTERS = [
+  { name: 'search', label: 'Search name, email or phone' },
+  { name: 'suspended', label: 'Suspended', type: 'select', options: BOOLEAN_OPTIONS },
+  { name: 'online', label: 'Online', type: 'select', options: BOOLEAN_OPTIONS },
+];
+
+function deliveryPartnerSubtitle(i) {
+  const rating = i.average_rating == null ? 'no ratings' : `${i.average_rating.toFixed(1)}★`;
+  const reason = i.suspension ? ` · ${i.suspension.reason}` : '';
+  return `${i.village_name || 'no village'} · ${rating} · 90 days: ${i.accepted_orders} accepted, ${i.cancelled_orders} cancelled · cash: ${i.platform_cash_in_hand} platform, ${i.promoter_cash_in_hand} Promoters${reason}`;
+}
+
+const RATING_REPORT_FILTERS = [
+  { name: 'subject_type', label: 'About', type: 'select', options: ['', 'business', 'deal', 'promoter', 'delivery_partner'] },
+];
+const RATING_REPORT_UPHOLD_FIELDS = [
+  { name: 'hide_comment', label: 'Hide the text (the stars still count)', type: 'select', options: ['false', 'true'], bool: true },
+  { name: 'invalidate', label: 'Mark the review invalid (stops counting)', type: 'select', options: ['false', 'true'], bool: true },
+  { name: 'note', label: 'Reason', type: 'textarea' },
+];
+
+function ratingReportSubtitle(i) {
+  const source = i.rating.order_number ? `order ${i.rating.order_number}` : `booking ${i.rating.booking_number}`;
+  const state = [i.rating.comment_hidden ? 'text hidden' : '', i.rating.invalid ? 'invalid' : ''].filter(Boolean).join(', ');
+  const decision = i.status === 'open' ? 'open' : `${i.outcome}${i.resolved_by ? ` by ${i.resolved_by.name}` : ''}: ${i.resolution_note}`;
+  return `“${i.rating.comment || 'no text'}” by ${i.rating.rater.name} (${source}) · reported by ${i.reporter.name}: ${i.reason} · ${i.village ? i.village.name : 'no village'} · ${decision}${state ? ` · ${state}` : ''}`;
+}
+
+async function operationsDashboardScreen() {
+  const content = h('div', {});
+  const load = async () => {
+    const res = await api('GET', '/admin/dashboard/operations');
+    if (!res.ok) {
+      content.replaceChildren(h('div', { className: 'err', textContent: errorText(res) }));
+      return;
+    }
+    const d = res.data;
+    const name = (value) => value.replaceAll('_', ' ');
+    const card = (title, lines) => h('div', { className: 'card' },
+      h('strong', { textContent: title }),
+      ...lines.map((line) => h('div', { className: 'meta', textContent: line })));
+    content.replaceChildren(
+      card(`Partners online: ${d.online_partners.total}`, d.online_partners.by_village.map((v) => `${v.village_name || 'no village'}: ${v.count}`)),
+      card(`Open escalations: ${d.open_escalations.total}`, [
+        ...d.open_escalations.by_kind.map((k) => `${name(k.kind)}: ${k.count}`),
+        ...d.open_escalations.oldest.map((e) => `oldest: ${name(e.kind)} · ${e.village_name} · ${e.created_at}`),
+      ]),
+      card('Partner cash', [
+        `owed to the platform: ${d.partner_cash.platform_cash_outstanding} ${d.partner_cash.currency}`,
+        `owed to Promoters: ${d.partner_cash.promoter_cash_outstanding} ${d.partner_cash.currency}`,
+        `over the ${d.partner_cash.cash_in_hand_limit} limit: ${d.partner_cash.over_limit_count}`,
+        ...d.partner_cash.over_limit.map((p) => `${p.name}: ${p.platform_cash_in_hand}`),
+      ]),
+      card('Deals waiting', [`for a business: ${d.waiting_deals.for_business}`, `for a Promoter: ${d.waiting_deals.for_promoter}`]),
+      card(`Time to acceptance (${d.health_period_days} days)`, d.acceptance_times.map((t) => `${name(t.kind)}: ${t.average_minutes == null ? 'none yet' : `${t.average_minutes} min`} (${t.accepted} accepted)`)),
+      card(`Instant orders cancelled by the partner (${d.health_period_days} days)`, [`${d.instant_cancellations.cancelled_by_partner} of ${d.instant_cancellations.accepted}${d.instant_cancellations.rate_percent == null ? '' : ` (${d.instant_cancellations.rate_percent}%)`}`]),
+      card('Average ratings', d.average_ratings.map((r) => `${name(r.subject)}: ${r.average == null ? 'no ratings' : `${r.average}★`} (${r.count})`)),
+    );
+  };
+  screenOf(backBar('Operations dashboard', adminScreen), h('button', { type: 'button', textContent: 'Refresh', onclick: load }), content);
+  load();
+}
+
 const ADMIN_SECTIONS = [
+  {
+    title: 'Dashboard',
+    entries: [
+      { label: 'Operations dashboard', view: ['dashboard.view_operations'], screen: operationsDashboardScreen },
+    ],
+  },
   {
     title: 'Reviews & Approvals',
     entries: [
@@ -8904,6 +9084,19 @@ const ADMIN_SECTIONS = [
         ],
       },
       {
+        label: 'Delivery Partners',
+        view: ['delivery_partner.view'],
+        path: '/admin/delivery-partners',
+        filters: DELIVERY_PARTNER_FILTERS,
+        title: (i) => `${i.name} · ${i.suspension ? 'suspended' : i.is_online ? 'online' : 'offline'}${i.on_a_job ? ' · on a job' : ''}`,
+        subtitle: deliveryPartnerSubtitle,
+        actions: [
+          { label: 'Details', perm: ['delivery_partner.view'], show: (i) => `/admin/delivery-partners/${i.id}` },
+          { ...reject(['delivery_partner.suspend'], (i) => `/admin/delivery-partners/${i.id}/suspend`, 'reason'), label: 'Suspend', when: (i) => !i.suspension },
+          { ...reject(['delivery_partner.suspend'], (i) => `/admin/delivery-partners/${i.id}/reactivate`, 'reason'), label: 'Reactivate', when: (i) => i.suspension },
+        ],
+      },
+      {
         label: 'Route runs awaiting cash',
         view: ['delivery_partner.review'],
         path: '/admin/delivery-route-runs/awaiting-cash',
@@ -8925,6 +9118,33 @@ const ADMIN_SECTIONS = [
             label: 'Mark cash received',
             extra: (i) => ({ promoter_id: i.promoter_id, courier_id: i.courier_id, amount: i.total }),
           },
+        ],
+      },
+      {
+        label: 'Escalations',
+        view: ['escalation.view'],
+        path: '/admin/escalations',
+        statusChips: ESCALATION_STATUS_CHIPS,
+        filters: ESCALATION_FILTERS,
+        title: (i) => `${ESCALATION_REASON_LABELS[i.reason]} · ${i.subject.name || 'deleted'}`,
+        subtitle: (i) => `${i.village.name} · ${i.status === 'open' ? ESCALATION_STAGE_LABELS[i.stage] : `${i.resolution}${i.resolved_by ? ` by ${i.resolved_by.name}` : ''}${i.resolution_note ? `: ${i.resolution_note}` : ''}`}`,
+        actions: [
+          { label: 'Retry', perm: ['escalation.manage'], method: 'POST', path: (i) => `/admin/escalations/${i.id}/retry`, body: 'none', when: (i) => i.stage === 'waiting' },
+          { ...formAction('Pick', ['escalation.manage'], 'Pick who is asked first', 'POST', (i) => `/admin/escalations/${i.id}/pick`, ESCALATION_PICK_FIELDS, 'json'), when: (i) => i.stage === 'waiting' },
+          { ...reject(['escalation.manage'], (i) => `/admin/escalations/${i.id}/close`, 'note'), label: 'Close', when: (i) => i.status === 'open' },
+        ],
+      },
+      {
+        label: 'Reported reviews',
+        view: ['rating_report.view'],
+        path: '/admin/rating-reports',
+        statusChips: ESCALATION_STATUS_CHIPS,
+        filters: RATING_REPORT_FILTERS,
+        title: (i) => `${stars(i.rating.score)} ${RATING_SUBJECT_LABELS[i.rating.subject_type]} · ${i.rating.target_name}`,
+        subtitle: ratingReportSubtitle,
+        actions: [
+          { ...formAction('Accept report', ['rating_report.manage'], 'Accept the report', 'POST', (i) => `/admin/rating-reports/${i.id}/uphold`, RATING_REPORT_UPHOLD_FIELDS, 'json'), when: (i) => i.status === 'open' },
+          { ...reject(['rating_report.manage'], (i) => `/admin/rating-reports/${i.id}/dismiss`, 'note'), label: 'Dismiss', when: (i) => i.status === 'open' },
         ],
       },
       {
@@ -9021,7 +9241,7 @@ const ADMIN_SECTIONS = [
             path: () => '/admin/payouts',
             body: 'json',
             json: (i) => ({ payee_type: i.payee_type, user_id: i.user_id, business_id: i.business_id, currency: i.currency }),
-            when: (i) => Number(i.payout_amount) > 0,
+            when: (i) => Number(i.payout_amount) > 0 || (Number(i.payout_amount) === 0 && Number(i.dues_owed) > 0),
           },
         ],
       },
@@ -9111,7 +9331,7 @@ const ADMIN_SECTIONS = [
         subtitle: (i) => `${i.email || i.phone || ''} · ${i.role ? i.role.name : 'no role'}${i.village_name ? ` · ${i.village_name}` : ''}${i.pending_role ? ` · awaiting ${i.pending_role.name}` : ''}`,
         actions: [
           { ...formAction('Upgrade', ['role_management.upgrade'], 'Upgrade role', 'POST', (i) => `/admin/role-management/users/${i.id}/upgrade`, ROLE_UPGRADE_FIELDS, 'json'), when: (i) => i.can_upgrade },
-          { ...formAction('Downgrade', ['role_management.downgrade'], 'Downgrade role', 'POST', (i) => `/admin/role-management/users/${i.id}/downgrade`, ROLE_DOWNGRADE_FIELDS, 'json'), when: (i) => i.can_downgrade },
+          { label: 'Downgrade', perm: ['role_management.downgrade'], form: { title: 'Downgrade role', method: 'POST', path: (i) => `/admin/role-management/users/${i.id}/downgrade`, fields: ROLE_DOWNGRADE_FIELDS, encoding: 'json', result: partnerSettlementText }, when: (i) => i.can_downgrade },
         ],
       },
       {
@@ -9376,6 +9596,10 @@ function adminCard(entry, item, can, reload) {
           adminFormScreen(entry, can, action.form, item);
           return;
         }
+        if (action.show) {
+          adminObjectScreen(entry, can, title, action.show(item));
+          return;
+        }
         if (action.documents) {
           adminDocumentsScreen(entry, can, item);
           return;
@@ -9476,9 +9700,9 @@ function fieldInput(field, item) {
   if (field.type === 'village') return villagePicker(field, given);
   if (field.type === 'choice') {
     const select = h('select', {}, h('option', { value: '', textContent: 'Loading…' }));
-    loadAllOptions(field.optionsPath).then((options) => {
+    loadAllOptions(typeof field.optionsPath === 'function' ? field.optionsPath(item) : field.optionsPath).then((options) => {
       const allowed = field.onlySlugs ? options.filter((o) => field.onlySlugs.includes(o.slug)) : options;
-      select.replaceChildren(h('option', { value: '', textContent: '—' }), ...allowed.map((o) => h('option', { value: o.id, textContent: o.name })));
+      select.replaceChildren(h('option', { value: '', textContent: '—' }), ...allowed.map((o) => h('option', { value: o.id, textContent: field.optionLabel ? field.optionLabel(o) : o.name })));
       if (given) select.value = given;
     });
     return { el: h('div', {}, label, select), read: () => select.value };
@@ -9541,7 +9765,9 @@ function adminFormScreen(entry, can, spec, item) {
       error.textContent = errorText(res);
       return;
     }
-    adminEntryScreen(entry, can);
+    const result = spec.result ? spec.result(res.data) : '';
+    if (result) form.replaceChildren(h('div', { className: 'hint', textContent: result }));
+    else adminEntryScreen(entry, can);
   };
   screenOf(backBar(spec.title, () => adminEntryScreen(entry, can)), form);
 }

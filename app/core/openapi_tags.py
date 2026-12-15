@@ -52,6 +52,7 @@ class ApiTag:
     BOOKINGS = "1.7 Orders · My Bookings"
     BUSINESS_BOOKINGS = "1.7 Orders · Business Bookings"
     PAYMENTS = "1.7 Orders · Payments"
+    RECEIVED_RATINGS = "1.7 Orders · Reviews I Received"
     DELIVERY_VEHICLES = "1.8 Delivery · Vehicles"
     DELIVERY_ROUTES = "1.8 Delivery · Routes"
     DELIVERY_REQUESTS = "1.8 Delivery · Requests & Stops"
@@ -78,8 +79,11 @@ class ApiTag:
     ADMIN_DEALS = "2.2 Content & Settings · Deal Management"
     ADMIN_ROLE_UPGRADE_REVIEW = "2.3 Reviews & Approvals · Role Upgrade Requests"
     ADMIN_DELIVERY_VEHICLE_REVIEW = "2.3 Reviews & Approvals · Delivery Partner Vehicles"
+    ADMIN_DELIVERY_PARTNERS = "2.3 Reviews & Approvals · Delivery Partners"
     ADMIN_ROUTE_RUNS_AWAITING_CASH = "2.3 Reviews & Approvals · Route Runs Awaiting Cash"
     ADMIN_DELIVERY_CASH = "2.3 Reviews & Approvals · Delivery Cash Received"
+    ADMIN_ESCALATIONS = "2.3 Reviews & Approvals · Escalations"
+    ADMIN_RATING_REPORTS = "2.3 Reviews & Approvals · Reported Reviews"
     ADMIN_NATIVE_PLACE_REVIEW = "2.3 Reviews & Approvals · Native Place Review"
     ADMIN_COMMUNITY_REVIEW = "2.3 Reviews & Approvals · Community Review"
     ADMIN_CATEGORY_REVIEW = "2.3 Reviews & Approvals · Category Review"
@@ -92,6 +96,7 @@ class ApiTag:
     ADMIN_COD_DUES = "2.7 Earnings & Payouts · COD Dues"
     ADMIN_BOOKING_REFUNDS = "2.7 Earnings & Payouts · Booking Refunds"
     ADMIN_DASHBOARD = "2.8 Dashboard · Summary"
+    ADMIN_DASHBOARD_OPERATIONS = "2.8 Dashboard · Operations"
     ADMIN_ACTIVITY_LOGS = "2.8 Dashboard · Activity Logs"
 
 

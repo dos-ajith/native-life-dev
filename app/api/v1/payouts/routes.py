@@ -107,6 +107,16 @@ def list_my_payouts(
     )
 
 
+@me_router.get("/payouts/{payout_id}", response_model=SuccessResponse[PayoutDetailRead])
+def get_my_payout(
+    payout_id: UUID, db: DbSessionDep, current_user: CurrentActiveUserDep
+) -> SuccessResponse[PayoutDetailRead]:
+    return SuccessResponse(
+        message=PayoutMessages.RETRIEVED,
+        data=PayoutService(db).get_mine(payout_id, current_user),
+    )
+
+
 @me_router.get(
     "/businesses/{business_id}/payouts", response_model=SuccessResponse[Page[PayoutRead]]
 )

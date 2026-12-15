@@ -235,6 +235,7 @@ class UserService:
         roles = self._resolve_roles(role_ids)
         self._ensure_can_modify(actor, user)
         self._ensure_can_change_roles(actor, user.roles, roles)
+        self._ensure_partner_role_kept(user, roles)
         previous_role_ids = {role.id for role in user.roles}
         new_role_ids = {role.id for role in roles}
         added_roles = [role for role in roles if role.id not in previous_role_ids]
@@ -422,6 +423,13 @@ class UserService:
             return
         if changed & ADMIN_ROLE_SLUGS:
             raise AuthorizationError(UserMessages.ADMIN_ROLE_CHANGE_FORBIDDEN)
+
+    @staticmethod
+    def _ensure_partner_role_kept(user: User, new: Sequence[Role]) -> None:
+        held = {role.slug for role in user.approved_roles}
+        kept = {role.slug for role in new}
+        if RoleSlug.DELIVERY_PARTNER in held - kept:
+            raise BusinessRuleError(UserMessages.PARTNER_REMOVED_IN_ROLE_MANAGEMENT)
 
     def _check_uniqueness(self, user: User, data: dict[str, Any]) -> None:
         email = data.get("email")

@@ -345,6 +345,8 @@ Enum notification_type {
   "dues_statement"
   "dues_paid"
   "payout_paid"
+  "partner_statement_payout"
+  "partner_statement_to_pay"
   "order_returning"
   "order_back_at_pickup"
   "represented_order_back_at_pickup"
@@ -406,6 +408,15 @@ Enum notification_type {
   role_upgraded
   role_downgraded
   delivery_waiting_for_partner
+  deal_joined
+  deal_left
+  delivery_run_escalated
+  deal_resubmitted_by_admin
+  rating_reported
+  rating_report_upheld
+  rating_report_dismissed
+  delivery_partner_suspended
+  delivery_partner_reactivated
 }
 
 Enum payee_type {
@@ -1940,10 +1951,19 @@ Table offers {
   }
 }
 
+Enum escalation_resolution {
+  accepted
+  closed
+}
+
 Table escalations {
   kind offer_kind [not null]
   subject_id uuid [not null]
   village_id uuid [not null]
+  resolution escalation_resolution
+  resolved_at timestamp
+  resolved_by_id uuid
+  resolution_note text
   id uuid [pk, not null]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
@@ -2007,6 +2027,46 @@ Table ratings {
   }
 
   Note: 'ck_ratings_target_matches_subject: deal_id for deal, business_id for business, user_id for promoter and delivery_partner. ck_ratings_order_or_booking: exactly one of order_id, booking_id. ck_ratings_booking_rates_business: a booking rating is a business rating.'
+}
+
+Table delivery_partner_suspensions {
+  user_id uuid [not null]
+  reason varchar(500) [not null]
+  suspended_by_id uuid
+  reactivated_at timestamp [note: 'null while the suspension is active']
+  reactivated_by_id uuid
+  reactivation_reason varchar(500)
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    user_id [name: "ix_delivery_partner_suspensions_user_id"]
+    user_id [unique, name: "uq_delivery_partner_suspensions_active", note: 'where reactivated_at is null']
+  }
+}
+
+Enum rating_report_outcome {
+  upheld
+  dismissed
+}
+
+Table rating_reports {
+  rating_id uuid [not null]
+  reporter_id uuid [not null]
+  village_id uuid [note: 'null when neither the rated side nor the reporter has a village; only Super Admins see it']
+  reason varchar(500) [not null]
+  outcome rating_report_outcome
+  resolved_at timestamp
+  resolved_by_id uuid
+  resolution_note varchar(500)
+  id uuid [pk, not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    rating_id [unique, name: "rating_reports_rating_id_key"]
+  }
 }
 
 Table refresh_tokens {
@@ -2513,6 +2573,7 @@ Ref: ratings.booking_id >? bookings.id [delete: cascade]
 Ref: offers.business_id >? businesses.id [delete: cascade]
 Ref: offers.candidate_id > users.id [delete: cascade]
 Ref: escalations.village_id > gis_villages.id [delete: restrict]
+Ref: escalations.resolved_by_id >? users.id [delete: set null]
 Ref: promoter_locations.user_id > users.id [delete: cascade]
 Ref: partner_availabilities.user_id > users.id [delete: cascade]
 Ref: partner_availabilities.vehicle_id > delivery_vehicles.id [delete: set null]
@@ -2522,6 +2583,13 @@ Ref: ratings.business_id >? businesses.id [delete: cascade]
 Ref: ratings.user_id >? users.id [delete: cascade]
 Ref: ratings.comment_hidden_by >? users.id [delete: set null]
 Ref: ratings.invalidated_by >? users.id [delete: set null]
+Ref: rating_reports.rating_id - ratings.id [delete: cascade]
+Ref: delivery_partner_suspensions.user_id > users.id [delete: cascade]
+Ref: delivery_partner_suspensions.suspended_by_id >? users.id [delete: set null]
+Ref: delivery_partner_suspensions.reactivated_by_id >? users.id [delete: set null]
+Ref: rating_reports.reporter_id > users.id [delete: cascade]
+Ref: rating_reports.village_id >? gis_villages.id [delete: restrict]
+Ref: rating_reports.resolved_by_id >? users.id [delete: set null]
 Ref: refresh_tokens.user_id > users.id [delete: cascade]
 Ref: role_has_permissions.permission_id > permissions.id [delete: cascade]
 Ref: role_has_permissions.role_id > roles.id [delete: cascade]

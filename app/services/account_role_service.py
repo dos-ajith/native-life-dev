@@ -26,6 +26,7 @@ from app.services.account_role_status_service import (
     requires_verification,
 )
 from app.services.activity_log_service import ActivityLogService
+from app.services.delivery_partner_exit import DeliveryPartnerExit
 from app.services.role_document_uploads import VerificationUploads
 from app.services.role_upgrade_request_service import RoleUpgradeRequestService
 
@@ -51,6 +52,7 @@ class AccountRoleService:
         self._users = UserRepository(db)
         self._status = AccountRoleStatusService(db)
         self._requests = RoleUpgradeRequestService(db, settings, publisher)
+        self._partner_exit = DeliveryPartnerExit(db)
         self._activity_logs = ActivityLogService(db)
 
     def list_selectable(self) -> list[Role]:
@@ -86,6 +88,11 @@ class AccountRoleService:
             if requires_verification(role.slug)
             else []
         )
+        leaves_partner_work = any(
+            held.slug == RoleSlug.DELIVERY_PARTNER for held in actor.approved_roles
+        )
+        if leaves_partner_work:
+            self._partner_exit.stage(actor.id, AccountRoleMessages.PARTNER_JOB_ACTIVE)
         cancelled = self._requests.cancel_pending(actor.id)
         base_role = self._base_role()
         actor.roles = [base_role, role] if requires_verification(role.slug) else [base_role]
@@ -102,6 +109,8 @@ class AccountRoleService:
         self._requests.log_cancelled(actor, cancelled)
         if request is not None:
             self._requests.announce_submitted(actor, request, role)
+        if leaves_partner_work:
+            self._partner_exit.finish(actor.id, actor)
         return AccountRoleSelection(account_role=self._status.describe(actor), request=request)
 
     def submit_verification(

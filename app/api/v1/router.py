@@ -44,6 +44,7 @@ from app.api.v1.deals import participation as deal_participation_routes
 from app.api.v1.deals import participation_requests as participation_request_routes
 from app.api.v1.deals import routes as deal_routes
 from app.api.v1.deliveries import admin_cash as delivery_cash_admin_routes
+from app.api.v1.deliveries import admin_partners as delivery_partner_admin_routes
 from app.api.v1.deliveries import admin_route_runs as delivery_route_run_admin_routes
 from app.api.v1.deliveries import admin_vehicles as delivery_vehicle_admin_routes
 from app.api.v1.deliveries import availability as delivery_availability_routes
@@ -54,6 +55,7 @@ from app.api.v1.deliveries import routes as delivery_route_routes
 from app.api.v1.deliveries import tracking as delivery_tracking_routes
 from app.api.v1.deliveries import vehicles as delivery_vehicle_routes
 from app.api.v1.earnings import routes as earning_routes
+from app.api.v1.escalations import admin_routes as escalation_admin_routes
 from app.api.v1.events import images as event_image_routes
 from app.api.v1.events import routes as event_routes
 from app.api.v1.explore import routes as explore_routes
@@ -87,6 +89,8 @@ from app.api.v1.posts import routes as post_routes
 from app.api.v1.posts import saves as post_save_routes
 from app.api.v1.posts import shares as post_share_routes
 from app.api.v1.promoter_location import routes as promoter_location_routes
+from app.api.v1.ratings import admin_routes as rating_report_admin_routes
+from app.api.v1.ratings import received as received_rating_routes
 from app.api.v1.realtime import routes as realtime_routes
 from app.api.v1.role_management import routes as role_management_routes
 from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_request_admin_routes
@@ -187,8 +191,12 @@ api_router.include_router(promoter_location_routes.router)
 api_router.include_router(deal_delivery_routes.router)
 api_router.include_router(delivery_vehicle_routes.router)
 api_router.include_router(delivery_vehicle_admin_routes.router)
+api_router.include_router(delivery_partner_admin_routes.router)
 api_router.include_router(delivery_route_run_admin_routes.router)
 api_router.include_router(delivery_cash_admin_routes.router)
+api_router.include_router(escalation_admin_routes.router)
+api_router.include_router(rating_report_admin_routes.router)
+api_router.include_router(received_rating_routes.router)
 api_router.include_router(delivery_route_routes.router)
 api_router.include_router(delivery_request_routes.router)
 api_router.include_router(delivery_tracking_routes.router)

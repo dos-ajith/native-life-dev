@@ -10,6 +10,7 @@ from app.models.delivery_route_run import DeliveryRouteRun, RouteRunStatus
 from app.models.notification import NotificationType
 from app.models.offer import Offer
 from app.models.user import User
+from app.repositories.delivery_partner_repository import DeliveryPartnerRepository
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.repositories.delivery_route_repository import DeliveryRouteRepository
 from app.repositories.delivery_route_run_repository import DeliveryRouteRunRepository
@@ -32,6 +33,7 @@ class RouteRunOfferService:
         self._requests = DeliveryRequestRepository(db)
         self._offer_rows = OfferRepository(db)
         self._availability = PartnerAvailabilityRepository(db)
+        self._partners = DeliveryPartnerRepository(db)
         self._offers = OfferService(db)
         self._search = RouteRunSearch(db)
         self._notifications = NotificationService(db)
@@ -45,7 +47,11 @@ class RouteRunOfferService:
     def accept(self, run_id: UUID, actor: User) -> DeliveryRouteRun:
         self._availability.lock_offering()
         run = self._runs.get(run_id, for_update=True)
-        if run is None or run.status != RouteRunStatus.OFFERING:
+        if (
+            run is None
+            or run.status != RouteRunStatus.OFFERING
+            or self._partners.get(actor.id) is None
+        ):
             self._db.rollback()
             raise ConflictError(OfferMessages.NOT_OPEN)
         if self._availability.is_on_a_job(actor.id):
@@ -78,14 +84,23 @@ class RouteRunOfferService:
         route = self._routes.get_by_id(route_id)
         if route is None or route.user_id != actor.id:
             raise NotFoundError(DeliveryRouteRunMessages.RUN_NOT_FOUND)
-        run = self._runs.open_for_route(route_id, for_update=True)
+        return self._restart(self._runs.open_for_route(route_id, for_update=True), actor)
+
+    def retry_for_admin(
+        self, run_id: UUID, admin: User, picked_id: UUID | None
+    ) -> DeliveryRouteRun:
+        return self._restart(self._runs.get(run_id, for_update=True), admin, picked_id)
+
+    def _restart(
+        self, run: DeliveryRouteRun | None, actor: User, picked_id: UUID | None = None
+    ) -> DeliveryRouteRun:
         if run is None or run.status != RouteRunStatus.UNASSIGNED:
             self._db.rollback()
             raise ConflictError(DeliveryRouteRunMessages.NOT_UNASSIGNED)
         run.status = RouteRunStatus.OFFERING
         self._db.commit()
         self._log(actor, ActivityAction.DELIVERY_ROUTE_RUN_RETRIED, run)
-        self._search.start(run, actor)
+        self._search.start(run, actor, picked_id)
         return run
 
     def _offer_read(self, offer: Offer) -> CourierRunOfferRead | None:

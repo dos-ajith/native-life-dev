@@ -9,6 +9,7 @@ from app.core.exceptions import BusinessRuleError, ConflictError
 from app.core.messages import DealMessages
 from app.models.deal import Deal, DealPurchaseMode
 from app.models.notification import NotificationType
+from app.models.offer import OfferKind
 from app.models.user import User
 from app.plugins.registry import PluginRegistry
 from app.realtime.publisher import RealtimePublisher
@@ -27,6 +28,16 @@ from app.services.notification_service import NotificationService
 
 ENTITY_TYPE = "deal"
 DEAL_MAX_ACCEPTANCES = 1
+
+
+@dataclass(frozen=True)
+class SearchPick:
+    kind: OfferKind
+    candidate_id: UUID
+
+
+def _picked_for(kind: OfferKind, pick: SearchPick | None) -> UUID | None:
+    return pick.candidate_id if pick is not None and pick.kind == kind else None
 
 
 @dataclass(frozen=True)
@@ -66,43 +77,72 @@ class DealSubmissionService:
     def submit(self, deal_id: UUID, actor: User) -> DealSubmissionResult:
         deal = get_deal(self._deals, deal_id)
         self._access.ensure_owner(deal, actor)
+        return self._submit(deal, actor, None)
+
+    def resubmit_for_creator(
+        self, deal_id: UUID, admin: User, pick: SearchPick | None
+    ) -> DealSubmissionResult:
+        return self._submit(get_deal(self._deals, deal_id), admin, pick)
+
+    def _submit(self, deal: Deal, actor: User, pick: SearchPick | None) -> DealSubmissionResult:
+        creator = deal.creator
         ensure_draft(deal)
-        village_id = self._ensure_ready(deal, actor)
+        village_id = self._ensure_ready(deal, creator)
         now = deal_clock_now()
         if not self._deals.mark_submitted(deal.id, now, None, DEAL_MAX_ACCEPTANCES):
             self._db.rollback()
             raise ConflictError(DealMessages.NOT_DRAFT)
         self._deals.set_primary_village(deal.id, village_id)
-        own_role_id = self._eligibility.verified_promoter_role_id(actor)
+        own_role_id = self._eligibility.verified_promoter_role_id(creator)
         if own_role_id is not None and deal.business_id is not None:
             return self._publish_by_creator(deal, actor, own_role_id, village_id, now)
         if own_role_id is not None:
-            self._invitations.add_accepted(deal.id, actor.id, own_role_id, now)
+            self._invitations.add_accepted(deal.id, creator.id, own_role_id, now)
         self._db.commit()
         self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, {"village_id": str(village_id)})
+        self._tell_creator(deal, actor)
         if deal.business_id is not None:
-            return self._ask_promoter(deal, actor)
+            return self._ask_promoter(deal, actor, pick)
         if own_role_id is not None:
-            return self._ask_business(deal, actor)
-        return self._ask_both(deal, actor)
+            return self._ask_business(deal, actor, pick)
+        return self._ask_both(deal, actor, pick)
 
-    def _ask_promoter(self, deal: Deal, actor: User) -> DealSubmissionResult:
-        if self._search.start(deal, actor) is None:
+    def _tell_creator(self, deal: Deal, actor: User) -> None:
+        if actor.id != deal.created_by:
+            self._notifications.notify_deal_event(
+                deal.created_by,
+                actor,
+                NotificationType.DEAL_RESUBMITTED_BY_ADMIN,
+                deal.id,
+                deal.name,
+            )
+
+    def _ask_promoter(
+        self, deal: Deal, actor: User, pick: SearchPick | None
+    ) -> DealSubmissionResult:
+        picked_id = _picked_for(OfferKind.DEAL_PUBLICATION, pick)
+        if self._search.start(deal, actor, picked_id) is None:
             return self._result(deal.id, actor, 0, DealMessages.NO_PROMOTER_NEARBY)
         return self._result(deal.id, actor, 1, DealMessages.SUBMITTED)
 
-    def _ask_business(self, deal: Deal, actor: User) -> DealSubmissionResult:
-        if self._participation.start(deal, actor) is None:
+    def _ask_business(
+        self, deal: Deal, actor: User, pick: SearchPick | None
+    ) -> DealSubmissionResult:
+        picked_id = _picked_for(OfferKind.DEAL_PARTICIPATION, pick)
+        if self._participation.start(deal, actor, picked_id) is None:
             return self._result(deal.id, actor, 0, DealMessages.NO_BUSINESS_NEARBY)
         return self._result(deal.id, actor, 0, DealMessages.SUBMITTED_AWAITING_BUSINESS)
 
-    def _ask_both(self, deal: Deal, actor: User) -> DealSubmissionResult:
+    def _ask_both(
+        self, deal: Deal, actor: User, pick: SearchPick | None
+    ) -> DealSubmissionResult:
+        picked_id = _picked_for(OfferKind.DEAL_PARTICIPATION, pick)
         if (
             self._search.ranked_candidates(deal.id)
-            and self._participation.start(deal, actor) is None
+            and self._participation.start(deal, actor, picked_id) is None
         ):
             return self._result(deal.id, actor, 0, DealMessages.NO_BUSINESS_NEARBY)
-        return self._ask_promoter(deal, actor)
+        return self._ask_promoter(deal, actor, pick)
 
     def _publish_by_creator(
         self, deal: Deal, actor: User, role_id: UUID, village_id: UUID, now: datetime
@@ -110,20 +150,21 @@ class DealSubmissionService:
         if self._deals.record_acceptance(deal.id, now) is None:
             self._db.rollback()
             raise ConflictError(DealMessages.NOT_PENDING)
-        self._invitations.add_accepted(deal.id, actor.id, role_id, now)
+        self._invitations.add_accepted(deal.id, deal.created_by, role_id, now)
         self._db.commit()
         metadata: dict[str, object] = {"invited_count": 0, "village_id": str(village_id)}
         self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, metadata)
         self._log(actor, ActivityAction.DEAL_ACCEPTED, deal.id, {"self_accepted": True})
         self._log(actor, ActivityAction.DEAL_PUBLISHED, deal.id, {"self_accepted": True})
-        self._notify_business_owner(deal, actor)
+        self._tell_creator(deal, actor)
+        self._notify_business_owner(deal)
         return self._result(deal.id, actor, 0, DealMessages.SUBMITTED)
 
-    def _notify_business_owner(self, deal: Deal, actor: User) -> None:
-        if deal.business is not None and deal.business.owner_id != actor.id:
+    def _notify_business_owner(self, deal: Deal) -> None:
+        if deal.business is not None and deal.business.owner_id != deal.created_by:
             self._notifications.notify_deal_event(
                 deal.business.owner_id,
-                actor,
+                deal.creator,
                 NotificationType.DEAL_PROMOTED_FOR_BUSINESS,
                 deal.id,
                 deal.name,
