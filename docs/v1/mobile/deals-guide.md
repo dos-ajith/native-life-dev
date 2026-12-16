@@ -99,7 +99,7 @@ Once a business accepts, `participating_business` is filled and `pickup_location
 
 `payment_method` is `cash_on_delivery` (default) or `online`. Optional: `customer_phone`, `address_id`, `route_id`, `representative_id`, `notes`.
 
-When the deal's `purchase_mode` is `all_together`, an order has every item of the deal in the same quantity. For 2 sets, send each item with `quantity` 2. Anything else gives 422 `This deal is sold together. Order every item in the same quantity`. The cart accepts items one at a time; the check runs at checkout.
+When the deal's `purchase_mode` is `all_together`, an order has every item of the deal in the same quantity. For 2 sets, send each item with `quantity` 2. Anything else gives 422 `This deal is sold together. Order every item in the same quantity`. The cart accepts items one at a time; the check runs at checkout. Each entry of `deals` in `GET /me/cart` has the deal's `purchase_mode`, so the app can keep the quantities equal.
 
 ## 6. Hand over
 

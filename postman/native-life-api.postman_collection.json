@@ -12863,7 +12863,7 @@
                         "cart"
                       ]
                     },
-                    "description": "Deal lines grouped by deal under `deals`, product lines grouped by business under `businesses` (each with `subtotal`, `tax_total`, `total` and per-line `tax_percent`/`tax_amount`), and `total_quantity` across both."
+                    "description": "Deal lines grouped by deal under `deals` (each with the deal's `purchase_mode`: keep the quantities equal when it is `all_together`), product lines grouped by business under `businesses` (each with `subtotal`, `tax_total`, `total` and per-line `tax_percent`/`tax_amount`), and `total_quantity` across both."
                   }
                 },
                 {

@@ -4213,6 +4213,7 @@ function cartScreen() {
     res.data.deals.forEach((deal) => content.append(h('div', { className: 'card stack' },
       h('strong', { textContent: deal.deal_name }),
       deal.business_name ? h('div', { className: 'meta', textContent: deal.business_name }) : '',
+      h('div', { className: 'meta', textContent: `Ordering: ${DEAL_PURCHASE_MODES[deal.purchase_mode]}` }),
       deal.items.map((item) => cartLine(item, load)),
       h('div', { className: 'meta', style: 'font-weight:600', textContent: `Subtotal ${deal.subtotal}` }),
       h('div', { className: 'row wrap' },

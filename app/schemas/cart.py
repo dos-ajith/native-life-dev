@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models.deal import DealStatus
+from app.models.deal import DealPurchaseMode, DealStatus
 from app.plugins.deal_commerce import DealProduct
 from app.schemas.base import BaseReadSchema
 from app.schemas.deal import deal_image_file_url
@@ -64,6 +64,7 @@ class CartDealGroupRead(BaseReadSchema):
     deal_id: UUID
     deal_name: str
     deal_status: DealStatus
+    purchase_mode: DealPurchaseMode
     thumbnail_url: str | None
     business_id: UUID | None
     business_name: str | None
@@ -80,6 +81,7 @@ class CartDealGroupRead(BaseReadSchema):
             deal_id=deal.id,
             deal_name=deal.name,
             deal_status=deal.status,
+            purchase_mode=deal.purchase_mode,
             thumbnail_url=(
                 deal_image_file_url(deal.id, thumbnail.id) if thumbnail is not None else None
             ),
