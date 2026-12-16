@@ -4128,6 +4128,7 @@ function quantityPicker(item) {
 function cartLine(item, reload) {
   const message = h('div', { className: 'err' });
   const quantity = h('input', { type: 'number', min: '1', value: String(item.quantity), style: 'width:72px' });
+  if (item.remaining_quantity != null) quantity.max = String(item.remaining_quantity);
   const update = async () => {
     const res = await api('PATCH', `/me/cart/items/${item.id}`, { json: { quantity: Number(quantity.value) } });
     if (res.ok) reload();
@@ -4139,6 +4140,7 @@ function cartLine(item, reload) {
       quantity,
       h('button', { type: 'button', textContent: 'Update', onclick: update }),
       h('button', { type: 'button', textContent: 'Remove', onclick: async () => { await api('DELETE', `/me/cart/items/${item.id}`); reload(); } }),
+      item.remaining_quantity != null ? h('span', { className: 'meta', textContent: `${item.remaining_quantity} left` }) : '',
       h('span', { className: 'meta', textContent: `= ${item.line_total}` })),
     message);
 }

@@ -280,9 +280,7 @@ class DealItemRead(BaseModel):
             description=item.description,
             unit=item.unit,
             quantity=item.quantity,
-            remaining_quantity=(
-                max(item.quantity - item.ordered_quantity, 0) if item.quantity is not None else None
-            ),
+            remaining_quantity=item.remaining_quantity,
             original_price=item.original_price,
             deal_price=item.deal_price,
             discount_percent=discount_percent(item.original_price, item.deal_price),

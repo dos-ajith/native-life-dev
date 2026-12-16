@@ -40,6 +40,7 @@ class CartItemRead(BaseModel):
     name: str
     unit: str | None
     quantity: int
+    remaining_quantity: int | None
     unit_price: Decimal | None
     line_total: Decimal | None
 
@@ -53,6 +54,7 @@ class CartItemRead(BaseModel):
             name=item.name,
             unit=item.unit,
             quantity=cart_item.quantity,
+            remaining_quantity=item.remaining_quantity,
             unit_price=item.deal_price,
             line_total=item.deal_price * cart_item.quantity
             if item.deal_price is not None

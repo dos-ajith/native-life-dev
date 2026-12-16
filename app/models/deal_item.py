@@ -61,3 +61,9 @@ class DealItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             .where(OrderItem.deal_item_id == cls.id, Order.status != OrderStatus.CANCELLED)
             .scalar_subquery()
         )
+
+    @property
+    def remaining_quantity(self) -> int | None:
+        if self.quantity is None:
+            return None
+        return max(self.quantity - self.ordered_quantity, 0)

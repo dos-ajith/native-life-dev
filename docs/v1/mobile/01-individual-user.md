@@ -352,6 +352,7 @@ Base `/api/v1`. A deal's creator chooses how buyers order: `individual` (default
 - For several sets, send every item with the number of sets as its `quantity`. There is no `sets` field.
 - Add each item to the cart with `POST /me/cart/items`. An incomplete set is refused only at checkout.
 - `GET /me/cart` and every cart response that returns the cart include `purchase_mode` on each entry of `deals`. For an `all_together` deal, keep its lines at the same quantity and make sure every item of the deal is in the cart; a missing item is also refused at checkout.
+- Each item in the cart's `deals` has `remaining_quantity`, the same value as on the deal's items: how many can still be ordered, `null` for no limit. It does not subtract what is in the cart, and it can be lower than the line's `quantity` when others ordered in the meantime.
 - The set price is the sum of the items' `deal_price`. The sets still available are the lowest `remaining_quantity` of the items, ignoring `null` (no limit).
 
 ### New errors

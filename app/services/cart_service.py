@@ -212,10 +212,8 @@ def _ensure_quantity_allowed(quantity: int) -> None:
 
 
 def _ensure_quantity_available(item: DealItem, quantity: int) -> None:
-    if item.quantity is None:
-        return
-    remaining = max(item.quantity - item.ordered_quantity, 0)
-    if quantity > remaining:
+    remaining = item.remaining_quantity
+    if remaining is not None and quantity > remaining:
         raise BusinessRuleError(
             DealMessages.ORDER_ITEM_LIMIT_EXCEEDED.format(remaining=remaining, name=item.name)
         )
