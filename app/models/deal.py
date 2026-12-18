@@ -6,6 +6,7 @@ from uuid import UUID
 from geoalchemy2 import Geometry
 from geoalchemy2.shape import to_shape
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Enum,
     ForeignKey,
@@ -32,11 +33,13 @@ if TYPE_CHECKING:
     from app.models.user import User
 
 DEALS_ROOT_CATEGORY_NAME = "Deals"
+BULK_DEAL_CATEGORY_SLUG = "bulk-deal"
 
 
 class DealStatus(enum.StrEnum):
     DRAFT = "draft"
     PENDING_ACCEPTANCE = "pending_acceptance"
+    HELD_FOR_REVIEW = "held_for_review"
     IN_REVIEW = "in_review"
     PUBLISHED = "published"
     BLOCKED = "blocked"
@@ -50,6 +53,40 @@ class DealStatus(enum.StrEnum):
 class DealPurchaseMode(enum.StrEnum):
     INDIVIDUAL = "individual"
     ALL_TOGETHER = "all_together"
+
+
+class DealType(enum.StrEnum):
+    DEAL = "deal"
+    BULK_DEAL = "bulk_deal"
+
+
+class DealDeliveredBy(enum.StrEnum):
+    BUSINESS = "business"
+    DEAL_CREATOR = "deal_creator"
+    DELIVERY_PARTNER = "delivery_partner"
+
+
+class DealDeliveryOption(enum.StrEnum):
+    INSTANT = "instant"
+    ROUTE = "route"
+    SELF_PICKUP = "self_pickup"
+    GROUP = "group"
+
+
+DELIVERY_OPTIONS_BY_DELIVERER = {
+    DealDeliveredBy.BUSINESS: (
+        DealDeliveryOption.INSTANT,
+        DealDeliveryOption.ROUTE,
+        DealDeliveryOption.SELF_PICKUP,
+    ),
+    DealDeliveredBy.DEAL_CREATOR: (DealDeliveryOption.INSTANT, DealDeliveryOption.GROUP),
+    DealDeliveredBy.DELIVERY_PARTNER: (),
+}
+
+DEAL_TYPE_CATEGORY_NAMES = {
+    DealType.DEAL: "Deal",
+    DealType.BULK_DEAL: "Bulk Deal",
+}
 
 
 class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -96,6 +133,19 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ),
         default=DealStatus.DRAFT,
     )
+    deal_type: Mapped[DealType] = mapped_column(
+        Enum(
+            DealType,
+            name="deal_type",
+            native_enum=True,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        server_default=DealType.DEAL.value,
+        default=DealType.DEAL,
+    )
+    pre_booking_enabled: Mapped[bool] = mapped_column(
+        Boolean(), server_default=text("false"), default=False
+    )
     purchase_mode: Mapped[DealPurchaseMode] = mapped_column(
         Enum(
             DealPurchaseMode,
@@ -120,6 +170,19 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     delivery_options: Mapped[list[str]] = mapped_column(
         ARRAY(String(20)),
         server_default=text("ARRAY['instant','route','self_pickup']::varchar[]"),
+    )
+    delivered_by: Mapped[DealDeliveredBy] = mapped_column(
+        Enum(
+            DealDeliveredBy,
+            name="deal_delivered_by",
+            native_enum=True,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        server_default=DealDeliveredBy.BUSINESS.value,
+        default=DealDeliveredBy.BUSINESS,
+    )
+    route_requested: Mapped[bool] = mapped_column(
+        Boolean(), server_default=text("false"), default=False
     )
     starts_at: Mapped[datetime | None] = mapped_column(default=None)
     valid_until: Mapped[datetime | None] = mapped_column(default=None)
@@ -151,8 +214,7 @@ class Deal(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         overlaps="images",
     )
     accepted_invitation: Mapped["DealInvitation | None"] = relationship(
-        primaryjoin="and_(DealInvitation.deal_id == Deal.id, "
-        "DealInvitation.status == 'accepted')",
+        primaryjoin="and_(DealInvitation.deal_id == Deal.id, DealInvitation.status == 'accepted')",
         viewonly=True,
         uselist=False,
     )

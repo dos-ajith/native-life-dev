@@ -112,6 +112,8 @@ keeps full access even if a new permission is added before the seeder runs.
 | `booking.refund.manage` | ✓ |  |  |  |  |  |  |
 | `deal.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `deal.view_any` | ✓ |  |  |  |  |  |  |
+| `deal.review_held` | ✓ |  |  |  |  |  |  |
+| `seller_verification.review` | ✓ |  |  |  |  |  |  |
 | `role_upgrade_request.create` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `role_upgrade_request.view_own` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `role_upgrade_request.view_any` | ✓ |  |  |  |  |  |  |
@@ -176,7 +178,8 @@ the checks of a normal submit. The picked candidate still has to accept.
 
 ## Reported reviews
 
-The person who was rated (business owner, deal seller, Promoter or Delivery Partner)
+The person who was rated (business owner, deal seller, Promoter or Delivery Partner; the
+seller of an individual deal also gets a rating of their own)
 lists the reviews they received under `/me/received-ratings`, without the buyer's name
 or order number, and can report each one once with a reason.
 
@@ -255,6 +258,16 @@ upgrade one to a verified role, or downgrade back to Individual User. The four
 - The same permission and village scope let them list route runs whose Promoter
   has not received the run's cash and finish such a run with a reason
   (`/admin/delivery-route-runs`).
+- `seller_verification.review` lists, opens, approves or asks for a change on seller
+  and farm fresh verifications (`/admin/seller-verifications`,
+  `/admin/farm-verifications`). No role but Super Admin has it by default; Super
+  Admin grants it to a role such as Native Admin, who then sees and is notified
+  about only sellers whose primary native place is the village they administer.
+- `deal.review_held` publishes or rejects, with a reason, deals held because the
+  seller's recent ratings are low (`/admin/deals/{deal_id}/review/publish` and
+  `/review/reject`), and lists them through `/admin/deals?status=held_for_review`.
+  Only Super Admin has it by default; it can be granted to a role such as Native
+  Admin. Holders are notified of each held deal.
 - `delivery_cash.mark_received` lets an admin list a Delivery Partner's
   unreceived COD cash per Promoter and mark it received on the Promoter's
   behalf with a reason (`/admin/delivery-cash`). It uses the same village

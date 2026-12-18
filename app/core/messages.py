@@ -332,6 +332,8 @@ class LostFoundMessages:
 
 class DealMessages:
     CREATED = "Deal created"
+    TYPE_REQUIRED = "Choose a deal type: deal or bulk deal"
+    CATEGORIES_NOT_SET_UP = "Deals cannot be created yet. Please contact support"
     RETRIEVED = "Deal retrieved"
     LIST_RETRIEVED = "Deals retrieved"
     COUNTS_RETRIEVED = "Deal counts retrieved"
@@ -388,12 +390,35 @@ class DealMessages:
     END_BEFORE_START = "valid_until must be after starts_at"
     PICKUP_OR_DELIVERY_REQUIRED = "Provide pickup_location or delivery_details"
     DELIVERY_OPTIONS_DUPLICATE = "delivery_options must not repeat an option"
+    DELIVERY_OPTIONS_REQUIRED = "Choose at least one delivery option: {allowed}"
+    DELIVERY_OPTIONS_NOT_ALLOWED = (
+        "These delivery options do not fit who delivers the deal: {options}. Choose from: {allowed}"
+    )
+    DELIVERY_PARTNER_HAS_NO_OPTIONS = (
+        "A deal delivered directly by a Delivery Partner has no delivery options to choose"
+    )
+    HELD_FOR_REVIEW = (
+        "Your recent ratings are low, so an admin reviews this deal before it goes live. "
+        "You are told when it is published or sent back"
+    )
+    NOT_HELD_FOR_REVIEW = "This deal is not waiting for an admin review"
+    REVIEW_PUBLISHED = "Deal published after review"
+    REVIEW_REJECTED = "Deal sent back to the seller's drafts"
     SELF_PICKUP_NEEDS_LOCATION = "pickup_location is required when self pickup is offered"
     PICKUP_COORDINATES_INCOMPLETE = "Provide both pickup_latitude and pickup_longitude"
     PICKUP_COORDINATES_REQUIRED = "Pin the pickup location on the map before submitting the deal"
     BUSINESS_LOCATION_REQUIRED = (
         "The business has no map location yet. Its owner must pin it before deals can be "
         "submitted for it"
+    )
+    SELLER_NOT_VERIFIED = "Complete your seller verification before creating or submitting a deal"
+    FARM_NOT_VERIFIED = "Complete your farm fresh verification before offering pre-booking"
+    PRE_BOOKING_BULK_ONLY = "Pre-booking is only available on a bulk deal"
+    BUSINESS_NOT_VERIFIED = "This business must be verified before deals can be sold for it"
+    PAYOUT_ACCOUNT_REQUIRED = "Add your bank account or UPI ID before creating or submitting a deal"
+    BUSINESS_PAYOUT_ACCOUNT_REQUIRED = (
+        "The business has no bank account or UPI ID yet. Its owner must add it before deals can "
+        "be created or submitted for it"
     )
     BUSINESS_NOT_OWNED = (
         "You can only create deals for your own business, or as a promoter for a business "
@@ -534,6 +559,7 @@ class OrderMessages:
     CANCELLED = "Order cancelled"
     NOT_FOUND = "Order not found"
     USE_CANCEL = "Use the cancel endpoint to cancel an order"
+    PRE_BOOKED = "This is a pre-booked order. You can confirm it once the deal starts"
     SHIPPED_BY_PICKUP_CODE = "Enter the Delivery Partner's pickup code to hand this order over"
     DELIVERED_BY_COURIER = (
         "Delivered orders are completed by the delivery person with an OTP and a photo"
@@ -900,6 +926,16 @@ class NotificationMessages:
         "You were taken offline because your location stopped updating. "
         "Go online again to receive offers."
     )
+    SELLER_VERIFICATION_SUBMITTED = "{actor} sent a seller verification request"
+    SELLER_VERIFICATION_APPROVED = "You are now a verified seller."
+    SELLER_VERIFICATION_NEEDS_CHANGE = (
+        "Your seller verification needs a change. Fix it and send it again: {review_note}"
+    )
+    FARM_VERIFICATION_SUBMITTED = "{actor} sent a farm fresh verification request"
+    FARM_VERIFICATION_APPROVED = "Your farm is now farm fresh verified."
+    FARM_VERIFICATION_NEEDS_CHANGE = (
+        "Your farm fresh verification needs a change. Fix it and send it again: {review_note}"
+    )
     DELIVERY_VEHICLE_VERIFIED = "Your vehicle '{vehicle_name}' has been verified."
     DELIVERY_VEHICLE_REJECTED = (
         "Your vehicle '{vehicle_name}' was not verified. Reason: {review_note}"
@@ -992,6 +1028,9 @@ class NotificationMessages:
     DEAL_REPUBLISH_REJECTED = "{actor} rejected publishing your deal '{deal_name}' again"
     DEAL_CANCELLED = "{actor} cancelled the deal '{deal_name}' you joined"
     DEAL_HELD = "{actor} put the deal '{deal_name}' on hold."
+    DEAL_HELD_FOR_REVIEW = "{actor}'s deal '{deal_name}' is waiting for your review"
+    DEAL_REVIEW_PUBLISHED = "{actor} reviewed your deal '{deal_name}'. It is now published."
+    DEAL_REVIEW_REJECTED = "{actor} sent your deal '{deal_name}' back to your drafts"
     DEAL_HOLD_RELEASED = (
         "{actor} released the hold on the deal '{deal_name}'. It is published again."
     )
@@ -1206,14 +1245,19 @@ class AIMessages:
     DEAL_OPTION_CONFIRM = "Yes, create it"
     DEAL_OPTION_CANCEL = "Cancel this deal"
     DEAL_OPTION_CHANGE = "I want to change something"
-    DEAL_OPTION_CATEGORY_PROMPT = "Category: {name}"
+    DEAL_OPTION_TYPE_DEAL = "Deal"
+    DEAL_OPTION_TYPE_BULK = "Bulk deal"
+    DEAL_OPTION_TYPE_PROMPT = "Deal type: {name}"
     DEAL_OPTION_SELF_PICKUP = "Self pickup"
     DEAL_OPTION_INSTANT = "Instant delivery"
     DEAL_OPTION_ROUTE = "Route delivery"
+    DEAL_OPTION_GROUP = "Group delivery"
     DEAL_OPTION_ALL_DELIVERY = "All of them"
-    DEAL_OPTION_ALL_DELIVERY_PROMPT = (
-        "All options: self pickup, instant delivery and route delivery"
-    )
+    DEAL_OPTION_ALL_DELIVERY_PROMPT = "All options: {options}"
+    DEAL_OPTION_DELIVERED_BY_CREATOR = "I deliver it myself"
+    DEAL_OPTION_DELIVERED_BY_BUSINESS = "Stock at a local Business"
+    DEAL_OPTION_DELIVERED_BY_PARTNER = "A Delivery Partner collects from me"
+    DEAL_OPTION_DELIVERED_BY_PROMPT = "Who delivers: {name}"
     DEAL_CANCELLED = "Your deal was cancelled and nothing was created."
     DEAL_DRAFT_CREATED = (
         "Your draft deal “{title}” has been created. Add cover images and submit it "
@@ -1224,12 +1268,13 @@ class AIMessages:
     )
     DEAL_CREATE_FAILED = "I couldn't create the deal yet: {problems}"
     DEAL_QUESTION_NAME = "What would you like to call this deal?"
-    DEAL_QUESTION_CATEGORY = "Which category fits this deal? Pick one below."
+    DEAL_QUESTION_TYPE = "Is this a deal or a bulk deal? Pick one below."
     DEAL_QUESTION_ITEMS = (
         "What are you selling? Tell me the item, quantity, unit, original price and deal price."
     )
     DEAL_QUESTION_STARTS_AT = "When should the deal start?"
     DEAL_QUESTION_VALID_UNTIL = "When should the deal end?"
+    DEAL_QUESTION_DELIVERED_BY = "Who will deliver the orders? Pick one below."
     DEAL_QUESTION_DELIVERY = "How will buyers get it? Pick an option below."
     DEAL_QUESTION_PICKUP = "Where can buyers pick it up, or what are the delivery details?"
     DEAL_QUESTION_CONFIRM = "All details are ready. Shall I create the draft deal?"
@@ -1503,6 +1548,17 @@ class RoleDocumentMessages:
         "The key must start with a letter and use only lowercase letters, digits and underscores"
     )
     FORMATS_DUPLICATED = "List each format once"
+
+
+class VerificationDocumentMessages:
+    LIST_RETRIEVED = "Verification documents retrieved"
+    CREATED = "Verification document added"
+    UPDATED = "Verification document updated"
+    DELETED = "Verification document removed"
+    NOT_FOUND = "Verification document not found"
+    KEY_ALREADY_USED = "This verification already has a document with this key"
+    UNKNOWN_DOCUMENT = "This verification does not ask for a document with the key '{key}'"
+    TOO_MANY_FILES = "{label}: you can add up to {max_files} file(s)"
 
 
 class GeographyMessages:
@@ -1920,6 +1976,44 @@ class PayoutAccountMessages:
     NOT_FOUND = "No payout account added yet"
     ENCRYPTION_DISABLED = "Payout accounts are not configured on this server"
     DETAILS_REQUIRED = "Add a bank account with IFSC, or a UPI ID"
+
+
+class SellerVerificationMessages:
+    RETRIEVED = "Seller verification retrieved"
+    SAVED = "Seller details saved"
+    DOCUMENT_ADDED = "Document added"
+    DOCUMENT_DELETED = "Document deleted"
+    DOCUMENT_NOT_FOUND = "Document not found"
+    SUBMITTED = "Sent for verification"
+    INCOMPLETE = "Add these before sending for verification: {items}"
+    ALREADY_PENDING = "Your seller verification is being reviewed and cannot be changed now"
+    ALREADY_APPROVED = "You are already a verified seller"
+    NOT_REQUIRED = "You are a verified Promoter; seller verification is not needed"
+
+
+class FarmVerificationMessages:
+    RETRIEVED = "Farm fresh verification retrieved"
+    SAVED = "Farm location saved"
+    FILE_ADDED = "File added"
+    FILE_DELETED = "File deleted"
+    FILE_NOT_FOUND = "File not found"
+    SUBMITTED = "Sent for farm fresh verification"
+    LOCATION_INCOMPLETE = "Send both the latitude and the longitude of the farm"
+    INCOMPLETE = "Add these before sending for farm fresh verification: {items}"
+    ALREADY_PENDING = "Your farm fresh verification is being reviewed and cannot be changed now"
+    ALREADY_APPROVED = "Your farm is already verified"
+
+
+class VerificationReviewMessages:
+    LIST_RETRIEVED = "Verification requests retrieved"
+    RETRIEVED = "Verification request retrieved"
+    APPROVED = "Verification approved"
+    CHANGE_REQUESTED = "Change requested from the seller"
+    NOT_FOUND = "Verification request not found"
+    FILE_NOT_FOUND = "File not found"
+    NOT_PENDING = "This verification request is not waiting for review"
+    CANNOT_REVIEW_OWN = "You cannot review your own verification request"
+    JURISDICTION_NOT_SET = "No native place is assigned to you to review sellers"
 
 
 class DuesMessages:

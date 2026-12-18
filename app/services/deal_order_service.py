@@ -33,7 +33,7 @@ from app.schemas.order import OrderRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.business_service import BusinessService
 from app.services.deal_access_policy import DealAccessPolicy, get_deal
-from app.services.deal_availability import ensure_deal_open
+from app.services.deal_availability import earliest_delivery, ensure_deal_open
 from app.services.deal_commerce_resolver import DealCommerceResolver
 from app.services.deal_delivery_service import DealDeliveryService
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
@@ -168,7 +168,7 @@ class DealOrderService:
             payload.delivery_option,
             DeliveryTarget.from_address(address) if address is not None else None,
             payload.route_id,
-            deal_clock_now(),
+            earliest_delivery(deal, deal_clock_now()),
         )
         shipped_to = address if plan.option != DeliveryOption.SELF_PICKUP else None
         lines = _order_lines(deal, payload.items)

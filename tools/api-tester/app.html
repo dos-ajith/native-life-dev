@@ -1221,6 +1221,7 @@ const RECEIVED_RATING_CHIPS = [
   { id: 'deal', label: 'Deal' },
   { id: 'promoter', label: 'Promoter' },
   { id: 'delivery_partner', label: 'Delivery Partner' },
+  { id: 'seller', label: 'Seller' },
 ];
 
 function ratingReportText(report) {
@@ -1290,7 +1291,7 @@ function myOrdersScreen() {
   select('');
 }
 
-const RATING_SUBJECT_LABELS = { deal: 'Deal', promoter: 'Promoter', delivery_partner: 'Delivery Partner', business: 'Business' };
+const RATING_SUBJECT_LABELS = { deal: 'Deal', promoter: 'Promoter', delivery_partner: 'Delivery Partner', business: 'Business', seller: 'Seller' };
 const RATEABLE_ORDER_STATUSES = ['delivered', 'cancelled'];
 const RATEABLE_BOOKING_STATUSES = ['completed'];
 const LOW_RATING_MAX = 2;
@@ -3040,12 +3041,13 @@ function lostFoundImagesScreen(item) {
 const POST_TEXT_LIMIT = 500;
 const POST_MAX_IMAGES = 5;
 const DEAL_MAX_IMAGES = 4;
-const DEAL_CATEGORY_SLUG = 'deals';
+const DEAL_TYPES = { deal: 'Deal', bulk_deal: 'Bulk deal' };
 const PERCENT = 100;
 const DEAL_STATUS_CHIPS = [
   { id: '', label: 'All' },
   { id: 'draft', label: 'Draft' },
   { id: 'pending_acceptance', label: 'Pending' },
+  { id: 'held_for_review', label: 'Held for review' },
   { id: 'in_review', label: 'In review' },
   { id: 'published', label: 'Published' },
   { id: 'blocked', label: 'Blocked' },
@@ -3065,6 +3067,7 @@ const OWNER_REVIEW_CHIPS = [
 
 const DEAL_STATUS_LABELS = {
   pending_acceptance: 'Pending acceptance',
+  held_for_review: 'Held for admin review (low ratings)',
   in_review: 'In Promoter review',
   pending_owner_approval: 'Awaiting business owner approval',
   blocked: 'Blocked by business owner',
@@ -3252,26 +3255,93 @@ function createPostScreen() {
 }
 
 const SELF_PICKUP = 'self_pickup';
-const DEAL_DELIVERY_CHOICES = [
-  { value: 'instant', label: 'Instant delivery' },
-  { value: 'route', label: 'Route delivery' },
-  { value: 'self_pickup', label: 'Self pickup' },
-];
+const DEAL_DELIVERERS = {
+  business: {
+    label: 'Stock at the Business',
+    choices: [
+      { value: 'instant', label: 'Instant delivery' },
+      { value: 'route', label: 'Ask for route delivery (the Promoter decides)' },
+      { value: 'self_pickup', label: 'Self pickup' },
+    ],
+  },
+  deal_creator: {
+    label: 'I deliver it myself',
+    choices: [
+      { value: 'instant', label: 'Instant: deliver each order as it comes' },
+      { value: 'group', label: 'Group: deliver all orders together, when the deal ends or the minimum joiners are reached' },
+    ],
+  },
+  delivery_partner: { label: 'Delivery Partner directly', choices: [] },
+};
 
-function deliveryOptionPicker(selected) {
-  const choices = DEAL_DELIVERY_CHOICES.map((choice) => ({
-    ...choice,
-    box: h('input', { type: 'checkbox', checked: selected.includes(choice.value) }),
-  }));
-  const el = h('div', { className: 'stack' }, choices.map((choice) => h('label', { className: 'row' }, choice.box, h('span', { textContent: choice.label }))));
+function deliveryOptionPicker(selected, deliveredBy = 'business') {
+  const deliverer = h('select', {}, Object.entries(DEAL_DELIVERERS).map(([value, { label }]) => h('option', { value, textContent: label, selected: value === deliveredBy })));
+  const optionsBox = h('div', { className: 'stack' });
+  let choices = [];
+  const draw = (ticked) => {
+    choices = DEAL_DELIVERERS[deliverer.value].choices.map((choice) => ({
+      ...choice,
+      box: h('input', { type: 'checkbox', checked: ticked.includes(choice.value) }),
+    }));
+    optionsBox.replaceChildren(
+      ...(choices.length
+        ? [h('label', { textContent: 'Delivery options offered * (customers choose from these)' }), ...choices.map((choice) => h('label', { className: 'row' }, choice.box, h('span', { textContent: choice.label })))]
+        : [h('div', { className: 'hint', textContent: 'No options to choose: a Delivery Partner collects from you once the deal ends.' })]),
+      deliverer.value === 'business' ? '' : h('div', { className: 'hint', textContent: 'No Promoter or Business needed: the deal goes live on submit unless your recent ratings are low.' }));
+  };
   const values = () => choices.filter((choice) => choice.box.checked).map((choice) => choice.value);
-  return { el, values };
+  deliverer.onchange = () => draw(values());
+  draw(selected);
+  const el = h('div', { className: 'stack' }, h('label', { textContent: 'Who delivers? *' }), deliverer, optionsBox);
+  return { el, values, deliveredBy: () => deliverer.value, needsChoice: () => choices.length > 0 && !values().length };
+}
+
+function deliverySummary(deal) {
+  const options = deal.delivery_options.map((option) => option.replace('_', ' ')).join(', ') || 'none';
+  const route = deal.route_requested && !deal.delivery_options.includes('route') ? ' · the seller asked for route' : '';
+  return `Delivered by: ${DEAL_DELIVERERS[deal.delivered_by].label} · Delivery options: ${options}${route}`;
 }
 
 const DEAL_PURCHASE_MODES = {
   individual: 'Individual — buyers choose items',
   all_together: 'All together — buyers order every item, same quantity',
 };
+
+function dealTypePicker(selected = '') {
+  return h('select', {},
+    ...(selected ? [] : [h('option', { value: '', textContent: 'Choose a deal type' })]),
+    ...Object.entries(DEAL_TYPES).map(([value, label]) => h('option', { value, textContent: label, selected: value === selected })));
+}
+
+function preBookingPicker(dealType, selected = false) {
+  const box = h('input', { type: 'checkbox', checked: selected });
+  const note = h('div', { className: 'stack' });
+  const el = h('div', { className: 'card stack' },
+    h('label', { className: 'row' }, box, h('span', { textContent: 'Allow pre-booking: buyers order and pay before the start date' })), note);
+  const isBlocked = () => !el.hidden && box.checked && note.childElementCount > 0;
+  const check = async () => {
+    note.replaceChildren();
+    if (!box.checked) return;
+    const res = await api('GET', FARM_VERIFICATION_PATH);
+    if (!box.checked || (res.ok && res.data.status === 'approved')) return;
+    const status = res.ok ? res.data.status : '';
+    note.replaceChildren(
+      h('div', { className: 'err', textContent: res.ok ? `Pre-booking needs farm fresh verification. Yours is ${status}.` : errorText(res) }),
+      status === 'pending'
+        ? h('div', { className: 'hint', textContent: 'Wait for the approval, or untick pre-booking to continue without it.' })
+        : h('div', { className: 'hint', textContent: 'Verify your farm first, or untick pre-booking to continue without it. Opening the verification clears this form.' }),
+      h('button', { type: 'button', textContent: status === 'pending' ? 'View farm fresh verification' : 'Verify my farm', onclick: () => farmVerificationScreen() }));
+  };
+  const sync = () => {
+    el.hidden = dealType.value !== 'bulk_deal';
+    if (el.hidden) box.checked = false;
+    check();
+  };
+  box.onchange = check;
+  dealType.addEventListener('change', sync);
+  sync();
+  return { el, isBlocked, value: () => !el.hidden && box.checked };
+}
 
 function purchaseModePicker(selected = 'individual') {
   return h('select', {}, Object.entries(DEAL_PURCHASE_MODES).map(([value, label]) => h('option', { value, textContent: label, selected: value === selected })));
@@ -3326,17 +3396,29 @@ function promotableLabel(business) {
   return `${business.name}${owner}${history}`;
 }
 
+function sellerReadinessNote() {
+  const note = h('div', { className: 'card stack', hidden: true });
+  api('GET', SELLER_VERIFICATION_PATH).then((res) => {
+    if (!res.ok) return;
+    const { is_required: isRequired, status, payout_account: account } = res.data;
+    const problems = [];
+    if (isRequired && status !== 'approved') problems.push(`Seller verification is ${status}. It must be approved before you can create or submit your own deals.`);
+    if (!account) problems.push('Add a bank account or UPI ID before selling your own items.');
+    if (!problems.length) return;
+    note.append(
+      ...problems.map((textContent) => h('div', { className: 'err', textContent })),
+      h('button', { type: 'button', textContent: 'Open seller verification', onclick: () => sellerVerificationScreen() }));
+    note.hidden = false;
+  });
+  return note;
+}
+
 function dealCreateScreen() {
   const state = { businessId: '', isMine: true };
   const images = h('input', { type: 'file', multiple: true, accept: 'image/*' });
   const title = h('input', { type: 'text', placeholder: 'eg. fresh vegetable bulk deal' });
-  const category = h('select', {}, h('option', { value: '', textContent: 'Loading…' }));
-  loadAllOptions(`/categories?parent_slug=${DEAL_CATEGORY_SLUG}`).then(async (children) => {
-    const options = children.length
-      ? children
-      : (await loadAllOptions('/categories')).filter((c) => c.slug === DEAL_CATEGORY_SLUG);
-    category.replaceChildren(h('option', { value: '', textContent: 'Select category' }), ...options.map((o) => h('option', { value: o.id, textContent: o.name })));
-  });
+  const dealType = dealTypePicker();
+  const preBooking = preBookingPicker(dealType);
   const description = h('textarea', { placeholder: "Describe the deal, what's included, quality, brand, etc.", maxLength: POST_TEXT_LIMIT });
   const sellerType = h('select', {},
     h('option', { value: 'individual', textContent: 'Individual — I sell these items myself' }));
@@ -3394,9 +3476,10 @@ function dealCreateScreen() {
   const error = h('div', { className: 'err' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Publish Deal' });
   const el = h('form', { className: 'stack' },
+    sellerReadinessNote(),
+    h('label', { textContent: 'Deal type *' }), dealType, preBooking.el,
     h('label', { textContent: `Cover images (up to ${DEAL_MAX_IMAGES}) — the first one is the thumbnail` }), images,
     h('label', { textContent: 'Deal title *' }), title,
-    h('label', { textContent: 'Category *' }), category,
     h('label', { textContent: 'Description' }), description,
     sellAs, businessBox,
     h('label', { textContent: 'Items & prices *' }), itemsBox,
@@ -3405,7 +3488,7 @@ function dealCreateScreen() {
     h('label', { textContent: 'Target & progress' }), minJoiners,
     h('label', { textContent: 'Start date & time *' }), startsAt,
     h('label', { textContent: 'End date & time *' }), validUntil,
-    h('label', { textContent: 'Delivery options offered * (customers choose from these)' }), deliveryPicker.el,
+    deliveryPicker.el,
     h('label', { textContent: 'Pickup / delivery details * (at least one)' }), pickup, delivery,
     pin.el,
     h('div', { className: 'hint', textContent: 'Needed before submit. Leave empty on a business deal to use the business location. A deal for another owner’s business always uses the business location.' }),
@@ -3418,6 +3501,10 @@ function dealCreateScreen() {
       error.textContent = `You can add up to ${DEAL_MAX_IMAGES} photos.`;
       return;
     }
+    if (preBooking.isBlocked()) {
+      error.textContent = 'Verify your farm before offering pre-booking, or untick it.';
+      return;
+    }
     if (!startsAt.value || !validUntil.value) {
       error.textContent = 'Choose a start and an end date.';
       return;
@@ -3427,7 +3514,7 @@ function dealCreateScreen() {
       return;
     }
     const deliveryOptions = deliveryPicker.values();
-    if (!deliveryOptions.length) {
+    if (deliveryPicker.needsChoice()) {
       error.textContent = 'Offer at least one delivery option.';
       return;
     }
@@ -3443,7 +3530,9 @@ function dealCreateScreen() {
     });
     const body = formOf({
       name: title.value,
-      category_id: category.value,
+      deal_type: dealType.value,
+      pre_booking_enabled: preBooking.value(),
+      delivered_by: deliveryPicker.deliveredBy(),
       description: description.value,
       business_id: business.value,
       min_joiners: minJoiners.value,
@@ -3477,7 +3566,13 @@ function dealCreatedScreen(deal, submitResult) {
   const status = submitResult.ok ? submitResult.data.deal.status : null;
   const publishedByYou = status === 'published';
   const backToDraft = status === 'draft';
-  const lines = publishedByYou
+  const publishedDirectly = publishedByYou && deal.delivered_by !== 'business';
+  const heldForReview = status === 'held_for_review';
+  const lines = heldForReview
+    ? [submitResult.message, 'A Super Admin publishes it or sends it back to your drafts with a reason.']
+    : publishedDirectly
+    ? [submitResult.message, 'No Promoter or Business is needed for a deal you or a Delivery Partner deliver, so it is live now.']
+    : publishedByYou
     ? ['You are an accepting promoter, so the deal is live now.']
     : backToDraft
     ? [submitResult.message, 'Open My deals to edit it and submit again.']
@@ -3485,7 +3580,7 @@ function dealCreatedScreen(deal, submitResult) {
     ? [submitResult.message, 'You are told when a business or a Promoter answers. If nobody is left to ask, the deal comes back to your drafts.']
     : [`The deal was saved as a draft, but submitting failed: ${errorText(submitResult)}`, 'Open My deals to fix it and submit again.'];
   screenOf(
-    h('h2', { textContent: publishedByYou ? 'Deal published' : backToDraft ? 'Back in your drafts' : submitResult.ok ? 'Deal submitted' : 'Deal saved as draft' }),
+    h('h2', { textContent: heldForReview ? 'Waiting for admin review' : publishedByYou ? 'Deal published' : backToDraft ? 'Back in your drafts' : submitResult.ok ? 'Deal submitted' : 'Deal saved as draft' }),
     h('div', { className: 'card' }, h('strong', { textContent: deal.name }), lines.map((line) => h('div', { className: submitResult.ok ? '' : 'err', textContent: line }))),
     h('button', { className: 'primary', type: 'button', textContent: 'Open My deals', onclick: myDealsScreen }),
     linkButton('Back to Home', () => homeScreen('home')),
@@ -3531,7 +3626,7 @@ async function dealPreviewScreen(dealId) {
   content.append(h('div', { className: 'card' },
     deal.images.map((image) => privateImage(image.file_url)),
     h('strong', { textContent: deal.name }),
-    line(`Status: ${deal.status} · ${deal.category.name}`),
+    line(`Status: ${deal.status} · ${DEAL_TYPES[deal.deal_type]}${deal.pre_booking_enabled ? ' · pre-booking open before the start' : ''}`),
     dealHoldLine(deal),
     line(`By ${deal.creator.name}${deal.business ? ` · ${deal.business.name}` : ''}`),
     participationLine(deal),
@@ -3543,7 +3638,7 @@ async function dealPreviewScreen(dealId) {
     deal.pickup_location ? line(`Pickup: ${deal.pickup_location}`) : '',
     line(deal.pickup_latitude != null ? `Pickup pin: ${deal.pickup_latitude}, ${deal.pickup_longitude}` : 'Pickup pin: not set'),
     deal.delivery_details ? line(`Delivery: ${deal.delivery_details}`) : '',
-    line(`Delivery options: ${deal.delivery_options.map((option) => option.replace('_', ' ')).join(', ')}`),
+    line(deliverySummary(deal)),
     deal.natives.length ? line(`Villages: ${deal.natives.map((native) => native.village_name).join(', ')}`) : ''));
 }
 
@@ -3596,11 +3691,8 @@ async function dealEditScreen(dealId) {
   }
   const deal = res.data;
   const title = h('input', { type: 'text', value: deal.name });
-  const category = h('select', {}, h('option', { value: deal.category.id, textContent: deal.category.name }));
-  loadAllOptions(`/categories?parent_slug=${DEAL_CATEGORY_SLUG}`).then((children) => {
-    if (!children.length) return;
-    category.replaceChildren(...children.map((o) => h('option', { value: o.id, textContent: o.name, selected: o.id === deal.category.id })));
-  });
+  const dealType = dealTypePicker(deal.deal_type);
+  const preBooking = preBookingPicker(dealType, deal.pre_booking_enabled);
   const description = h('textarea', { maxLength: POST_TEXT_LIMIT, value: deal.description ?? '' });
   const minJoiners = h('input', { type: 'number', min: '1', placeholder: 'Minimum joiners (optional)', value: deal.min_joiners ?? '' });
   const purchaseMode = purchaseModePicker(deal.purchase_mode);
@@ -3609,19 +3701,19 @@ async function dealEditScreen(dealId) {
   const pickup = h('input', { type: 'text', placeholder: 'Pickup location', value: deal.pickup_location ?? '' });
   const delivery = h('input', { type: 'text', placeholder: 'Delivery details', value: deal.delivery_details ?? '' });
   const pin = pickupPin(deal);
-  const deliveryPicker = deliveryOptionPicker(deal.delivery_options);
+  const deliveryPicker = deliveryOptionPicker(deal.delivery_options, deal.delivered_by);
   const error = h('div', { className: 'err' });
   const ok = h('div', { className: 'ok' });
   const button = h('button', { className: 'primary', type: 'submit', textContent: 'Save changes' });
   const form = h('form', { className: 'stack' },
+    h('label', { textContent: 'Deal type *' }), dealType, preBooking.el,
     h('label', { textContent: 'Deal title *' }), title,
-    h('label', { textContent: 'Category *' }), category,
     h('label', { textContent: 'Description' }), description,
     h('label', { textContent: 'How buyers order *' }), purchaseMode,
     h('label', { textContent: 'Target & progress' }), minJoiners,
     h('label', { textContent: 'Start date & time' }), startsAt,
     h('label', { textContent: 'End date & time' }), validUntil,
-    h('label', { textContent: 'Delivery options offered *' }), deliveryPicker.el,
+    deliveryPicker.el,
     h('label', { textContent: 'Pickup / delivery details (at least one)' }), pickup, delivery,
     pin.el,
     button, error, ok);
@@ -3633,7 +3725,8 @@ async function dealEditScreen(dealId) {
     const result = await api('PATCH', `/deals/${deal.id}`, {
       json: {
         name: title.value,
-        category_id: category.value,
+        deal_type: dealType.value,
+        pre_booking_enabled: preBooking.value(),
         description: description.value || null,
         min_joiners: minJoiners.value ? Number(minJoiners.value) : null,
         purchase_mode: purchaseMode.value,
@@ -3643,6 +3736,7 @@ async function dealEditScreen(dealId) {
         pickup_latitude: pin.latitude.value ? Number(pin.latitude.value) : null,
         pickup_longitude: pin.longitude.value ? Number(pin.longitude.value) : null,
         delivery_details: delivery.value || null,
+        delivered_by: deliveryPicker.deliveredBy(),
         delivery_options: deliveryPicker.values(),
       },
     });
@@ -3710,7 +3804,7 @@ function myDealCard(deal, reload) {
     buttons.push(h('button', { type: 'button', textContent: 'Edit', onclick: () => dealEditScreen(deal.id) }));
     buttons.push(h('button', {
       type: 'button',
-      textContent: 'Submit for acceptance',
+      textContent: deal.delivered_by === 'business' ? 'Submit for acceptance' : 'Submit and publish',
       onclick: async () => {
         message.textContent = '';
         const res = await api('POST', `/deals/${deal.id}/submit`);
@@ -3755,7 +3849,7 @@ function myDealCard(deal, reload) {
   if (['published', 'on_hold'].includes(deal.status)) {
     buttons.push(h('button', { type: 'button', textContent: 'Hold history', onclick: () => dealHoldHistoryScreen(deal, myDealsScreen) }));
   }
-  if (['pending_acceptance', 'in_review', 'published', 'blocked', 'pending_owner_approval', 'on_hold'].includes(deal.status)) {
+  if (['pending_acceptance', 'held_for_review', 'in_review', 'published', 'blocked', 'pending_owner_approval', 'on_hold'].includes(deal.status)) {
     buttons.push(h('button', {
       type: 'button',
       textContent: 'Cancel deal',
@@ -4711,6 +4805,243 @@ function payoutAccountCard(path) {
   api('GET', path).then((res) => show(res.ok ? res.data : null));
   box.append(h('strong', { textContent: 'Bank / UPI details for payouts' }), current, holder, number, ifsc, upi, save, message);
   return box;
+}
+
+const SELLER_VERIFICATION_PATH = '/me/seller-verification';
+
+function requiredDocumentCards({ requirements, files, locked, fileCard, upload, message }) {
+  const known = new Set(requirements.map((doc) => doc.key));
+  const others = files.filter((file) => !known.has(file.document_key));
+  const cards = requirements.map((doc) => {
+    const added = files.filter((file) => file.document_key === doc.key);
+    const card = h('div', { className: 'card stack' },
+      h('strong', { textContent: `${doc.label}${doc.required ? ' *' : ' (optional)'}` }),
+      doc.hint ? h('div', { className: 'hint', textContent: doc.hint }) : '',
+      h('div', { className: 'meta', textContent: `${doc.formats.join(', ').toUpperCase()} · max ${doc.max_size_mb} MB · ${added.length} of ${doc.max_files} file(s)` }),
+      added.map(fileCard));
+    if (locked || added.length >= doc.max_files) return card;
+    const input = h('input', { type: 'file', accept: doc.formats.map((format) => DOCUMENT_FORMAT_TYPES[format]).join(',') });
+    card.append(input, h('button', {
+      type: 'button',
+      textContent: `Add ${doc.label}`,
+      onclick: (event) => {
+        if (!input.files.length) {
+          message.textContent = 'Choose a file first.';
+          return;
+        }
+        upload(event.currentTarget, doc.key, input.files[0]);
+      },
+    }));
+    return card;
+  });
+  if (others.length) cards.push(h('div', { className: 'card stack' }, h('strong', { textContent: 'Other documents' }), others.map(fileCard)));
+  return h('div', {}, cards);
+}
+
+function documentPickers({ requirements, files, fieldName, fileCard }) {
+  const pickers = requirements.map((doc) => {
+    const added = files.filter((file) => file.document_key === doc.key);
+    const input = h('input', { type: 'file', multiple: doc.max_files > 1, accept: doc.formats.map((format) => DOCUMENT_FORMAT_TYPES[format]).join(',') });
+    const el = h('div', { className: 'card stack' },
+      h('strong', { textContent: `${doc.label}${doc.required ? ' *' : ' (optional)'}` }),
+      doc.hint ? h('div', { className: 'hint', textContent: doc.hint }) : '',
+      h('div', { className: 'meta', textContent: `${doc.formats.join(', ').toUpperCase()} · max ${doc.max_size_mb} MB · up to ${doc.max_files} file(s)` }),
+      added.map(fileCard),
+      added.length ? h('div', { className: 'hint', textContent: 'Choosing new files replaces the ones above.' }) : '',
+      input);
+    return { key: doc.key, input, el };
+  });
+  return {
+    el: h('div', {}, pickers.map((picker) => picker.el)),
+    appendTo: (form) => pickers.forEach(({ key, input }) => [...input.files].forEach((file) => form.append(`${fieldName}[${key}]`, file))),
+  };
+}
+
+function farmSubmissionSection(farm) {
+  if (['pending', 'approved'].includes(farm.status)) {
+    return { el: h('div', { className: 'card hint', textContent: `Farm fresh verification: ${farm.status}` }), isEmpty: () => false, appendTo: () => {} };
+  }
+  const include = h('input', { type: 'checkbox' });
+  const latitude = h('input', { type: 'number', step: 'any', value: farm.latitude ?? '', placeholder: 'Farm latitude' });
+  const longitude = h('input', { type: 'number', step: 'any', value: farm.longitude ?? '', placeholder: 'Farm longitude' });
+  const pin = pinMap((lat, lng) => {
+    latitude.value = lat.toFixed(COORDINATE_DECIMALS);
+    longitude.value = lng.toFixed(COORDINATE_DECIMALS);
+  });
+  const savedFile = (item) => h('div', { className: 'row wrap' },
+    h('span', { textContent: item.file_name }),
+    h('button', { type: 'button', textContent: 'Open', onclick: () => downloadFile(`${FARM_VERIFICATION_PATH}/files/${item.id}`) }));
+  const documents = documentPickers({ requirements: farm.required_documents, files: farm.documents, fieldName: 'farm_documents', fileCard: savedFile });
+  const fields = h('div', { className: 'stack', hidden: true },
+    h('strong', { textContent: 'Farm location *' }), pin.el, h('div', { className: 'row' }, latitude, longitude),
+    documents.el);
+  include.onchange = () => {
+    fields.hidden = !include.checked;
+    if (!include.checked) return;
+    pin.map.invalidateSize();
+    if (farm.latitude == null) pin.show();
+    else pin.focus(farm.latitude, farm.longitude);
+  };
+  const el = h('div', { className: 'card stack' },
+    h('label', { className: 'row' }, include, h('span', { textContent: 'Add farm fresh verification (optional, for pre-booking on bulk deals)' })),
+    farm.review_note ? h('div', { className: 'err', textContent: `Farm change needed: ${farm.review_note}` }) : '',
+    fields);
+  const appendTo = (form) => {
+    if (!include.checked) return;
+    if (latitude.value) form.append('farm_latitude', latitude.value);
+    if (longitude.value) form.append('farm_longitude', longitude.value);
+    documents.appendTo(form);
+  };
+  const isEmpty = () => include.checked && !latitude.value && !longitude.value && ![...fields.querySelectorAll('input[type=file]')].some((input) => input.files.length);
+  return { el, isEmpty, appendTo };
+}
+
+async function sellerVerificationScreen(notice = '') {
+  const content = h('div', {});
+  screenOf(backBar('Seller verification', () => homeScreen('profile')), content);
+  const res = await api('GET', SELLER_VERIFICATION_PATH);
+  if (!res.ok) {
+    content.append(h('div', { className: 'err', textContent: errorText(res) }));
+    return;
+  }
+  const verification = res.data;
+  const locked = ['pending', 'approved'].includes(verification.status);
+  const message = h('div', { className: 'err' });
+  const send = async (button, request) => {
+    button.disabled = true;
+    message.textContent = '';
+    const result = await request();
+    button.disabled = false;
+    if (result.ok) sellerVerificationScreen(result.message);
+    else message.textContent = errorText(result);
+  };
+  content.append(h('div', { className: 'card' },
+    h('strong', { textContent: `Status: ${verification.status}` }),
+    verification.is_required ? '' : h('div', { className: 'ok', textContent: 'Not needed: you are a verified Promoter.' }),
+    verification.review_note ? h('div', { className: 'err', textContent: `Change needed: ${verification.review_note}` }) : '',
+    verification.submitted_at ? h('div', { className: 'meta', textContent: `Sent ${verification.submitted_at}` }) : '',
+    verification.missing.length ? h('div', { className: 'hint', textContent: `Still missing: ${[...verification.missing.filter((item) => item !== 'document'), ...verification.missing_documents].join(', ')}` }) : ''));
+
+  const documentCard = (item) => h('div', { className: 'row wrap' },
+    h('span', { textContent: item.file_name }),
+    h('button', { type: 'button', textContent: 'Open', onclick: () => downloadFile(`${SELLER_VERIFICATION_PATH}/documents/${item.id}`) }),
+    locked ? '' : h('button', { type: 'button', textContent: 'Delete', onclick: (event) => send(event.currentTarget, () => api('DELETE', `${SELLER_VERIFICATION_PATH}/documents/${item.id}`)) }));
+  if (locked) {
+    content.append(h('div', { className: 'card' },
+      h('strong', { textContent: verification.business_name }),
+      h('div', { className: 'meta', textContent: verification.address_line }),
+      h('div', { className: 'meta', textContent: `pin ${verification.latitude}, ${verification.longitude}` })),
+      requiredDocumentCards({ requirements: verification.required_documents, files: verification.documents, locked, fileCard: documentCard, message }));
+  } else {
+    const name = h('input', { type: 'text', value: verification.business_name || '', placeholder: 'Business name' });
+    const address = h('input', { type: 'text', value: verification.address_line || '', placeholder: 'Address' });
+    const latitude = h('input', { type: 'number', step: 'any', value: verification.latitude ?? '', placeholder: 'Latitude' });
+    const longitude = h('input', { type: 'number', step: 'any', value: verification.longitude ?? '', placeholder: 'Longitude' });
+    const pin = pinMap((lat, lng) => {
+      latitude.value = lat.toFixed(COORDINATE_DECIMALS);
+      longitude.value = lng.toFixed(COORDINATE_DECIMALS);
+    });
+    const farmRes = await api('GET', FARM_VERIFICATION_PATH);
+    const documents = documentPickers({ requirements: verification.required_documents, files: verification.documents, fieldName: 'documents', fileCard: documentCard });
+    const farm = farmRes.ok ? farmSubmissionSection(farmRes.data) : { el: h('div', { className: 'err', textContent: errorText(farmRes) }), isEmpty: () => false, appendTo: () => {} };
+    const submitAll = () => {
+      const form = formOf({ business_name: name.value, address_line: address.value, latitude: latitude.value, longitude: longitude.value });
+      documents.appendTo(form);
+      farm.appendTo(form);
+      return api('POST', `${SELLER_VERIFICATION_PATH}/submit-all`, { form });
+    };
+    content.append(
+      payoutAccountCard('/me/payout-account'),
+      h('div', { className: 'card stack' },
+        h('strong', { textContent: 'Seller details' }), name, address, pin.el,
+        h('div', { className: 'row' }, latitude, longitude)),
+      documents.el,
+      farm.el,
+      h('button', { className: 'primary', type: 'button', textContent: 'Send for verification', onclick: (event) => {
+        if (farm.isEmpty()) {
+          message.textContent = 'Fill in the farm details, or untick farm fresh verification.';
+          return;
+        }
+        send(event.currentTarget, submitAll);
+      } }));
+    if (verification.latitude == null) pin.show();
+    else {
+      pin.map.invalidateSize();
+      pin.focus(verification.latitude, verification.longitude);
+    }
+  }
+  content.append(message, notice ? h('div', { className: 'ok', textContent: notice }) : '');
+}
+
+const FARM_VERIFICATION_PATH = '/me/farm-verification';
+
+async function farmVerificationScreen(notice = '') {
+  const content = h('div', {});
+  screenOf(backBar('Farm fresh verification', () => homeScreen('profile')), content);
+  const res = await api('GET', FARM_VERIFICATION_PATH);
+  if (!res.ok) {
+    content.append(h('div', { className: 'err', textContent: errorText(res) }));
+    return;
+  }
+  const farm = res.data;
+  const locked = ['pending', 'approved'].includes(farm.status);
+  const message = h('div', { className: 'err' });
+  const send = async (button, request) => {
+    button.disabled = true;
+    message.textContent = '';
+    const result = await request();
+    button.disabled = false;
+    if (result.ok) farmVerificationScreen(result.message);
+    else message.textContent = errorText(result);
+  };
+  const fileCard = (item) => h('div', { className: 'row wrap' },
+    h('span', { textContent: item.file_name }),
+    h('button', { type: 'button', textContent: 'Open', onclick: () => downloadFile(`${FARM_VERIFICATION_PATH}/files/${item.id}`) }),
+    locked ? '' : h('button', { type: 'button', textContent: 'Delete', onclick: (event) => send(event.currentTarget, () => api('DELETE', `${FARM_VERIFICATION_PATH}/files/${item.id}`)) }));
+  content.append(h('div', { className: 'card' },
+    h('strong', { textContent: `Status: ${farm.status}` }),
+    h('div', { className: 'hint', textContent: 'Optional: needed only to offer pre-booking on a bulk deal.' }),
+    farm.review_note ? h('div', { className: 'err', textContent: `Change needed: ${farm.review_note}` }) : '',
+    farm.submitted_at ? h('div', { className: 'meta', textContent: `Sent ${farm.submitted_at}` }) : '',
+    farm.missing.length ? h('div', { className: 'hint', textContent: `Still missing: ${[...farm.missing.filter((item) => item !== 'document'), ...farm.missing_documents].join(', ')}` }) : ''));
+  let showPin = () => {};
+  if (locked) content.append(h('div', { className: 'card', textContent: `Farm pin ${farm.latitude}, ${farm.longitude}` }));
+  else {
+    const latitude = h('input', { type: 'number', step: 'any', value: farm.latitude ?? '', placeholder: 'Latitude' });
+    const longitude = h('input', { type: 'number', step: 'any', value: farm.longitude ?? '', placeholder: 'Longitude' });
+    const pin = pinMap((lat, lng) => {
+      latitude.value = lat.toFixed(COORDINATE_DECIMALS);
+      longitude.value = lng.toFixed(COORDINATE_DECIMALS);
+    });
+    showPin = () => {
+      pin.map.invalidateSize();
+      if (farm.latitude == null) pin.show();
+      else pin.focus(farm.latitude, farm.longitude);
+    };
+    const saveLocation = () => api('PUT', FARM_VERIFICATION_PATH, {
+      json: {
+        latitude: latitude.value === '' ? null : Number(latitude.value),
+        longitude: longitude.value === '' ? null : Number(longitude.value),
+      },
+    });
+    content.append(h('div', { className: 'card stack' },
+      h('strong', { textContent: 'Farm location' }), pin.el,
+      h('div', { className: 'row' }, latitude, longitude),
+      h('button', { type: 'button', textContent: 'Save location', onclick: (event) => send(event.currentTarget, saveLocation) })));
+  }
+  content.append(
+    requiredDocumentCards({
+      requirements: farm.required_documents,
+      files: farm.documents,
+      locked,
+      fileCard,
+      message,
+      upload: (button, key, file) => send(button, () => api('POST', `${FARM_VERIFICATION_PATH}/files`, { form: formOf({ document_key: key, file }) })),
+    }),
+    locked ? '' : h('button', { className: 'primary', type: 'button', textContent: 'Send for farm fresh verification', onclick: (event) => send(event.currentTarget, () => api('POST', `${FARM_VERIFICATION_PATH}/submit`)) }),
+    message,
+    notice ? h('div', { className: 'ok', textContent: notice }) : '');
+  showPin();
 }
 
 function duesCard(path) {
@@ -5829,7 +6160,7 @@ function dealInvitationCard(invitation, reload) {
     deal.items.map((item) => h('div', { className: 'meta', textContent: `${item.name} — ${item.deal_price ?? ''}${item.quantity ? ` × ${item.quantity}` : ''}` })),
     h('div', { className: 'meta', textContent: `Respond by ${formatDate(invitation.expires_at)} · valid until ${formatDate(deal.valid_until)}` }),
     deal.pickup_location ? h('div', { className: 'meta', textContent: `Pickup: ${deal.pickup_location}` }) : '',
-    h('div', { className: 'meta', textContent: `Delivery options: ${deal.delivery_options.join(', ')}` }),
+    h('div', { className: 'meta', textContent: deliverySummary(deal) }),
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
       h('button', { className: 'primary', type: 'button', textContent: 'Accept', onclick: accept }),
       h('button', {
@@ -5961,7 +6292,7 @@ function dealReviewControls(deal, run) {
   if (deal.status !== 'in_review') return '';
   const hasRoute = deal.delivery_options.includes('route');
   return h('div', {},
-    h('div', { className: 'meta', textContent: `Delivery options: ${deal.delivery_options.join(', ')}` }),
+    h('div', { className: 'meta', textContent: deliverySummary(deal) }),
     h('div', { className: 'row wrap', style: 'margin-top:8px' },
       h('button', {
         type: 'button',
@@ -7394,6 +7725,8 @@ function profileTab(content) {
     action('My businesses', myBusinessesScreen),
     action('My earnings', () => earningsScreen('My earnings', '/me/earnings', () => homeScreen('profile'))),
     action('Payouts & bank details', () => payoutsScreen('Payouts & bank details', '/me', () => homeScreen('profile'))),
+    action('Seller verification', () => sellerVerificationScreen()),
+    action('Farm fresh verification', () => farmVerificationScreen()),
     action('My deals', myDealsScreen),
     action('Deals on my businesses', ownerReviewScreen),
     action('Participation requests', () => participationRequestsScreen()),
@@ -7624,28 +7957,25 @@ async function childCategoryChips(rootName, allLabel) {
   return { root, chips };
 }
 
-async function openDeals() {
-  const filters = { native: DEAL_PLACE_CHIPS[0].id, categoryId: null };
-  const categoryBox = h('div', {});
+function openDeals() {
+  const filters = { native: DEAL_PLACE_CHIPS[0].id, dealType: null };
+  const typeBox = h('div', {});
   const placeBox = h('div', {});
   const list = h('div', {});
-  screenOf(backBar('Deals', () => homeScreen('explore')), categoryBox, placeBox, list);
+  screenOf(backBar('Deals', () => homeScreen('explore')), typeBox, placeBox, list);
   let ready = false;
   const show = () => {
     if (!ready) return;
     list.replaceChildren();
-    pagedList(list, withQuery('/deals/explore', { native: filters.native, category_id: filters.categoryId }), dealCard, { empty: 'No open deals near this place.' });
+    pagedList(list, withQuery('/deals/explore', { native: filters.native, deal_type: filters.dealType }), dealCard, { empty: 'No open deals near this place.' });
   };
-  const categories = await loadAllOptions(`/categories?parent_slug=${DEAL_CATEGORY_SLUG}`);
-  if (categories.length) {
-    const categoryChips = [{ id: null, label: 'All deals' }, ...categories.map((c) => ({ id: c.id, label: c.name }))];
-    const { row, select } = chipRow(categoryChips, (id) => {
-      filters.categoryId = id;
-      show();
-    });
-    categoryBox.append(row);
-    select(null);
-  }
+  const typeChips = [{ id: null, label: 'All deals' }, ...Object.entries(DEAL_TYPES).map(([id, label]) => ({ id, label }))];
+  const { row: typeRow, select: selectType } = chipRow(typeChips, (id) => {
+    filters.dealType = id;
+    show();
+  });
+  typeBox.append(typeRow);
+  selectType(filters.dealType);
   const { row: placeRow, select: selectPlace } = chipRow(DEAL_PLACE_CHIPS, (id) => {
     filters.native = id;
     show();
@@ -8990,6 +9320,10 @@ const ESCALATION_PICK_FIELDS = [
   },
 ];
 
+const VERIFICATION_REVIEW_FILTERS = [
+  { name: 'status', label: 'Status', type: 'select', options: ['pending', 'needs_change', 'approved'] },
+];
+
 const DELIVERY_PARTNER_FILTERS = [
   { name: 'search', label: 'Search name, email or phone' },
   { name: 'suspended', label: 'Suspended', type: 'select', options: BOOLEAN_OPTIONS },
@@ -9002,8 +9336,18 @@ function deliveryPartnerSubtitle(i) {
   return `${i.village_name || 'no village'} · ${rating} · 90 days: ${i.accepted_orders} accepted, ${i.cancelled_orders} cancelled · cash: ${i.platform_cash_in_hand} platform, ${i.promoter_cash_in_hand} Promoters${reason}`;
 }
 
+const ACTIVITY_LOG_FILTERS = [
+  { name: 'action', label: 'Action, for example DEAL_SUBMITTED' },
+  { name: 'entity_id', label: 'Entity id' },
+];
+
+function activityLogSubtitle(i) {
+  const details = Object.entries(i.metadata || {}).map(([key, value]) => `${key}: ${value}`).join(' · ');
+  return `${formatDate(i.created_at)} · ${i.entity_type || 'no entity'}${details ? ` · ${details}` : ''}`;
+}
+
 const RATING_REPORT_FILTERS = [
-  { name: 'subject_type', label: 'About', type: 'select', options: ['', 'business', 'deal', 'promoter', 'delivery_partner'] },
+  { name: 'subject_type', label: 'About', type: 'select', options: ['', 'business', 'deal', 'promoter', 'delivery_partner', 'seller'] },
 ];
 const RATING_REPORT_UPHOLD_FIELDS = [
   { name: 'hide_comment', label: 'Hide the text (the stars still count)', type: 'select', options: ['false', 'true'], bool: true },
@@ -9087,6 +9431,32 @@ const ADMIN_SECTIONS = [
         ],
       },
       {
+        label: 'Seller verifications',
+        view: ['seller_verification.review'],
+        path: '/admin/seller-verifications',
+        filters: VERIFICATION_REVIEW_FILTERS,
+        title: (i) => `${i.seller.first_name} ${i.seller.last_name} → ${i.business_name}`,
+        subtitle: (i) => `${i.status} · ${i.address_line} · pin ${i.latitude}, ${i.longitude} · payout: ${i.payout_account ? i.payout_account.account_holder_name : 'none'}`,
+        files: (i) => i.documents.map((doc) => ({ label: `Open ${doc.document_key || 'document'}: ${doc.file_name}`, path: `/admin/seller-verifications/${i.id}/documents/${doc.id}` })),
+        actions: [
+          { ...approve(['seller_verification.review'], (i) => `/admin/seller-verifications/${i.id}/approve`), when: (i) => i.status === 'pending' },
+          { ...reject(['seller_verification.review'], (i) => `/admin/seller-verifications/${i.id}/request-change`), label: 'Ask for a change', when: (i) => i.status === 'pending' },
+        ],
+      },
+      {
+        label: 'Farm fresh verifications',
+        view: ['seller_verification.review'],
+        path: '/admin/farm-verifications',
+        filters: VERIFICATION_REVIEW_FILTERS,
+        title: (i) => `${i.seller.first_name} ${i.seller.last_name}`,
+        subtitle: (i) => `${i.status} · farm pin ${i.latitude}, ${i.longitude} · ${i.documents.length} documents`,
+        files: (i) => i.documents.map((file) => ({ label: `Open ${file.document_key || 'document'}: ${file.file_name}`, path: `/admin/farm-verifications/${i.id}/files/${file.id}` })),
+        actions: [
+          { ...approve(['seller_verification.review'], (i) => `/admin/farm-verifications/${i.id}/approve`), when: (i) => i.status === 'pending' },
+          { ...reject(['seller_verification.review'], (i) => `/admin/farm-verifications/${i.id}/request-change`), label: 'Ask for a change', when: (i) => i.status === 'pending' },
+        ],
+      },
+      {
         label: 'Delivery Partners',
         view: ['delivery_partner.view'],
         path: '/admin/delivery-partners',
@@ -9149,6 +9519,15 @@ const ADMIN_SECTIONS = [
           { ...formAction('Accept report', ['rating_report.manage'], 'Accept the report', 'POST', (i) => `/admin/rating-reports/${i.id}/uphold`, RATING_REPORT_UPHOLD_FIELDS, 'json'), when: (i) => i.status === 'open' },
           { ...reject(['rating_report.manage'], (i) => `/admin/rating-reports/${i.id}/dismiss`, 'note'), label: 'Dismiss', when: (i) => i.status === 'open' },
         ],
+      },
+      {
+        label: 'Activity log',
+        view: ['activity_log.view'],
+        path: '/admin/activity-logs',
+        filters: ACTIVITY_LOG_FILTERS,
+        title: (i) => `${i.action} · ${i.actor ? i.actor.name : 'system'}`,
+        subtitle: activityLogSubtitle,
+        actions: [],
       },
       {
         label: 'Native place suggestions',
@@ -9343,6 +9722,11 @@ const ADMIN_SECTIONS = [
         screen: () => roleDocumentsAdminScreen(),
       },
       {
+        label: 'Verification documents',
+        view: ['account_role_document.manage'],
+        screen: () => verificationDocumentsAdminScreen(),
+      },
+      {
         label: 'Permissions',
         view: ['permission.view'],
         path: '/admin/permissions',
@@ -9375,12 +9759,31 @@ const ADMIN_SECTIONS = [
       },
       {
         label: 'Deals',
-        view: ['deal.view_any', 'deal.unpublish_any', 'deal.hold_any'],
+        view: ['deal.view_any', 'deal.unpublish_any', 'deal.hold_any', 'deal.review_held'],
         path: '/admin/deals',
         statusChips: DEAL_STATUS_CHIPS,
         title: (i) => i.name,
         subtitle: (i) => `${dealStatusLabel(i.status)} · by ${i.creator.name}${i.business ? ` · ${i.business.name}` : ''} · ${i.joined_count} joined${i.natives.length ? ` · ${i.natives.map((n) => n.village_name).join(', ')}` : ''}${i.hold ? ` · ${dealHoldText(i)}` : ''}`,
         actions: [
+          {
+            label: 'Publish (review)',
+            perm: ['deal.review_held'],
+            method: 'POST',
+            path: (i) => `/admin/deals/${i.id}/review/publish`,
+            body: 'none',
+            confirm: true,
+            when: (i) => i.status === 'held_for_review',
+          },
+          {
+            label: 'Reject (back to draft)',
+            perm: ['deal.review_held'],
+            method: 'POST',
+            path: (i) => `/admin/deals/${i.id}/review/reject`,
+            body: 'note',
+            field: 'reason',
+            encoding: 'json',
+            when: (i) => i.status === 'held_for_review',
+          },
           {
             label: 'Hold',
             perm: ['deal.hold_any'],
@@ -9861,6 +10264,49 @@ const ROLE_DOCUMENT_TEXT_FIELDS = [
 ];
 const ROLE_DOCUMENT_FORMATS = ['pdf', 'jpg', 'png'];
 
+const VERIFICATION_DOCUMENT_LISTS = { seller: 'Seller verification', farm: 'Farm fresh verification' };
+
+function documentRequirementCard(doc, base, edit, reload, content) {
+  return h('div', { className: 'card' },
+    h('strong', { textContent: doc.label }),
+    h('div', { className: 'meta', textContent: `${doc.key} · ${doc.required ? 'required' : 'optional'} · ${doc.formats.join(', ')} · ${doc.max_size_mb} MB · ${doc.max_files} file(s) · order ${doc.sort_order}` }),
+    doc.hint ? h('div', { className: 'hint', textContent: doc.hint }) : '',
+    h('button', { type: 'button', textContent: 'Edit', onclick: () => edit(doc) }),
+    h('button', {
+      type: 'button',
+      textContent: 'Delete',
+      onclick: async () => {
+        if (!window.confirm(`Stop asking for "${doc.label}"?`)) return;
+        const removed = await api('DELETE', `${base}/${doc.id}`);
+        if (removed.ok) reload();
+        else content.prepend(h('div', { className: 'err', textContent: errorText(removed) }));
+      },
+    }));
+}
+
+async function verificationDocumentsAdminScreen(purpose = 'seller') {
+  const content = h('div', {});
+  const picker = h('select', {}, Object.entries(VERIFICATION_DOCUMENT_LISTS).map(([value, label]) => h('option', { value, textContent: label, selected: value === purpose })));
+  screenOf(backBar('Verification documents', adminScreen), h('label', { textContent: 'Verification' }), picker,
+    h('div', { className: 'hint', textContent: 'Changes apply to sellers who send or resend their verification from now on. Approved sellers stay approved.' }), content);
+  const load = async () => {
+    content.replaceChildren();
+    const base = `/admin/verification-documents/${picker.value}`;
+    const back = () => verificationDocumentsAdminScreen(picker.value);
+    const edit = (doc) => documentRequirementForm(base, doc, back);
+    const list = await api('GET', base);
+    if (!list.ok) {
+      content.append(h('div', { className: 'err', textContent: errorText(list) }));
+      return;
+    }
+    content.append(h('button', { className: 'primary', type: 'button', textContent: '+ Add document', onclick: () => edit(null) }));
+    if (!list.data.length) content.append(h('div', { className: 'hint', textContent: 'This verification asks for no documents.' }));
+    list.data.forEach((doc) => content.append(documentRequirementCard(doc, base, edit, load, content)));
+  };
+  picker.onchange = load;
+  load();
+}
+
 async function roleDocumentsAdminScreen(selectedRoleId = '') {
   const content = h('div', {});
   const picker = h('select', {}, h('option', { value: '', textContent: 'Loading roles…' }));
@@ -9872,28 +10318,16 @@ async function roleDocumentsAdminScreen(selectedRoleId = '') {
     content.replaceChildren();
     if (!picker.value) return;
     const base = `/admin/account-roles/${picker.value}/documents`;
+    const roleId = picker.value;
+    const edit = (doc) => documentRequirementForm(base, doc, () => roleDocumentsAdminScreen(roleId));
     const list = await api('GET', base);
     if (!list.ok) {
       content.append(h('div', { className: 'err', textContent: errorText(list) }));
       return;
     }
-    content.append(h('button', { className: 'primary', type: 'button', textContent: '+ Add document', onclick: () => roleDocumentForm(picker.value, null) }));
+    content.append(h('button', { className: 'primary', type: 'button', textContent: '+ Add document', onclick: () => edit(null) }));
     if (!list.data.length) content.append(h('div', { className: 'hint', textContent: 'This role asks for no documents.' }));
-    list.data.forEach((doc) => content.append(h('div', { className: 'card' },
-      h('strong', { textContent: doc.label }),
-      h('div', { className: 'meta', textContent: `${doc.key} · ${doc.required ? 'required' : 'optional'} · ${doc.formats.join(', ')} · ${doc.max_size_mb} MB · ${doc.max_files} file(s) · order ${doc.sort_order}` }),
-      doc.hint ? h('div', { className: 'hint', textContent: doc.hint }) : '',
-      h('button', { type: 'button', textContent: 'Edit', onclick: () => roleDocumentForm(picker.value, doc) }),
-      h('button', {
-        type: 'button',
-        textContent: 'Delete',
-        onclick: async () => {
-          if (!window.confirm(`Stop asking for "${doc.label}"?`)) return;
-          const removed = await api('DELETE', `${base}/${doc.id}`);
-          if (removed.ok) load();
-          else content.prepend(h('div', { className: 'err', textContent: errorText(removed) }));
-        },
-      }))));
+    list.data.forEach((doc) => content.append(documentRequirementCard(doc, base, edit, load, content)));
   };
   picker.onchange = load;
   if (selectedRoleId) {
@@ -9902,7 +10336,7 @@ async function roleDocumentsAdminScreen(selectedRoleId = '') {
   }
 }
 
-function roleDocumentForm(roleId, doc) {
+function documentRequirementForm(base, doc, back) {
   const key = h('input', { type: 'text', value: doc ? doc.key : '', disabled: Boolean(doc), placeholder: 'e.g. trade_licence' });
   const texts = ROLE_DOCUMENT_TEXT_FIELDS.map(([name, label]) => ({ name, label, input: h('input', { type: 'text', value: doc ? doc[name] || '' : '' }) }));
   const required = h('input', { type: 'checkbox', checked: doc ? doc.required : true });
@@ -9933,15 +10367,14 @@ function roleDocumentForm(roleId, doc) {
     };
     texts.forEach((t) => { json[t.name] = t.input.value.trim() || null; });
     if (!doc) json.key = key.value.trim();
-    const base = `/admin/account-roles/${roleId}/documents`;
     const res = doc ? await api('PATCH', `${base}/${doc.id}`, { json }) : await api('POST', base, { json });
     if (!res.ok) {
       error.textContent = errorText(res);
       return;
     }
-    roleDocumentsAdminScreen(roleId);
+    back();
   };
-  screenOf(backBar(doc ? `Edit ${doc.label}` : 'Add document', () => roleDocumentsAdminScreen(roleId)), el);
+  screenOf(backBar(doc ? `Edit ${doc.label}` : 'Add document', back), el);
 }
 
 function adminScreen() {

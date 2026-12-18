@@ -2,6 +2,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.models.deal import Deal
 from app.models.order import DeliveryOption
 from app.models.user import User
 from app.repositories.deal_invitation_repository import DealInvitationRepository
@@ -17,6 +18,7 @@ from app.schemas.delivery_request import (
 from app.schemas.delivery_route import GeoPoint
 from app.services.business_service import BusinessService
 from app.services.deal_access_policy import DealAccessPolicy, get_deal
+from app.services.deal_availability import earliest_delivery
 from app.services.deal_expiry_service import deal_clock_now
 from app.services.delivery_plan_service import (
     DeliveryPlanService,
@@ -44,9 +46,13 @@ class EligibleRouteService:
         self, option: DeliveryOption, address_id: UUID, deal_id: UUID | None, actor: User
     ) -> list[EligibleRouteRead]:
         address = self._addresses.get_owned(address_id, actor)
-        promoter_id = self._deal_promoter_id(deal_id, actor)
+        deal = self._visible_deal(deal_id, actor)
+        promoter_id = self._invitations.accepted_user_id(deal.id) if deal is not None else None
         eligible = self._plans.eligible_routes(
-            option, DeliveryTarget.from_address(address), promoter_id, deal_clock_now()
+            option,
+            DeliveryTarget.from_address(address),
+            promoter_id,
+            earliest_delivery(deal, deal_clock_now()),
         )
         return [_eligible_read(entry) for entry in eligible]
 
@@ -87,12 +93,12 @@ class EligibleRouteService:
         )
         return [_nearby_read(entry) for entry in eligible]
 
-    def _deal_promoter_id(self, deal_id: UUID | None, actor: User) -> UUID | None:
+    def _visible_deal(self, deal_id: UUID | None, actor: User) -> Deal | None:
         if deal_id is None:
             return None
         deal = get_deal(self._deals, deal_id)
         self._access.ensure_can_view(deal, actor)
-        return self._invitations.accepted_user_id(deal.id)
+        return deal
 
 
 def _eligible_read(entry: EligibleRoute) -> EligibleRouteRead:

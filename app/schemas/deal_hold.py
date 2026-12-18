@@ -26,6 +26,10 @@ class DealHoldCreate(BaseModel):
     reason: HoldReason
 
 
+class HeldDealRejection(BaseModel):
+    reason: HoldReason
+
+
 class DealHoldRead(BaseModel):
     id: UUID
     reason: str

@@ -130,6 +130,9 @@ class PermissionName:
     DEAL_VIEW_ANY = "deal.view_any"
     DEAL_UNPUBLISH_ANY = "deal.unpublish_any"
     DEAL_HOLD_ANY = "deal.hold_any"
+    DEAL_REVIEW_HELD = "deal.review_held"
+
+    SELLER_VERIFICATION_REVIEW = "seller_verification.review"
 
     ROLE_UPGRADE_REQUEST_CREATE = "role_upgrade_request.create"
     ROLE_UPGRADE_REQUEST_VIEW_OWN = "role_upgrade_request.view_own"

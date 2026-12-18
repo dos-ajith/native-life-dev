@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import BusinessRuleError, ConflictError
 from app.core.messages import DealMessages
-from app.models.deal import Deal, DealPurchaseMode
+from app.models.deal import Deal, DealDeliveredBy, DealPurchaseMode, DealStatus
 from app.models.notification import NotificationType
 from app.models.offer import OfferKind
 from app.models.user import User
@@ -25,6 +25,9 @@ from app.services.deal_product_item_service import DealProductItemService
 from app.services.deal_publication_search import DealPublicationSearch
 from app.services.deal_service import DealContentValidator, promoted_hub
 from app.services.notification_service import NotificationService
+from app.services.seller_history_service import SellerHistory, SellerHistoryService
+
+PUBLISHED_ON_SUBMIT = frozenset({DealDeliveredBy.DEAL_CREATOR, DealDeliveredBy.DELIVERY_PARTNER})
 
 ENTITY_TYPE = "deal"
 DEAL_MAX_ACCEPTANCES = 1
@@ -71,6 +74,7 @@ class DealSubmissionService:
         self._search = DealPublicationSearch(db, publisher)
         self._participation = DealParticipationSearch(db, publisher)
         self._eligibility = DealEligibilityService(db)
+        self._history = SellerHistoryService(db)
         self._notifications = NotificationService(db, publisher)
         self._activity_logs = ActivityLogService(db)
 
@@ -89,17 +93,26 @@ class DealSubmissionService:
         ensure_draft(deal)
         village_id = self._ensure_ready(deal, creator)
         now = deal_clock_now()
+        history = self._history.check(deal, now)
         if not self._deals.mark_submitted(deal.id, now, None, DEAL_MAX_ACCEPTANCES):
             self._db.rollback()
             raise ConflictError(DealMessages.NOT_DRAFT)
         self._deals.set_primary_village(deal.id, village_id)
+        if deal.delivered_by in PUBLISHED_ON_SUBMIT:
+            if history is SellerHistory.NEGATIVE:
+                return self._hold_for_review(deal, actor, village_id)
+            return self._publish_without_partners(deal, actor, village_id, now, history)
         own_role_id = self._eligibility.verified_promoter_role_id(creator)
         if own_role_id is not None and deal.business_id is not None:
-            return self._publish_by_creator(deal, actor, own_role_id, village_id, now)
+            return self._publish_by_creator(deal, actor, own_role_id, village_id, now, history)
         if own_role_id is not None:
             self._invitations.add_accepted(deal.id, creator.id, own_role_id, now)
         self._db.commit()
-        self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, {"village_id": str(village_id)})
+        metadata: dict[str, object] = {
+            "village_id": str(village_id),
+            "seller_history": history.value,
+        }
+        self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, metadata)
         self._tell_creator(deal, actor)
         if deal.business_id is not None:
             return self._ask_promoter(deal, actor, pick)
@@ -133,9 +146,7 @@ class DealSubmissionService:
             return self._result(deal.id, actor, 0, DealMessages.NO_BUSINESS_NEARBY)
         return self._result(deal.id, actor, 0, DealMessages.SUBMITTED_AWAITING_BUSINESS)
 
-    def _ask_both(
-        self, deal: Deal, actor: User, pick: SearchPick | None
-    ) -> DealSubmissionResult:
+    def _ask_both(self, deal: Deal, actor: User, pick: SearchPick | None) -> DealSubmissionResult:
         picked_id = _picked_for(OfferKind.DEAL_PARTICIPATION, pick)
         if (
             self._search.ranked_candidates(deal.id)
@@ -145,20 +156,74 @@ class DealSubmissionService:
         return self._ask_promoter(deal, actor, pick)
 
     def _publish_by_creator(
-        self, deal: Deal, actor: User, role_id: UUID, village_id: UUID, now: datetime
+        self,
+        deal: Deal,
+        actor: User,
+        role_id: UUID,
+        village_id: UUID,
+        now: datetime,
+        history: SellerHistory,
     ) -> DealSubmissionResult:
         if self._deals.record_acceptance(deal.id, now) is None:
             self._db.rollback()
             raise ConflictError(DealMessages.NOT_PENDING)
         self._invitations.add_accepted(deal.id, deal.created_by, role_id, now)
         self._db.commit()
-        metadata: dict[str, object] = {"invited_count": 0, "village_id": str(village_id)}
+        metadata: dict[str, object] = {
+            "invited_count": 0,
+            "village_id": str(village_id),
+            "seller_history": history.value,
+        }
         self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, metadata)
         self._log(actor, ActivityAction.DEAL_ACCEPTED, deal.id, {"self_accepted": True})
         self._log(actor, ActivityAction.DEAL_PUBLISHED, deal.id, {"self_accepted": True})
         self._tell_creator(deal, actor)
         self._notify_business_owner(deal)
         return self._result(deal.id, actor, 0, DealMessages.SUBMITTED)
+
+    def _hold_for_review(self, deal: Deal, actor: User, village_id: UUID) -> DealSubmissionResult:
+        if not self._deals.transition(
+            deal.id, DealStatus.PENDING_ACCEPTANCE, DealStatus.HELD_FOR_REVIEW
+        ):
+            self._db.rollback()
+            raise ConflictError(DealMessages.NOT_PENDING)
+        self._db.commit()
+        metadata: dict[str, object] = {
+            "invited_count": 0,
+            "village_id": str(village_id),
+            "seller_history": SellerHistory.NEGATIVE.value,
+            "delivered_by": deal.delivered_by,
+        }
+        self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, metadata)
+        self._log(actor, ActivityAction.DEAL_HELD_FOR_REVIEW, deal.id, {})
+        self._tell_creator(deal, actor)
+        self._notifications.notify_held_deal_reviewers(deal.creator, deal.id, deal.name)
+        return self._result(deal.id, actor, 0, DealMessages.HELD_FOR_REVIEW)
+
+    def _publish_without_partners(
+        self,
+        deal: Deal,
+        actor: User,
+        village_id: UUID,
+        now: datetime,
+        history: SellerHistory,
+    ) -> DealSubmissionResult:
+        if self._deals.record_acceptance(deal.id, now) is None:
+            self._db.rollback()
+            raise ConflictError(DealMessages.NOT_PENDING)
+        self._db.commit()
+        metadata: dict[str, object] = {
+            "invited_count": 0,
+            "village_id": str(village_id),
+            "seller_history": history.value,
+            "delivered_by": deal.delivered_by,
+        }
+        self._log(actor, ActivityAction.DEAL_SUBMITTED, deal.id, metadata)
+        published: dict[str, object] = {"delivered_by": deal.delivered_by}
+        self._log(actor, ActivityAction.DEAL_PUBLISHED, deal.id, published)
+        self._tell_creator(deal, actor)
+        self._notify_business_owner(deal)
+        return self._result(deal.id, actor, 0, DealMessages.PUBLISHED)
 
     def _notify_business_owner(self, deal: Deal) -> None:
         if deal.business is not None and deal.business.owner_id != deal.created_by:
@@ -171,6 +236,14 @@ class DealSubmissionService:
             )
 
     def _ensure_ready(self, deal: Deal, actor: User) -> UUID:
+        business = (
+            self._content.ensure_can_promote_business(deal.business_id, actor)
+            if deal.business_id is not None
+            else None
+        )
+        self._eligibility.ensure_can_sell(actor, business)
+        if deal.pre_booking_enabled:
+            self._eligibility.ensure_can_pre_book(actor, deal.deal_type)
         if not deal.items:
             raise BusinessRuleError(DealMessages.ITEMS_REQUIRED)
         _ensure_sets_priced(deal)
@@ -179,8 +252,7 @@ class DealSubmissionService:
         if deal.valid_until is not None and deal.valid_until <= deal_clock_now():
             raise BusinessRuleError(DealMessages.VALID_UNTIL_IN_PAST)
         self._content.ensure_category(deal.category_id)
-        if deal.business_id is not None:
-            business = self._content.ensure_can_promote_business(deal.business_id, actor)
+        if business is not None:
             if business.location is None:
                 raise BusinessRuleError(DealMessages.BUSINESS_LOCATION_REQUIRED)
             self._product_items.ensure_ready(deal)

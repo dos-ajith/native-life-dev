@@ -7,6 +7,7 @@ from app.core.exceptions import BusinessRuleError
 from app.core.messages import AccountRoleMessages
 from app.core.storage import upload_content_type, upload_size_bytes
 from app.models.role_document_requirement import DocumentFormat, RoleDocumentRequirement
+from app.models.verification_document_requirement import VerificationDocumentRequirement
 
 BYTES_PER_MB = 1024 * 1024
 FORMAT_CONTENT_TYPES = {
@@ -34,7 +35,9 @@ def _field_error(key: str, code: str) -> dict[str, str]:
     return {"field": f"documents[{key}]", "code": code}
 
 
-def _check_file(requirement: RoleDocumentRequirement, file: UploadFile) -> None:
+def ensure_file_allowed(
+    requirement: RoleDocumentRequirement | VerificationDocumentRequirement, file: UploadFile
+) -> None:
     allowed = {FORMAT_CONTENT_TYPES[item] for item in requirement.formats}
     if upload_content_type(file) not in allowed:
         raise BusinessRuleError(
@@ -77,7 +80,7 @@ def check_uploads(
                 errors=[_field_error(key, "too_many_files")],
             )
         for file in files:
-            _check_file(requirement, file)
+            ensure_file_allowed(requirement, file)
     provided = set(uploads.keyed) | set(kept_keys)
     missing = [item for item in requirements if item.required and item.key not in provided]
     if missing:

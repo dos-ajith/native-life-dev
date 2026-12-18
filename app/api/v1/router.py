@@ -59,6 +59,8 @@ from app.api.v1.escalations import admin_routes as escalation_admin_routes
 from app.api.v1.events import images as event_image_routes
 from app.api.v1.events import routes as event_routes
 from app.api.v1.explore import routes as explore_routes
+from app.api.v1.farm_verification import admin_routes as farm_verification_admin_routes
+from app.api.v1.farm_verification import routes as farm_verification_routes
 from app.api.v1.geography import routes as geography_routes
 from app.api.v1.lost_found import images as lost_found_image_routes
 from app.api.v1.lost_found import routes as lost_found_routes
@@ -96,6 +98,9 @@ from app.api.v1.role_management import routes as role_management_routes
 from app.api.v1.role_upgrade_requests import admin_routes as role_upgrade_request_admin_routes
 from app.api.v1.role_upgrade_requests import routes as role_upgrade_request_routes
 from app.api.v1.roles import routes as role_routes
+from app.api.v1.seller_verification import admin_routes as seller_verification_admin_routes
+from app.api.v1.seller_verification import document_routes as verification_document_routes
+from app.api.v1.seller_verification import routes as seller_verification_routes
 from app.api.v1.settings import delivery_partner as delivery_partner_setting_routes
 from app.api.v1.settings import participation as participation_setting_routes
 from app.api.v1.settings import publication as publication_setting_routes
@@ -177,6 +182,11 @@ api_router.include_router(community_chat_routes.router)
 api_router.include_router(community_poll_routes.router)
 api_router.include_router(community_timeline_routes.router)
 api_router.include_router(deal_explore_routes.router)
+api_router.include_router(seller_verification_routes.router)
+api_router.include_router(farm_verification_routes.router)
+api_router.include_router(seller_verification_admin_routes.router)
+api_router.include_router(farm_verification_admin_routes.router)
+api_router.include_router(verification_document_routes.router)
 api_router.include_router(deal_routes.router)
 api_router.include_router(deal_routes.me_router)
 api_router.include_router(deal_owner_review_routes.router)

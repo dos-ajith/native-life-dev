@@ -6,7 +6,7 @@ from app.core.database import SessionLocal
 from app.core.permissions import PermissionName, RoleName, RoleSlug
 from app.core.security import hash_password
 from app.models.category import Category, CategoryStatus
-from app.models.deal import DEALS_ROOT_CATEGORY_NAME
+from app.models.deal import DEAL_TYPE_CATEGORY_NAMES, DEALS_ROOT_CATEGORY_NAME
 from app.models.permission import Permission
 from app.models.role import Role
 from app.models.setting import Setting
@@ -161,7 +161,6 @@ LOST_FOUND_CATEGORIES = ("Electronics", "Accessories", "Documents", "Bags", "Pet
 
 EVENTS_ROOT_CATEGORY = "Events"
 EVENTS_CATEGORIES = ("Festival", "Community", "Celebration", "Activity")
-DEAL_CATEGORIES = ("Deal", "Bulk Deal")
 
 DEFAULT_SETTINGS = {
     "app_name": "Native Life",
@@ -369,7 +368,7 @@ def seed_deal_categories() -> None:
     try:
         categories = CategoryRepository(db)
         root = _get_or_create_category(categories, None, DEALS_ROOT_CATEGORY_NAME)
-        for name in DEAL_CATEGORIES:
+        for name in DEAL_TYPE_CATEGORY_NAMES.values():
             _get_or_create_category(categories, root, name)
     finally:
         db.close()

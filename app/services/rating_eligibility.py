@@ -16,6 +16,7 @@ FAILURE_SUBJECTS = (
     RatingSubject.PROMOTER,
     RatingSubject.DELIVERY_PARTNER,
     RatingSubject.BUSINESS,
+    RatingSubject.SELLER,
 )
 
 
@@ -109,6 +110,8 @@ class RatingEligibility:
             return RatingTarget(deal_id=order.deal_id)
         if subject == RatingSubject.BUSINESS and order.business_id is not None:
             return RatingTarget(business_id=order.business_id)
+        if subject == RatingSubject.SELLER and order.business_id is None and order.deal:
+            return RatingTarget(user_id=order.deal.created_by)
         if subject == RatingSubject.PROMOTER and order.promoter_id is not None:
             return RatingTarget(user_id=order.promoter_id)
         if subject == RatingSubject.DELIVERY_PARTNER and partner_id is not None:

@@ -57,7 +57,7 @@ NATIVE_LIFE_SYSTEM_PROMPT = (
     "prices or RSVPs; Native Life events have none.\n"
     "Creating a deal (only when save_deal_details is available): guide the user with a "
     "short question-and-answer flow, one or two questions at a time, asking only for what "
-    "is still missing: title; category (list_deal_categories, never guess an id); the "
+    "is still missing: title; deal type (deal or bulk deal); the "
     "items being sold, each with name, unit, quantity, original price and deal price; "
     "start and end date and time (resolve words like 'tomorrow' from today's date and "
     "time); pickup location and/or delivery details; delivery options (self_pickup, "

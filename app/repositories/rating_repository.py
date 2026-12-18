@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
@@ -77,11 +78,15 @@ class RatingRepository:
             if target_id is not None
         }
 
-    def summary(self, subject: RatingSubject, target_id: UUID) -> RatingSummary:
+    def summary(
+        self, subject: RatingSubject, target_id: UUID, since: datetime | None = None
+    ) -> RatingSummary:
         stmt = select(func.count(Rating.id), func.avg(Rating.score)).where(
             Rating.subject_type == subject,
             _target_column(subject) == target_id,
             Rating.invalidated_at.is_(None),
         )
+        if since is not None:
+            stmt = stmt.where(Rating.created_at >= since)
         count, average = self._db.execute(stmt).one()
         return rating_summary(count, average)

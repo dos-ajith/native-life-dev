@@ -1,6 +1,4 @@
-from uuid import UUID
-
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from app.ai.tools.base import AITool, ToolContext
 from app.ai.tools.draft_tools import (
@@ -16,13 +14,8 @@ from app.models.ai_draft import AIDraftKind
 from app.models.user import User
 from app.schemas.ai_deal_draft import DealDraftDetails
 from app.schemas.ai_draft import AICreatedEntityRead
-from app.schemas.pagination import PaginationParams
 from app.services.ai_deal_creation_service import AIDealCreationService
 from app.services.authorization_service import has_permission
-from app.services.category_service import CategoryService
-
-DEALS_ROOT_CATEGORY_SLUG = "deals"
-DEAL_CATEGORY_MAX_RESULTS = 50
 
 
 def can_create_deals(actor: User) -> bool:
@@ -32,39 +25,6 @@ def can_create_deals(actor: User) -> bool:
 def _ensure_can_create_deals(actor: User) -> None:
     if not can_create_deals(actor):
         raise AuthorizationError(AIMessages.DEAL_CREATE_FORBIDDEN)
-
-
-class DealCategoryReferenceRead(BaseModel):
-    id: UUID
-    name: str
-
-
-class ListDealCategoriesResult(BaseModel):
-    categories: list[DealCategoryReferenceRead]
-
-
-class ListDealCategoriesTool(AITool[NoArgs]):
-    name = "list_deal_categories"
-    description = (
-        "List the real categories a Native Life deal can be filed under, with id and name. "
-        "Use an id from this list as category_id in save_deal_details; never guess one."
-    )
-    args_model = NoArgs
-
-    def execute(self, context: ToolContext, arguments: NoArgs) -> ListDealCategoriesResult:
-        _ensure_can_create_deals(context.actor)
-        categories, _ = CategoryService(context.db).list_by_parent(
-            None,
-            PaginationParams(page=1, page_size=DEAL_CATEGORY_MAX_RESULTS),
-            context.actor,
-            parent_slug=DEALS_ROOT_CATEGORY_SLUG,
-        )
-        return ListDealCategoriesResult(
-            categories=[
-                DealCategoryReferenceRead(id=category.id, name=category.name)
-                for category in categories
-            ]
-        )
 
 
 class SaveDealDetailsTool(SaveDraftDetailsTool[DealDraftDetails]):

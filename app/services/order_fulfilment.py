@@ -13,6 +13,8 @@ from app.models.order import (
 from app.models.user import User
 from app.repositories.delivery_request_repository import DeliveryRequestRepository
 from app.services.activity_log_service import ActivityLogService
+from app.services.deal_availability import has_started
+from app.services.deal_expiry_service import deal_clock_now
 from app.services.earning_ledger import EarningLedger
 from app.services.instant_delivery_search import InstantDeliverySearch
 from app.services.order_payment_service import ensure_paid_if_online
@@ -49,6 +51,8 @@ class OrderFulfilment:
             raise BusinessRuleError(
                 OrderMessages.TRANSITION_INVALID.format(current=current.value, target=target.value)
             )
+        if target == OrderStatus.CONFIRMED and self._is_before_deal_start(order):
+            raise BusinessRuleError(OrderMessages.PRE_BOOKED)
         if target == OrderStatus.SHIPPED:
             ensure_paid_if_online(order)
         self._save_status(order, target, actor)
@@ -76,6 +80,10 @@ class OrderFulfilment:
             metadata={"from": current.value, "to": target.value},
         )
         self._earnings.sync_order(order.id, actor)
+
+    @staticmethod
+    def _is_before_deal_start(order: Order) -> bool:
+        return order.deal is not None and not has_started(order.deal, deal_clock_now())
 
     def _awaits_pickup_code(self, order: Order) -> bool:
         if order.delivery_option != DeliveryOption.INSTANT:

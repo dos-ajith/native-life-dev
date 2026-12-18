@@ -19,6 +19,7 @@ class RatingSubject(enum.StrEnum):
     PROMOTER = "promoter"
     DELIVERY_PARTNER = "delivery_partner"
     BUSINESS = "business"
+    SELLER = "seller"
 
 
 def is_low_score(score: int) -> bool:
@@ -38,7 +39,8 @@ class Rating(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         CheckConstraint(
             "(subject_type = 'deal') = (deal_id IS NOT NULL) "
             "AND (subject_type = 'business') = (business_id IS NOT NULL) "
-            "AND (subject_type IN ('promoter', 'delivery_partner')) = (user_id IS NOT NULL)",
+            "AND (subject_type IN ('promoter', 'delivery_partner', 'seller')) "
+            "= (user_id IS NOT NULL)",
             name="ck_ratings_target_matches_subject",
         ),
         CheckConstraint(

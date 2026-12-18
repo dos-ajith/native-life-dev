@@ -33,6 +33,7 @@ from app.schemas.delivery_request import (
 )
 from app.schemas.delivery_route import GeoPoint
 from app.services.activity_log_service import ActivityLogService
+from app.services.deal_availability import earliest_delivery
 from app.services.deal_expiry_service import deal_clock_now
 from app.services.delivery_plan_service import (
     DeliveryPlan,
@@ -241,7 +242,7 @@ class DeliveryRequestService:
             DeliveryTarget.from_order(order),
             payload.route_id,
             self._deal_promoter_id(order),
-            deal_clock_now(),
+            earliest_delivery(order.deal, deal_clock_now()),
         )
         order.total_amount = order.total_amount - order.delivery_fee + plan.fee
         order.delivery_fee = plan.fee

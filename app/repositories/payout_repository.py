@@ -76,6 +76,15 @@ class PayoutAccountRepository:
             )
         )
 
+    def personal_for_users(self, user_ids: list[UUID]) -> list[PayoutAccount]:
+        return list(
+            self._db.scalars(
+                select(PayoutAccount).where(
+                    PayoutAccount.user_id.in_(user_ids), PayoutAccount.business_id.is_(None)
+                )
+            )
+        )
+
     def for_business(self, business_id: UUID) -> PayoutAccount | None:
         return self._db.scalar(
             select(PayoutAccount).where(PayoutAccount.business_id == business_id)

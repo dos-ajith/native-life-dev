@@ -43,6 +43,7 @@ from app.models.email_verification_otp import EmailVerificationOtp
 from app.models.escalation import Escalation
 from app.models.event import Event
 from app.models.event_image import EventImage
+from app.models.farm_verification import FarmVerification, FarmVerificationFile
 from app.models.gis_district import GisDistrict
 from app.models.gis_state import GisState
 from app.models.gis_taluk import GisTaluk
@@ -84,6 +85,7 @@ from app.models.role_has_permission import role_has_permissions
 from app.models.role_upgrade_request import RoleUpgradeRequest
 from app.models.role_upgrade_request_document import RoleUpgradeRequestDocument
 from app.models.saved_post import SavedPost
+from app.models.seller_verification import SellerVerification, SellerVerificationDocument
 from app.models.setting import Setting
 from app.models.tag import Tag
 from app.models.user import User
@@ -101,6 +103,7 @@ from app.models.user_native_place import UserNativePlace
 from app.models.user_notification_settings import UserNotificationSettings
 from app.models.user_privacy_settings import UserPrivacySettings
 from app.models.user_settings import UserSettings
+from app.models.verification_document_requirement import VerificationDocumentRequirement
 
 __all__ = [
     "ActiveToken",
@@ -191,6 +194,10 @@ __all__ = [
     "RoleUpgradeRequest",
     "RoleUpgradeRequestDocument",
     "SavedPost",
+    "FarmVerification",
+    "FarmVerificationFile",
+    "SellerVerification",
+    "SellerVerificationDocument",
     "Setting",
     "Tag",
     "User",
@@ -205,6 +212,7 @@ __all__ = [
     "UserNotificationSettings",
     "UserPrivacySettings",
     "UserRoleAssignment",
+    "VerificationDocumentRequirement",
     "UserSettings",
     "post_tags",
     "role_has_permissions",

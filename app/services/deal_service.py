@@ -16,10 +16,15 @@ from app.core.exceptions import (
 from app.core.messages import DealMessages
 from app.core.timezone import to_naive_app_time
 from app.models.business import Business
-from app.models.deal import DEALS_ROOT_CATEGORY_NAME, Deal, DealStatus
+from app.models.deal import (
+    DEALS_ROOT_CATEGORY_NAME,
+    Deal,
+    DealDeliveredBy,
+    DealDeliveryOption,
+    DealStatus,
+)
 from app.models.deal_image import DealImage
 from app.models.deal_native import DealNative
-from app.models.order import DeliveryOption
 from app.models.user import User
 from app.models.user_native_place import NativePlaceSlot
 from app.plugins.registry import PluginRegistry
@@ -53,6 +58,7 @@ from app.services.deal_image_storage import (
     store_item_photos,
 )
 from app.services.deal_product_item_service import DealProductItemService
+from app.services.deal_type_service import DealTypeService
 
 ENTITY_TYPE = "deal"
 CLEARABLE_FIELDS = frozenset(
@@ -113,6 +119,8 @@ class DealService:
         self._delivery = DealDeliveryService(db)
         self._places = UserNativePlaceRepository(db)
         self._content = DealContentValidator(db)
+        self._types = DealTypeService(db)
+        self._eligibility = DealEligibilityService(db)
         self._access = DealAccessPolicy(db)
         self._expiry = DealExpiryService(db)
         self._activity_logs = ActivityLogService(db)
@@ -129,12 +137,15 @@ class DealService:
         if any(item.image_id is not None for item in payload.items):
             raise NotFoundError(DealMessages.IMAGE_NOT_FOUND)
         village_id = self._content.primary_village_id(actor)
-        self._content.ensure_category(payload.category_id)
+        deal_type, category_id = self._types.resolve(payload.deal_type, payload.category_id)
         business = (
             self._content.ensure_can_promote_business(payload.business_id, actor)
             if payload.business_id is not None
             else None
         )
+        self._eligibility.ensure_can_sell(actor, business)
+        if payload.pre_booking_enabled:
+            self._eligibility.ensure_can_pre_book(actor, deal_type)
         pickup_point = promoted_hub(business, actor)
         if pickup_point is None:
             pickup_point = _pickup_point(
@@ -152,15 +163,19 @@ class DealService:
                 Deal(
                     created_by=actor.id,
                     business_id=payload.business_id,
-                    category_id=payload.category_id,
+                    deal_type=deal_type,
+                    category_id=category_id,
                     name=payload.name,
                     description=payload.description,
                     min_joiners=payload.min_joiners,
                     pickup_location=payload.pickup_location,
                     pickup_point=pickup_point,
                     delivery_details=payload.delivery_details,
+                    delivered_by=payload.delivered_by,
                     delivery_options=[option.value for option in payload.delivery_options],
+                    route_requested=DealDeliveryOption.ROUTE in payload.delivery_options,
                     purchase_mode=payload.purchase_mode,
+                    pre_booking_enabled=payload.pre_booking_enabled,
                     starts_at=_naive(payload.starts_at),
                     valid_until=_naive(payload.valid_until),
                     natives=[DealNative(village_id=village_id, is_primary=True)],
@@ -178,7 +193,8 @@ class DealService:
             ActivityAction.DEAL_CREATED,
             deal.id,
             {
-                "category_id": str(deal.category_id),
+                "deal_type": deal.deal_type,
+                "delivered_by": deal.delivered_by,
                 "business_id": str(deal.business_id) if deal.business_id else None,
                 "item_count": len(deal.items),
                 "image_count": len(deal.images),
@@ -221,13 +237,15 @@ class DealService:
         }
         if "business_id" in changes and changes["business_id"] != deal.business_id and deal.items:
             raise BusinessRuleError(DealMessages.BUSINESS_LOCKED_BY_ITEMS)
-        if "category_id" in changes and changes["category_id"] != deal.category_id:
-            self._content.ensure_category(changes["category_id"])
+        self._apply_type(deal, changes)
+        self._ensure_pre_booking_allowed(deal, changes, actor)
         new_business = (
             self._content.ensure_can_promote_business(changes["business_id"], actor)
             if changes.get("business_id") is not None and changes["business_id"] != deal.business_id
             else None
         )
+        if changes.get("delivered_by") == DealDeliveredBy.DELIVERY_PARTNER:
+            changes.setdefault("delivery_options", [])
         self._ensure_consistent(deal, changes)
         unchanged = changes.get("business_id", deal.business_id) == deal.business_id
         kept_business = deal.business if unchanged else None
@@ -238,6 +256,7 @@ class DealService:
                 changes[field] = _naive(changes[field])
         if "delivery_options" in changes:
             changes["delivery_options"] = [option.value for option in changes["delivery_options"]]
+            changes["route_requested"] = DealDeliveryOption.ROUTE in changes["delivery_options"]
         for field, value in changes.items():
             setattr(deal, field, value)
         saved = self._deals.save(deal)
@@ -268,6 +287,7 @@ class DealService:
             DealExploreFilter(
                 now=deal_clock_now(),
                 village_id=query.village_id or self._native_village_id(viewer, query.native),
+                deal_type=query.deal_type,
                 category_id=query.category_id,
                 search=query.search,
             ),
@@ -289,6 +309,19 @@ class DealService:
             raise BusinessRuleError(message)
         return place.village_id
 
+    def _apply_type(self, deal: Deal, changes: dict[str, Any]) -> None:
+        deal_type = changes.pop("deal_type", None)
+        category_id = changes.pop("category_id", None)
+        if deal_type is None and category_id in (None, deal.category_id):
+            return
+        changes["deal_type"], changes["category_id"] = self._types.resolve(deal_type, category_id)
+
+    def _ensure_pre_booking_allowed(self, deal: Deal, changes: dict[str, Any], actor: User) -> None:
+        if not {"deal_type", "pre_booking_enabled"} & changes.keys():
+            return
+        if changes.get("pre_booking_enabled", deal.pre_booking_enabled):
+            self._eligibility.ensure_can_pre_book(actor, changes.get("deal_type", deal.deal_type))
+
     @staticmethod
     def _ensure_consistent(deal: Deal, changes: dict[str, Any]) -> None:
         try:
@@ -303,11 +336,13 @@ class DealService:
         if pickup_location is None and delivery_details is None:
             raise BusinessRuleError(DealMessages.PICKUP_OR_DELIVERY_REQUIRED)
         delivery_options = [
-            DeliveryOption(option)
+            DealDeliveryOption(option)
             for option in changes.get("delivery_options", deal.delivery_options)
         ]
         try:
-            ensure_delivery_options_valid(delivery_options, pickup_location)
+            ensure_delivery_options_valid(
+                changes.get("delivered_by", deal.delivered_by), delivery_options, pickup_location
+            )
         except ValueError as exc:
             raise BusinessRuleError(str(exc)) from exc
 

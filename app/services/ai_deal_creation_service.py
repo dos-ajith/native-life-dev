@@ -24,7 +24,7 @@ class AIDealCreationService:
         details = self._drafts.get(actor)
         if details is None:
             raise BusinessRuleError(AIMessages.DRAFT_EMPTY)
-        payload = DealCreate.model_validate(details.model_dump(exclude_none=True))
+        payload = DealCreate.model_validate(details.creation_fields())
         deal = DealService(self._db).create(payload, [], get_settings().private_upload_dir, actor)
         self._drafts.clear(actor)
         return deal

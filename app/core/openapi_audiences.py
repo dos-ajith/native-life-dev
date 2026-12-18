@@ -59,6 +59,8 @@ INDIVIDUAL_USER_TAGS = frozenset(
         ApiTag.COMMUNITY_TIMELINE,
         ApiTag.COMMUNITY_POLLS,
         ApiTag.COMMUNITY_CHAT,
+        ApiTag.SELLER_VERIFICATION,
+        ApiTag.FARM_VERIFICATION,
         ApiTag.DEALS,
         ApiTag.DEAL_ITEMS,
         ApiTag.DEAL_IMAGES,

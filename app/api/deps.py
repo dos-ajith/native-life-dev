@@ -28,21 +28,31 @@ from app.services.token_authentication_service import TokenAuthenticationService
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 KEYED_DOCUMENT_FIELD = re.compile(r"^documents\[(.+)\]$")
+FARM_KEYED_DOCUMENT_FIELD = re.compile(r"^farm_documents\[(.+)\]$")
 MULTIPART_CONTENT_TYPE = "multipart/form-data"
 
 
-async def get_keyed_documents(request: Request) -> dict[str, list[UploadFile]]:
+async def _keyed_files(request: Request, field: re.Pattern[str]) -> dict[str, list[UploadFile]]:
     if not request.headers.get("content-type", "").startswith(MULTIPART_CONTENT_TYPE):
         return {}
     keyed: dict[str, list[UploadFile]] = {}
     for name, value in (await request.form()).multi_items():
-        match = KEYED_DOCUMENT_FIELD.match(name)
+        match = field.match(name)
         if match is not None and not isinstance(value, str):
             keyed.setdefault(match.group(1), []).append(cast(UploadFile, value))
     return keyed
 
 
+async def get_keyed_documents(request: Request) -> dict[str, list[UploadFile]]:
+    return await _keyed_files(request, KEYED_DOCUMENT_FIELD)
+
+
+async def get_farm_keyed_documents(request: Request) -> dict[str, list[UploadFile]]:
+    return await _keyed_files(request, FARM_KEYED_DOCUMENT_FIELD)
+
+
 KeyedDocumentsDep = Annotated[dict[str, list[UploadFile]], Depends(get_keyed_documents)]
+FarmKeyedDocumentsDep = Annotated[dict[str, list[UploadFile]], Depends(get_farm_keyed_documents)]
 DbSessionDep = Annotated[Session, Depends(get_db)]
 
 

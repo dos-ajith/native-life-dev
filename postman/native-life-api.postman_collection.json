@@ -232,6 +232,22 @@
     {
       "key": "role_document_id",
       "value": ""
+    },
+    {
+      "key": "seller_document_id",
+      "value": ""
+    },
+    {
+      "key": "farm_file_id",
+      "value": ""
+    },
+    {
+      "key": "seller_verification_id",
+      "value": ""
+    },
+    {
+      "key": "farm_verification_id",
+      "value": ""
     }
   ],
   "item": [
@@ -3625,6 +3641,12 @@
                         {
                           "key": "page_size",
                           "value": "20"
+                        },
+                        {
+                          "key": "deal_type",
+                          "value": "bulk_deal",
+                          "description": "`deal` or `bulk_deal`",
+                          "disabled": true
                         },
                         {
                           "key": "category_id",
@@ -11040,6 +11062,426 @@
           "description": "Deals: create drafts with manual items and private images, submit them to one nearby verified Promoter at a time, and explore published deals in your own native places. The search distance, answer time and ranking weights are the publication settings under 7. Admin > Settings.",
           "item": [
             {
+              "name": "Seller Verification",
+              "item": [
+                {
+                  "name": "Get my seller verification",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification"
+                      ]
+                    },
+                    "description": "Status, saved details, documents, payout account and what is still `missing`. `is_required` is false for a verified Promoter."
+                  }
+                },
+                {
+                  "name": "Save seller details",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification"
+                      ]
+                    },
+                    "description": "Not allowed while pending or after approval.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"business_name\": \"Green Valley Produce\",\n  \"address_line\": \"12 Market Street, Near Bus Stand\",\n  \"latitude\": 10.7867,\n  \"longitude\": 76.6548\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "Add proof document",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification/documents",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification",
+                        "documents"
+                      ]
+                    },
+                    "description": "Any proof: JPG, PNG, WebP or PDF, up to 10 MB. At most 5 documents.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "document_key",
+                          "value": "seller_proof",
+                          "type": "text",
+                          "description": "key from required_documents"
+                        },
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": ""
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Download proof document",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification/documents/{{seller_document_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification",
+                        "documents",
+                        "{{seller_document_id}}"
+                      ]
+                    },
+                    "description": "File."
+                  }
+                },
+                {
+                  "name": "Delete proof document",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification/documents/{{seller_document_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification",
+                        "documents",
+                        "{{seller_document_id}}"
+                      ]
+                    },
+                    "description": "Not allowed while pending or after approval."
+                  }
+                },
+                {
+                  "name": "Send for verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification/submit",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification",
+                        "submit"
+                      ]
+                    },
+                    "description": "Needs details, one document and a payout account. Also used to resend."
+                  }
+                },
+                {
+                  "name": "Submit seller and farm together",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/seller-verification/submit-all",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "seller-verification",
+                        "submit-all"
+                      ]
+                    },
+                    "description": "Saves and sends everything in one request, or nothing. Farm fields are optional: enable them all to include farm fresh verification. The payout account must be saved first. Also used to resend.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "business_name",
+                          "value": "Green Valley Produce",
+                          "type": "text"
+                        },
+                        {
+                          "key": "address_line",
+                          "value": "12 Market Street, Near Bus Stand",
+                          "type": "text"
+                        },
+                        {
+                          "key": "latitude",
+                          "value": "10.7867",
+                          "type": "text"
+                        },
+                        {
+                          "key": "longitude",
+                          "value": "76.6548",
+                          "type": "text"
+                        },
+                        {
+                          "key": "documents[seller_proof]",
+                          "type": "file",
+                          "src": "",
+                          "description": "key from required_documents; repeat for more files"
+                        },
+                        {
+                          "key": "farm_latitude",
+                          "value": "10.7901",
+                          "type": "text",
+                          "disabled": true
+                        },
+                        {
+                          "key": "farm_longitude",
+                          "value": "76.6602",
+                          "type": "text",
+                          "disabled": true
+                        },
+                        {
+                          "key": "farm_documents[farm_proof]",
+                          "type": "file",
+                          "src": "",
+                          "description": "key from the farm required_documents",
+                          "disabled": true
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Farm Fresh Verification",
+              "item": [
+                {
+                  "name": "Get my farm fresh verification",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/farm-verification",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "farm-verification"
+                      ]
+                    },
+                    "description": "Status, location, photos, documents and what is still `missing`."
+                  }
+                },
+                {
+                  "name": "Save farm location",
+                  "request": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/farm-verification",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "farm-verification"
+                      ]
+                    },
+                    "description": "Not allowed while pending or after approval.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"latitude\": 10.7867,\n  \"longitude\": 76.6548\n}"
+                    }
+                  }
+                },
+                {
+                  "name": "Add farm document",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/farm-verification/files",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "farm-verification",
+                        "files"
+                      ]
+                    },
+                    "description": "Formats, size and number of files follow `required_documents` of the farm verification.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": ""
+                        },
+                        {
+                          "key": "document_key",
+                          "value": "farm_proof",
+                          "type": "text",
+                          "description": "key from required_documents"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Download farm file",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/farm-verification/files/{{farm_file_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "farm-verification",
+                        "files",
+                        "{{farm_file_id}}"
+                      ]
+                    },
+                    "description": "File."
+                  }
+                },
+                {
+                  "name": "Delete farm file",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/farm-verification/files/{{farm_file_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "farm-verification",
+                        "files",
+                        "{{farm_file_id}}"
+                      ]
+                    },
+                    "description": "Not allowed while pending or after approval."
+                  }
+                },
+                {
+                  "name": "Send for farm fresh verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/me/farm-verification/submit",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "me",
+                        "farm-verification",
+                        "submit"
+                      ]
+                    },
+                    "description": "Needs the location, one photo and one document. Also used to resend."
+                  }
+                }
+              ]
+            },
+            {
               "name": "Deals",
               "item": [
                 {
@@ -11061,7 +11503,7 @@
                         "deals"
                       ]
                     },
-                    "description": "Multipart form. `items` is a JSON array. Without `business_id`, each item is manual: `name`, `unit`, `quantity`, `original_price`, `deal_price`. With `business_id` (your own business with a commerce plugin such as E-commerce enabled), every item must be a product: `{\"product_id\": \"{{product_id}}\", \"deal_price\": \"199.00\", \"quantity\": 100}`. Name, description, unit and original_price come from the product (original_price is its selling price), `deal_price` cannot exceed the selling price, `quantity` is how many units the deal offers, and a product can appear once. Placing an order takes stock from the product. A promoter (holds an accepting role such as promoter) may also pass the `business_id` of another user's active business whose owner has the same primary native village; pick one from List businesses I can create deals for. When the creator is a promoter, submitting publishes the deal straight away and the business owner is notified; the owner can then block it. Each item can also have a `description`. To give an item its own photo, add the file under `item_images` and set the item's `image_index` to its position in `item_images` (0 is the first). Every file in `item_images` must be used by an item.",
+                    "description": "The creator must be an approved seller or a verified Promoter with a payout account; with `business_id`, the business must be verified and have its own payout account. Multipart form. `items` is a JSON array. Without `business_id`, each item is manual: `name`, `unit`, `quantity`, `original_price`, `deal_price`. With `business_id` (your own business with a commerce plugin such as E-commerce enabled), every item must be a product: `{\"product_id\": \"{{product_id}}\", \"deal_price\": \"199.00\", \"quantity\": 100}`. Name, description, unit and original_price come from the product (original_price is its selling price), `deal_price` cannot exceed the selling price, `quantity` is how many units the deal offers, and a product can appear once. Placing an order takes stock from the product. A promoter (holds an accepting role such as promoter) may also pass the `business_id` of another user's active business whose owner has the same primary native village; pick one from List businesses I can create deals for. When the creator is a promoter, submitting publishes the deal straight away and the business owner is notified; the owner can then block it. Each item can also have a `description`. To give an item its own photo, add the file under `item_images` and set the item's `image_index` to its position in `item_images` (0 is the first). Every file in `item_images` must be used by an item.",
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -11071,9 +11513,17 @@
                           "type": "text"
                         },
                         {
+                          "key": "deal_type",
+                          "value": "bulk_deal",
+                          "type": "text",
+                          "description": "Required: `deal` or `bulk_deal`"
+                        },
+                        {
                           "key": "category_id",
                           "value": "{{category_id}}",
-                          "type": "text"
+                          "type": "text",
+                          "disabled": true,
+                          "description": "Older apps only; sets the type when `deal_type` is not sent."
                         },
                         {
                           "key": "description",
@@ -11116,10 +11566,16 @@
                           "disabled": true
                         },
                         {
+                          "key": "delivered_by",
+                          "value": "business",
+                          "type": "text",
+                          "description": "business (default), deal_creator or delivery_partner. Only business deals can be submitted for now."
+                        },
+                        {
                           "key": "delivery_options",
                           "value": "self_pickup",
                           "type": "text",
-                          "description": "Repeat the key for each option the deal offers: instant, route, self_pickup. self_pickup needs pickup_location. Instant and route are only offered at checkout if the accepting promoter has a fee set for them."
+                          "description": "Repeat the key for each option the deal offers. business: instant, route, self_pickup. deal_creator: instant, group. delivery_partner: send none. self_pickup needs pickup_location. Instant and route are only offered at checkout if the accepting promoter has a fee set for them."
                         },
                         {
                           "key": "delivery_options",
@@ -11179,6 +11635,12 @@
                           "src": [],
                           "disabled": true,
                           "description": "Item photos (JPEG, PNG or WebP, max 5MB each). Point an item at one with image_index."
+                        },
+                        {
+                          "key": "pre_booking_enabled",
+                          "value": "false",
+                          "type": "text",
+                          "description": "bulk deals only; needs an approved farm fresh verification"
                         }
                       ]
                     }
@@ -11339,10 +11801,10 @@
                         "{{deal_id}}"
                       ]
                     },
-                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `category_id`, `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivery_options` (array of `instant`, `route`, `self_pickup`; replaces the whole list), `purchase_mode` (`individual` or `all_together`). Items and images are managed in their own folders.",
+                    "description": "Owner only, **draft only** (409 after submission). Send only the fields to change; `description`, `business_id`, `valid_until`, `min_joiners`, `pickup_location`, `pickup_latitude` + `pickup_longitude` (together) and `delivery_details` can be cleared with null. Fields: `name`, `deal_type` (`deal` or `bulk_deal`), `description`, `business_id`, `min_joiners`, `starts_at`, `valid_until`, `pickup_location`, `pickup_latitude`, `pickup_longitude`, `delivery_details`, `delivered_by` (`business`, `deal_creator` or `delivery_partner`), `delivery_options` (array; replaces the whole list and must fit `delivered_by`), `purchase_mode` (`individual` or `all_together`). Items and images are managed in their own folders.",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"name\": \"Weekend combo (updated)\",\n  \"pickup_latitude\": 9.9816,\n  \"pickup_longitude\": 76.2999\n}"
+                      "raw": "{\n  \"name\": \"Weekend combo (updated)\",\n  \"pickup_latitude\": 9.9816,\n  \"pickup_longitude\": 76.2999,\n  \"pre_booking_enabled\": false\n}"
                     }
                   }
                 },
@@ -11367,7 +11829,7 @@
                         "submit"
                       ]
                     },
-                    "description": "Owner only, draft only. Needs items, a thumbnail and a pickup pin. A deal without a business also asks one nearby Product business at a time to take part, in parallel. A verified Promoter's deal for a business publishes at once; their own deal without a business asks only a business and is published when one accepts. Other deals go to one Promoter at a time: verified Promoters with a saved location within `publication_max_distance_km` of the pickup pin, ranked by distance, rating and answered share. Each has `publication_timeout_minutes` to answer. `invited_count` is 1 when a Promoter was asked. When nobody is in range the deal comes back as `draft` with the message \"No Promoter nearby could take this deal, so it is back in your drafts\", or \"No business nearby could take part in this deal, so it is back in your drafts\"."
+                    "description": "Owner only, draft only. Needs the same seller check as Create deal, plus items, a thumbnail and a pickup pin. A deal without a business also asks one nearby Product business at a time to take part, in parallel. A verified Promoter's deal for a business publishes at once; their own deal without a business asks only a business and is published when one accepts. Other deals go to one Promoter at a time: verified Promoters with a saved location within `publication_max_distance_km` of the pickup pin, ranked by distance, rating and answered share. Each has `publication_timeout_minutes` to answer. `invited_count` is 1 when a Promoter was asked. When nobody is in range the deal comes back as `draft` with the message \"No Promoter nearby could take this deal, so it is back in your drafts\", or \"No business nearby could take part in this deal, so it is back in your drafts\"."
                   }
                 },
                 {
@@ -12258,6 +12720,12 @@
                         {
                           "key": "page_size",
                           "value": "20"
+                        },
+                        {
+                          "key": "deal_type",
+                          "value": "bulk_deal",
+                          "description": "`deal` or `bulk_deal`",
+                          "disabled": true
                         },
                         {
                           "key": "category_id",
@@ -13408,7 +13876,7 @@
                         "ratings"
                       ]
                     },
-                    "description": "What the buyer can rate on this order (deal, promoter, delivery_partner, business) and any rating already given. Empty unless the order is delivered or cancelled after a failed delivery attempt; `low_only` is true after a failed delivery."
+                    "description": "What the buyer can rate on this order (deal, promoter, delivery_partner, business, seller) and any rating already given. `seller` is the creator of an individual deal; an order on a business deal has `business` instead. Empty unless the order is delivered or cancelled after a failed delivery attempt; `low_only` is true after a failed delivery."
                   }
                 },
                 {
@@ -13437,7 +13905,7 @@
                         "ratings"
                       ]
                     },
-                    "description": "One rating per subject per order. `score` 1-5; a score of 1 or 2 needs a `comment`. After a failed delivery only scores of 1 or 2 for promoter, delivery_partner or business.",
+                    "description": "One rating per subject per order. `score` 1-5; a score of 1 or 2 needs a `comment`. After a failed delivery only scores of 1 or 2 for promoter, delivery_partner, business or seller.",
                     "body": {
                       "mode": "raw",
                       "raw": "{\n  \"subject_type\": \"deal\",\n  \"score\": 5,\n  \"comment\": \"Fresh and on time\"\n}"
@@ -18925,6 +19393,163 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "Verification Documents",
+              "item": [
+                {
+                  "name": "List verification documents",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/verification-documents/:purpose",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "verification-documents",
+                        ":purpose"
+                      ],
+                      "variable": [
+                        {
+                          "key": "purpose",
+                          "value": "seller",
+                          "description": "seller or farm"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Add verification document",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"key\": \"trade_licence\",\n  \"label\": \"Trade licence\",\n  \"hint\": \"Issued by your local body\",\n  \"required\": true,\n  \"formats\": [\n    \"pdf\",\n    \"jpg\",\n    \"png\"\n  ],\n  \"max_size_mb\": 5,\n  \"max_files\": 1,\n  \"sort_order\": 0\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/verification-documents/:purpose",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "verification-documents",
+                        ":purpose"
+                      ],
+                      "variable": [
+                        {
+                          "key": "purpose",
+                          "value": "seller",
+                          "description": "seller or farm"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Update verification document",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"label\": \"Trade licence\",\n  \"required\": false\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{base_url}}/admin/verification-documents/:purpose/:document_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "verification-documents",
+                        ":purpose",
+                        ":document_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "purpose",
+                          "value": "seller",
+                          "description": "seller or farm"
+                        },
+                        {
+                          "key": "document_id",
+                          "value": "{{role_document_id}}"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Delete verification document",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/verification-documents/:purpose/:document_id",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "verification-documents",
+                        ":purpose",
+                        ":document_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "purpose",
+                          "value": "seller",
+                          "description": "seller or farm"
+                        },
+                        {
+                          "key": "document_id",
+                          "value": "{{role_document_id}}"
+                        }
+                      ]
+                    }
+                  },
+                  "response": []
+                }
+              ]
             }
           ]
         },
@@ -20182,7 +20807,7 @@
                         {
                           "key": "status",
                           "value": "",
-                          "description": "Optional. draft, pending_acceptance, published, blocked, pending_owner_approval, closed, cancelled or expired.",
+                          "description": "Optional. draft, pending_acceptance, held_for_review, published, blocked, pending_owner_approval, on_hold, closed, cancelled or expired.",
                           "disabled": true
                         },
                         {
@@ -20193,7 +20818,7 @@
                         }
                       ]
                     },
-                    "description": "Needs deal.view_any or deal.unpublish_any (native/super admin). Every deal across all villages, newest first."
+                    "description": "Needs deal.view_any, deal.unpublish_any or deal.review_held. Every deal across all villages, newest first. Use status=held_for_review for deals waiting for a review."
                   }
                 },
                 {
@@ -20218,6 +20843,85 @@
                       ]
                     },
                     "description": "Needs deal.unpublish_any. Same endpoint the owner uses. 409 if the deal is not published or anyone has joined it."
+                  }
+                },
+                {
+                  "name": "Publish held deal",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/deals/:deal_id/review/publish",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "deals",
+                        ":deal_id",
+                        "review",
+                        "publish"
+                      ],
+                      "variable": [
+                        {
+                          "key": "deal_id",
+                          "value": "",
+                          "description": "UUID of a deal with status held_for_review"
+                        }
+                      ]
+                    },
+                    "description": "Needs deal.review_held. Publishes a deal held because the seller's recent ratings are low. Refused if the deal has already ended."
+                  }
+                },
+                {
+                  "name": "Reject held deal",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/deals/:deal_id/review/reject",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "deals",
+                        ":deal_id",
+                        "review",
+                        "reject"
+                      ],
+                      "variable": [
+                        {
+                          "key": "deal_id",
+                          "value": "",
+                          "description": "UUID of a deal with status held_for_review"
+                        }
+                      ]
+                    },
+                    "description": "Needs deal.review_held. Sends the deal back to the seller's drafts; the seller is notified with the reason (3-500 characters).",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Photos do not match the items\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
                   }
                 }
               ]
@@ -20563,6 +21267,296 @@
                     }
                   },
                   "response": []
+                }
+              ]
+            },
+            {
+              "name": "Seller Verifications",
+              "item": [
+                {
+                  "name": "List seller verifications",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/seller-verifications?status=pending&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "seller-verifications"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "pending"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get seller verification",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/seller-verifications/{{seller_verification_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "seller-verifications",
+                        "{{seller_verification_id}}"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Download seller verification file",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/seller-verifications/{{seller_verification_id}}/documents/{{seller_document_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "seller-verifications",
+                        "{{seller_verification_id}}",
+                        "documents",
+                        "{{seller_document_id}}"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Approve seller verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/seller-verifications/{{seller_verification_id}}/approve",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "seller-verifications",
+                        "{{seller_verification_id}}",
+                        "approve"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Ask for a change on seller verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/seller-verifications/{{seller_verification_id}}/request-change",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "seller-verifications",
+                        "{{seller_verification_id}}",
+                        "request-change"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"review_note\": \"The proof document is not readable\"\n}"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Farm Fresh Verifications",
+              "item": [
+                {
+                  "name": "List farm fresh verifications",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/farm-verifications?status=pending&page=1&page_size=20",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "farm-verifications"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "pending"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "page_size",
+                          "value": "20"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get farm fresh verification",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/farm-verifications/{{farm_verification_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "farm-verifications",
+                        "{{farm_verification_id}}"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Download farm fresh verification file",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/farm-verifications/{{farm_verification_id}}/files/{{farm_file_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "farm-verifications",
+                        "{{farm_verification_id}}",
+                        "files",
+                        "{{farm_file_id}}"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Approve farm fresh verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/farm-verifications/{{farm_verification_id}}/approve",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "farm-verifications",
+                        "{{farm_verification_id}}",
+                        "approve"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Ask for a change on farm fresh verification",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/farm-verifications/{{farm_verification_id}}/request-change",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "farm-verifications",
+                        "{{farm_verification_id}}",
+                        "request-change"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"review_note\": \"The proof document is not readable\"\n}"
+                    }
+                  }
                 }
               ]
             },

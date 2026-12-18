@@ -19,9 +19,14 @@ DealCreateDep = Annotated[User, Depends(require_permission(PermissionName.DEAL_C
 DealAdminViewDep = Annotated[
     User,
     Depends(
-        require_any_permission(PermissionName.DEAL_VIEW_ANY, PermissionName.DEAL_UNPUBLISH_ANY)
+        require_any_permission(
+            PermissionName.DEAL_VIEW_ANY,
+            PermissionName.DEAL_UNPUBLISH_ANY,
+            PermissionName.DEAL_REVIEW_HELD,
+        )
     ),
 ]
+HeldDealReviewerDep = Annotated[User, Depends(require_permission(PermissionName.DEAL_REVIEW_HELD))]
 DealUnpublishDep = Annotated[
     User,
     Depends(require_any_permission(PermissionName.DEAL_CREATE, PermissionName.DEAL_UNPUBLISH_ANY)),

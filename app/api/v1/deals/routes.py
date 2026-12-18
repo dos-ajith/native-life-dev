@@ -8,8 +8,7 @@ from app.api.deps import CurrentActiveUserDep, DbSessionDep, PaginationDep, Sett
 from app.api.v1.deals.permissions import DealCreateDep, DealUnpublishDep
 from app.core.messages import DealMessages
 from app.core.openapi_tags import ApiTag
-from app.models.deal import DealPurchaseMode
-from app.models.order import DeliveryOption
+from app.models.deal import DealDeliveredBy, DealDeliveryOption, DealPurchaseMode, DealType
 from app.plugins.deps import PluginRegistryDep
 from app.schemas.deal import (
     DealCreate,
@@ -40,12 +39,15 @@ def create_deal(
     registry: PluginRegistryDep,
     current_user: DealCreateDep,
     name: Annotated[str, Form()],
-    category_id: Annotated[UUID, Form()],
     starts_at: Annotated[datetime, Form()],
     valid_until: Annotated[datetime, Form()],
     items: Annotated[str, Form()],
-    delivery_options: Annotated[list[DeliveryOption], Form()],
+    delivered_by: Annotated[DealDeliveredBy, Form()] = DealDeliveredBy.BUSINESS,
+    delivery_options: Annotated[list[DealDeliveryOption] | None, Form()] = None,
+    deal_type: Annotated[DealType | None, Form()] = None,
+    category_id: Annotated[UUID | None, Form()] = None,
     purchase_mode: Annotated[DealPurchaseMode, Form()] = DealPurchaseMode.INDIVIDUAL,
+    pre_booking_enabled: Annotated[bool, Form()] = False,
     description: Annotated[str | None, Form()] = None,
     business_id: Annotated[UUID | None, Form()] = None,
     min_joiners: Annotated[int | None, Form()] = None,
@@ -58,6 +60,7 @@ def create_deal(
 ) -> SuccessResponse[DealRead]:
     payload = DealCreate(
         name=name,
+        deal_type=deal_type,
         category_id=category_id,
         description=description,
         business_id=business_id,
@@ -68,8 +71,10 @@ def create_deal(
         pickup_latitude=pickup_latitude,
         pickup_longitude=pickup_longitude,
         delivery_details=delivery_details,
-        delivery_options=delivery_options,
+        delivered_by=delivered_by,
+        delivery_options=delivery_options or [],
         purchase_mode=purchase_mode,
+        pre_booking_enabled=pre_booking_enabled,
         items=parse_deal_items(items),
     )
     deal = DealService(db, registry).create(

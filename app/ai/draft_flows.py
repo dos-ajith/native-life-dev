@@ -8,7 +8,6 @@ from app.ai.tools.base import AITool
 from app.ai.tools.deal_tools import (
     CreateDealDraftTool,
     DiscardDealDetailsTool,
-    ListDealCategoriesTool,
     SaveDealDetailsTool,
     can_create_deals,
 )
@@ -31,7 +30,6 @@ DEAL_FLOW = AIDraftFlow(
     kind=AIDraftKind.DEAL,
     is_available=can_create_deals,
     tools=lambda: [
-        ListDealCategoriesTool(),
         SaveDealDetailsTool(),
         CreateDealDraftTool(),
         DiscardDealDetailsTool(),

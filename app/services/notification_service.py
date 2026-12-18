@@ -100,6 +100,22 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.BUSINESS_APPROVED: NotificationMessages.BUSINESS_APPROVED,
     NotificationType.BUSINESS_REJECTED: NotificationMessages.BUSINESS_REJECTED,
     NotificationType.BUSINESS_LOCATION_REQUIRED: NotificationMessages.BUSINESS_LOCATION_REQUIRED,
+    NotificationType.SELLER_VERIFICATION_SUBMITTED: (
+        NotificationMessages.SELLER_VERIFICATION_SUBMITTED
+    ),
+    NotificationType.SELLER_VERIFICATION_APPROVED: (
+        NotificationMessages.SELLER_VERIFICATION_APPROVED
+    ),
+    NotificationType.SELLER_VERIFICATION_NEEDS_CHANGE: (
+        NotificationMessages.SELLER_VERIFICATION_NEEDS_CHANGE
+    ),
+    NotificationType.FARM_VERIFICATION_SUBMITTED: (
+        NotificationMessages.FARM_VERIFICATION_SUBMITTED
+    ),
+    NotificationType.FARM_VERIFICATION_APPROVED: (NotificationMessages.FARM_VERIFICATION_APPROVED),
+    NotificationType.FARM_VERIFICATION_NEEDS_CHANGE: (
+        NotificationMessages.FARM_VERIFICATION_NEEDS_CHANGE
+    ),
     NotificationType.DELIVERY_VEHICLE_SUBMITTED: NotificationMessages.DELIVERY_VEHICLE_SUBMITTED,
     NotificationType.DELIVERY_VEHICLE_VERIFIED: NotificationMessages.DELIVERY_VEHICLE_VERIFIED,
     NotificationType.DELIVERY_VEHICLE_REJECTED: NotificationMessages.DELIVERY_VEHICLE_REJECTED,
@@ -140,9 +156,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN: (
         NotificationMessages.DEAL_NO_ELIGIBLE_ACCEPTORS_ADMIN
     ),
-    NotificationType.DEAL_PUBLICATION_ESCALATED: (
-        NotificationMessages.DEAL_PUBLICATION_ESCALATED
-    ),
+    NotificationType.DEAL_PUBLICATION_ESCALATED: (NotificationMessages.DEAL_PUBLICATION_ESCALATED),
     NotificationType.DEAL_RETURNED_TO_DRAFT: NotificationMessages.DEAL_RETURNED_TO_DRAFT,
     NotificationType.DEAL_PARTICIPATION_REQUESTED: (
         NotificationMessages.DEAL_PARTICIPATION_REQUESTED
@@ -195,6 +209,9 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationType.DEAL_CANCELLED: NotificationMessages.DEAL_CANCELLED,
     NotificationType.DEAL_HELD: NotificationMessages.DEAL_HELD,
     NotificationType.DEAL_HOLD_RELEASED: NotificationMessages.DEAL_HOLD_RELEASED,
+    NotificationType.DEAL_HELD_FOR_REVIEW: NotificationMessages.DEAL_HELD_FOR_REVIEW,
+    NotificationType.DEAL_REVIEW_PUBLISHED: NotificationMessages.DEAL_REVIEW_PUBLISHED,
+    NotificationType.DEAL_REVIEW_REJECTED: NotificationMessages.DEAL_REVIEW_REJECTED,
     NotificationType.DEAL_ORDER_CANCELLED: NotificationMessages.DEAL_ORDER_CANCELLED,
     NotificationType.DEAL_ORDER_REFUND_DUE: NotificationMessages.DEAL_ORDER_REFUND_DUE,
     NotificationType.DEAL_ORDER_PLACED: NotificationMessages.DEAL_ORDER_PLACED,
@@ -467,13 +484,53 @@ class NotificationService:
             metadata={REVIEW_NOTE_METADATA_KEY: reason},
         )
 
-    def _delivery_partner_reviewers(self, native_admin_id: UUID | None) -> list[User]:
-        candidates = self._users.list_active_with_permission(
-            [PermissionName.DELIVERY_PARTNER_REVIEW], frozenset({RoleSlug.SUPER_ADMIN})
+    def notify_verification_submitted(
+        self,
+        actor: User,
+        type_: NotificationType,
+        entity_type: str,
+        verification_id: UUID,
+        native_admin_id: UUID | None,
+    ) -> None:
+        for reviewer in self._village_reviewers(
+            PermissionName.SELLER_VERIFICATION_REVIEW, native_admin_id
+        ):
+            self._create_if_enabled(
+                recipient_id=reviewer.id,
+                actor_id=actor.id,
+                type_=type_,
+                entity_type=entity_type,
+                entity_id=verification_id,
+                is_enabled=lambda settings: settings.system_updates,
+            )
+
+    def notify_verification_decided(
+        self,
+        recipient_id: UUID,
+        reviewer: User,
+        type_: NotificationType,
+        entity_type: str,
+        verification_id: UUID,
+        review_note: str | None = None,
+    ) -> None:
+        self._create_if_enabled(
+            recipient_id=recipient_id,
+            actor_id=reviewer.id,
+            type_=type_,
+            entity_type=entity_type,
+            entity_id=verification_id,
+            is_enabled=lambda settings: settings.system_updates,
+            metadata={REVIEW_NOTE_METADATA_KEY: review_note} if review_note else None,
         )
-        return [
-            user for user in candidates if is_super_admin(user) or user.id == native_admin_id
-        ]
+
+    def _delivery_partner_reviewers(self, native_admin_id: UUID | None) -> list[User]:
+        return self._village_reviewers(PermissionName.DELIVERY_PARTNER_REVIEW, native_admin_id)
+
+    def _village_reviewers(self, permission: str, native_admin_id: UUID | None) -> list[User]:
+        candidates = self._users.list_active_with_permission(
+            [permission], frozenset({RoleSlug.SUPER_ADMIN})
+        )
+        return [user for user in candidates if is_super_admin(user) or user.id == native_admin_id]
 
     def _notify_delivery_vehicle(
         self,
@@ -824,6 +881,15 @@ class NotificationService:
         note: str | None = None,
     ) -> None:
         self._notify_deal(recipient_id, actor.id, type_, deal_id, deal_name, note)
+
+    def notify_held_deal_reviewers(self, actor: User, deal_id: UUID, deal_name: str) -> None:
+        reviewers = self._users.list_active_with_permission(
+            [PermissionName.DEAL_REVIEW_HELD], frozenset({RoleSlug.SUPER_ADMIN})
+        )
+        for reviewer in reviewers:
+            self._notify_deal(
+                reviewer.id, actor.id, NotificationType.DEAL_HELD_FOR_REVIEW, deal_id, deal_name
+            )
 
     def notify_deal_order_cancelled(
         self,
@@ -1427,9 +1493,7 @@ class NotificationService:
         }
         return self._delivery_requests.order_ids_for(request_ids) if request_ids else {}
 
-    def _order_id_of(
-        self, notification: Notification, order_ids: dict[UUID, UUID]
-    ) -> UUID | None:
+    def _order_id_of(self, notification: Notification, order_ids: dict[UUID, UUID]) -> UUID | None:
         if notification.entity_type == ORDER_ENTITY_TYPE:
             return notification.entity_id
         if notification.entity_id is None:

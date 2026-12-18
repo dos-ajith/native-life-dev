@@ -16,10 +16,16 @@ from pydantic import (
 from app.core.config import get_settings
 from app.core.messages import DealMessages
 from app.core.timezone import app_now, to_naive_app_time
-from app.models.deal import DealPurchaseMode, DealStatus
+from app.models.deal import (
+    DELIVERY_OPTIONS_BY_DELIVERER,
+    DealDeliveredBy,
+    DealDeliveryOption,
+    DealPurchaseMode,
+    DealStatus,
+    DealType,
+)
 from app.models.deal_invitation import DealInvitationStatus
 from app.models.deal_item import PRICE_PRECISION, PRICE_SCALE
-from app.models.order import DeliveryOption
 from app.models.user_native_place import NativePlaceSlot
 from app.schemas.base import BaseReadSchema
 from app.schemas.category import CategoryRef
@@ -72,11 +78,25 @@ def ensure_end_after_start(starts_at: datetime | None, valid_until: datetime | N
 
 
 def ensure_delivery_options_valid(
-    delivery_options: list[DeliveryOption], pickup_location: str | None
+    delivered_by: DealDeliveredBy,
+    delivery_options: list[DealDeliveryOption],
+    pickup_location: str | None,
 ) -> None:
+    allowed = DELIVERY_OPTIONS_BY_DELIVERER[delivered_by]
+    if delivery_options and not allowed:
+        raise ValueError(DealMessages.DELIVERY_PARTNER_HAS_NO_OPTIONS)
+    if allowed and not delivery_options:
+        raise ValueError(DealMessages.DELIVERY_OPTIONS_REQUIRED.format(allowed=", ".join(allowed)))
+    refused = [option for option in delivery_options if option not in allowed]
+    if refused:
+        raise ValueError(
+            DealMessages.DELIVERY_OPTIONS_NOT_ALLOWED.format(
+                options=", ".join(refused), allowed=", ".join(allowed)
+            )
+        )
     if len(set(delivery_options)) != len(delivery_options):
         raise ValueError(DealMessages.DELIVERY_OPTIONS_DUPLICATE)
-    if DeliveryOption.SELF_PICKUP in delivery_options and pickup_location is None:
+    if DealDeliveryOption.SELF_PICKUP in delivery_options and pickup_location is None:
         raise ValueError(DealMessages.SELF_PICKUP_NEEDS_LOCATION)
 
 
@@ -142,7 +162,8 @@ class DealItemUpdate(BaseModel):
 
 class DealCreate(BaseModel):
     name: DealName
-    category_id: UUID
+    deal_type: DealType | None = None
+    category_id: UUID | None = None
     description: DealDescription | None = None
     business_id: UUID | None = None
     min_joiners: Quantity | None = None
@@ -152,16 +173,22 @@ class DealCreate(BaseModel):
     pickup_latitude: Latitude | None = None
     pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
-    delivery_options: list[DeliveryOption] = Field(min_length=1)
+    delivered_by: DealDeliveredBy = DealDeliveredBy.BUSINESS
+    delivery_options: list[DealDeliveryOption] = Field(default_factory=list)
     purchase_mode: DealPurchaseMode = DealPurchaseMode.INDIVIDUAL
+    pre_booking_enabled: bool = False
     items: list[NewDealItem] = Field(min_length=1, max_length=MAX_DEAL_ITEMS)
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
 
     @model_validator(mode="after")
     def _validate_form(self) -> "DealCreate":
+        if self.deal_type is None and self.category_id is None:
+            raise ValueError(DealMessages.TYPE_REQUIRED)
         ensure_end_after_start(self.starts_at, self.valid_until)
-        ensure_delivery_options_valid(self.delivery_options, self.pickup_location)
+        ensure_delivery_options_valid(
+            self.delivered_by, self.delivery_options, self.pickup_location
+        )
         ensure_pickup_coordinates_paired(self.pickup_latitude, self.pickup_longitude)
         if self.pickup_location is None and self.delivery_details is None:
             raise ValueError(DealMessages.PICKUP_OR_DELIVERY_REQUIRED)
@@ -170,6 +197,7 @@ class DealCreate(BaseModel):
 
 class DealUpdate(BaseModel):
     name: DealName | None = None
+    deal_type: DealType | None = None
     category_id: UUID | None = None
     description: DealDescription | None = None
     business_id: UUID | None = None
@@ -180,8 +208,10 @@ class DealUpdate(BaseModel):
     pickup_latitude: Latitude | None = None
     pickup_longitude: Longitude | None = None
     delivery_details: DealDeliveryDetails | None = None
-    delivery_options: list[DeliveryOption] | None = Field(default=None, min_length=1)
+    delivered_by: DealDeliveredBy | None = None
+    delivery_options: list[DealDeliveryOption] | None = None
     purchase_mode: DealPurchaseMode | None = None
+    pre_booking_enabled: bool | None = None
 
     _valid_until_in_future = field_validator("valid_until")(_ensure_in_future)
 
@@ -234,6 +264,7 @@ class DealExploreQuery(BaseModel):
         default=None,
         description="Explore this village instead of one of your native places.",
     )
+    deal_type: DealType | None = None
     category_id: UUID | None = None
     search: DealSearch | None = None
 
@@ -342,6 +373,7 @@ class DealRead(BaseReadSchema):
     status: DealStatus
     name: str
     description: str | None
+    deal_type: DealType
     category: CategoryRef
     business: DealBusinessRead | None
     participating_business: DealBusinessRead | None
@@ -360,8 +392,11 @@ class DealRead(BaseReadSchema):
     pickup_latitude: float | None
     pickup_longitude: float | None
     delivery_details: str | None
-    delivery_options: list[DeliveryOption]
+    delivered_by: DealDeliveredBy
+    delivery_options: list[DealDeliveryOption]
+    route_requested: bool
     purchase_mode: DealPurchaseMode
+    pre_booking_enabled: bool
     starts_at: datetime | None
     valid_until: datetime | None
     submitted_at: datetime | None
@@ -382,6 +417,7 @@ class DealRead(BaseReadSchema):
             status=deal.status,
             name=deal.name,
             description=deal.description,
+            deal_type=deal.deal_type,
             category=CategoryRef(id=deal.category.id, name=deal.category.name),
             business=_business_ref(deal.business),
             participating_business=_business_ref(deal.participating_business),
@@ -407,8 +443,11 @@ class DealRead(BaseReadSchema):
             pickup_latitude=deal.hub_latitude,
             pickup_longitude=deal.hub_longitude,
             delivery_details=deal.delivery_details,
-            delivery_options=[DeliveryOption(option) for option in deal.delivery_options],
+            delivered_by=deal.delivered_by,
+            delivery_options=[DealDeliveryOption(option) for option in deal.delivery_options],
+            route_requested=deal.route_requested,
             purchase_mode=deal.purchase_mode,
+            pre_booking_enabled=deal.pre_booking_enabled,
             starts_at=deal.starts_at,
             valid_until=deal.valid_until,
             submitted_at=deal.submitted_at,

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.sql.base import ExecutableOption
 
 from app.models.business import Business, BusinessStatus
-from app.models.deal import Deal, DealStatus
+from app.models.deal import Deal, DealStatus, DealType
 from app.models.deal_invitation import DealInvitation, DealInvitationStatus
 from app.models.deal_native import DealNative
 from app.models.deal_participant import DealParticipant
@@ -21,6 +21,7 @@ AWAITING_BUSINESS_STATUSES = (DealStatus.PENDING_ACCEPTANCE, DealStatus.IN_REVIE
 STOCK_REFUSED_STATUSES = (DealStatus.DRAFT, DealStatus.CANCELLED, DealStatus.EXPIRED)
 CANCELLABLE_STATUSES = (
     DealStatus.PENDING_ACCEPTANCE,
+    DealStatus.HELD_FOR_REVIEW,
     DealStatus.IN_REVIEW,
     DealStatus.PUBLISHED,
     DealStatus.BLOCKED,
@@ -33,6 +34,7 @@ CANCELLABLE_STATUSES = (
 class DealExploreFilter:
     now: datetime
     village_id: UUID
+    deal_type: DealType | None = None
     category_id: UUID | None = None
     search: str | None = None
 
@@ -162,6 +164,8 @@ class DealRepository:
             *published_visible_conditions(deal_filter.now),
             in_villages([deal_filter.village_id]),
         ]
+        if deal_filter.deal_type is not None:
+            conditions.append(Deal.deal_type == deal_filter.deal_type)
         if deal_filter.category_id is not None:
             conditions.append(Deal.category_id.in_(category_subtree_ids(deal_filter.category_id)))
         if deal_filter.search is not None:
@@ -221,6 +225,17 @@ class DealRepository:
                 DealNative.deal_id == deal_id, DealNative.is_primary.is_(True)
             )
         )
+
+    def seller_published_another(self, deal: Deal) -> bool:
+        same_seller = (
+            Deal.business_id == deal.business_id
+            if deal.business_id is not None
+            else and_(Deal.business_id.is_(None), Deal.created_by == deal.created_by)
+        )
+        statement = select(
+            exists().where(same_seller, Deal.id != deal.id, Deal.published_at.is_not(None))
+        )
+        return bool(self._db.scalar(statement))
 
     def return_to_draft(self, deal_id: UUID) -> bool:
         result = self._db.execute(
@@ -440,6 +455,34 @@ class DealRepository:
                 participating_business_id=None,
                 stock_received_at=None,
             )
+            .returning(Deal.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
+
+    def publish_held(self, deal_id: UUID, now: datetime) -> bool:
+        result = self._db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.status == DealStatus.HELD_FOR_REVIEW,
+                Deal.deleted_at.is_(None),
+            )
+            .values(status=DealStatus.PUBLISHED, published_at=now)
+            .returning(Deal.id)
+            .execution_options(synchronize_session=False)
+        )
+        return result.first() is not None
+
+    def return_held_to_draft(self, deal_id: UUID) -> bool:
+        result = self._db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.status == DealStatus.HELD_FOR_REVIEW,
+                Deal.deleted_at.is_(None),
+            )
+            .values(status=DealStatus.DRAFT, submitted_at=None, accepted_count=0)
             .returning(Deal.id)
             .execution_options(synchronize_session=False)
         )

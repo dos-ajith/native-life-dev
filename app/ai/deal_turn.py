@@ -10,12 +10,9 @@ from app.ai.deal_steps import next_deal_step, step_question
 from app.ai.draft_flows import render_draft_progress
 from app.ai.exceptions import AIResponseError, UnknownAIToolError
 from app.ai.tools.base import ToolContext
-from app.ai.tools.deal_tools import (
-    CreateDealDraftTool,
-    DealCategoryReferenceRead,
-    ListDealCategoriesTool,
-)
+from app.ai.tools.deal_tools import CreateDealDraftTool
 from app.ai.tools.draft_tools import NoArgs
+from app.core.exceptions import AppError
 from app.core.messages import AIMessages
 from app.core.timezone import app_now
 from app.models.ai_draft import AIDraftKind
@@ -23,6 +20,7 @@ from app.schemas.ai import AINextStepRead
 from app.schemas.ai_deal_draft import DealDraftDetails
 from app.schemas.ai_draft import AICreatedEntityRead, AIDraftProgressRead
 from app.services.ai_deal_creation_service import deal_drafts
+from app.services.deal_eligibility_service import DealEligibilityService
 
 DEAL_TURN_INSTRUCTIONS = (
     "You update a Native Life deal draft from a chat message. The assistant has no memory, "
@@ -30,13 +28,18 @@ DEAL_TURN_INSTRUCTIONS = (
     "object and nothing else, using exactly these keys:\n"
     '{"action": "none" | "confirm" | "cancel", "details": {}}\n'
     "- details: only fields the latest message states or clearly answers, using these keys: "
-    "name (the deal title), category_id (an id from the category list, never invented), "
+    "name (the deal title), deal_type (deal or bulk_deal; only when the user picks the type "
+    "or says it is a bulk deal, not merely because they want to create a deal), "
     "description, min_joiners (integer), starts_at and valid_until (ISO 8601 local date-time "
     "such as 2026-11-12T18:00:00; resolve words like tomorrow from the current date and "
-    "time), pickup_location, delivery_details, delivery_options (a list of self_pickup, "
-    "instant, route) and items (a list of objects with name, unit, quantity, original_price "
-    "and deal_price). Leave out anything not mentioned. When you send items, send the "
-    "complete list including items already saved, because it replaces the saved list.\n"
+    "time), pickup_location, delivery_details, delivered_by (who delivers: deal_creator when "
+    "the seller delivers, business when the stock goes to a local Business, delivery_partner "
+    "when a Delivery Partner collects from the seller after the deal ends), delivery_options "
+    "(a list; deal_creator allows instant and group, business allows self_pickup, instant "
+    "and route, delivery_partner has none) and items (a list of objects with name, unit, "
+    "quantity, original_price and deal_price). Leave out anything not mentioned. When you "
+    "send items, send the complete list including items already saved, because it replaces "
+    "the saved list.\n"
     "- A short reply such as a word, number or place answers one of the fields listed as "
     "still missing; put it in the best matching field, or leave it out if unsure. When name "
     "is still missing, a short descriptive phrase about what is being sold that is not "
@@ -124,6 +127,7 @@ class DealTurnHandler:
         self._client = client
         self._context = context
         self._drafts = deal_drafts(context.db)
+        self._eligibility = DealEligibilityService(context.db)
 
     def handle(self, prompt: str) -> DealTurnOutcome:
         actor = self._context.actor
@@ -134,13 +138,14 @@ class DealTurnHandler:
         if turn.action is DealTurnAction.CANCEL:
             self._drafts.discard(actor)
             return DealTurnOutcome([], AIMessages.DEAL_CANCELLED, settled=True)
+        try:
+            self._eligibility.ensure_can_sell(actor, None)
+        except AppError as error:
+            return DealTurnOutcome([], error.message, settled=True)
         progress = self._drafts.save(actor, DealDraftDetails.model_validate(turn.changes))
         if turn.action is DealTurnAction.CONFIRM and not progress.missing:
             return self._create(progress)
         return self._in_progress(progress)
-
-    def _categories(self) -> list[DealCategoryReferenceRead]:
-        return ListDealCategoriesTool().execute(self._context, NoArgs()).categories
 
     def _in_progress(
         self,
@@ -148,7 +153,7 @@ class DealTurnHandler:
         extra_blocks: list[str] | None = None,
         fallback_answer: str | None = None,
     ) -> DealTurnOutcome:
-        step = next_deal_step(progress.missing, self._categories)
+        step = next_deal_step(progress.missing, progress.details.delivered_by)
         blocks = [render_draft_progress(AIDraftKind.DEAL, progress), step_hint(step)]
         return DealTurnOutcome(
             [*blocks, *(extra_blocks or [])],
@@ -176,11 +181,8 @@ class DealTurnHandler:
             f"Current date and time: {app_now().isoformat(timespec='minutes')}.",
             f"Saved draft: {saved}",
             f"Still missing: {json.dumps(missing)}",
+            f"User message: {prompt}",
         ]
-        if progress is None or progress.details.category_id is None:
-            categories = ListDealCategoriesTool().execute(self._context, NoArgs())
-            lines.append(f"Deal categories: {categories.model_dump_json()}")
-        lines.append(f"User message: {prompt}")
         return "\n".join(lines)
 
     def _create(self, progress: AIDraftProgressRead[DealDraftDetails]) -> DealTurnOutcome:
