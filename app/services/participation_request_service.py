@@ -52,7 +52,9 @@ class ParticipationRequestService:
         self._ensure_not_ended(deal_id)
         self._deals.set_participating_business(deal_id, business.id)
         promoter_id = self._invitations.accepted_user_id(deal_id)
-        published = self._publish_promoters_own(deal_id, promoter_id)
+        published = self._publish_promoters_own(deal_id, promoter_id) or self._publish_reviewed(
+            deal_id, promoter_id
+        )
         self._offers.accept(KIND, deal_id, actor)
         self._log(actor, ActivityAction.DEAL_PARTICIPATION_ACCEPTED, offer)
         deal = get_deal(self._deals, deal_id)
@@ -66,6 +68,10 @@ class ParticipationRequestService:
         if published:
             self._log(actor, ActivityAction.DEAL_PUBLISHED, offer)
             self._notifications.notify_deal_published(deal.created_by, actor, deal.id, deal.name)
+            if promoter_id is not None and promoter_id != deal.created_by:
+                self._notifications.notify_deal_event(
+                    promoter_id, actor, NotificationType.DEAL_AUTO_PUBLISHED, deal.id, deal.name
+                )
         elif promoter_id is not None:
             self._notifications.notify_deal_event(
                 promoter_id, actor, NotificationType.DEAL_READY_TO_PUBLISH, deal.id, deal.name
@@ -106,6 +112,9 @@ class ParticipationRequestService:
         if promoter_id is None or promoter_id != get_deal(self._deals, deal_id).created_by:
             return False
         return self._deals.record_acceptance(deal_id, deal_clock_now()) == DealStatus.PUBLISHED
+
+    def _publish_reviewed(self, deal_id: UUID, promoter_id: UUID | None) -> bool:
+        return promoter_id is not None and self._deals.publish_reviewed(deal_id, deal_clock_now())
 
     def _lock_deal(self, deal_id: UUID) -> None:
         if not self._deals.lock_awaiting_business(deal_id):

@@ -347,7 +347,9 @@ class DealMessages:
     INVITATIONS_RETRIEVED = "Deal invitations retrieved"
     ACCEPTED_LIST_RETRIEVED = "Accepted deals retrieved"
     ACCEPTED = "Deal accepted and published"
-    ACCEPTED_FOR_REVIEW = "Deal accepted. Review it and publish when ready"
+    ACCEPTED_FOR_REVIEW = (
+        "Deal accepted. It is published as soon as a nearby business agrees to take part"
+    )
     ROUTE_DELIVERY_UPDATED = "Route delivery updated"
     PUBLISHED = "Deal published"
     NOT_IN_REVIEW = "This deal is not awaiting review"
@@ -975,6 +977,9 @@ class NotificationMessages:
     DEAL_STOCK_RECEIVED = "{actor} received your stock for the deal '{deal_name}'"
     DEAL_READY_TO_PUBLISH = (
         "{actor}'s business is taking part in the deal '{deal_name}'. You can publish it now."
+    )
+    DEAL_AUTO_PUBLISHED = (
+        "{actor}'s business is taking part in the deal '{deal_name}', so it is now published."
     )
     DEAL_ACCEPTANCE_CANCELLED = (
         "The deal '{deal_name}' went back to its creator's drafts, "

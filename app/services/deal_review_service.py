@@ -12,7 +12,6 @@ from app.core.exceptions import (
 from app.core.messages import DealMessages
 from app.core.permissions import RoleSlug
 from app.models.deal import Deal, DealStatus
-from app.models.offer import OfferKind
 from app.models.order import DeliveryOption
 from app.models.user import User
 from app.realtime.publisher import RealtimePublisher
@@ -22,6 +21,7 @@ from app.repositories.offer_repository import OfferRepository
 from app.schemas.deal import DealRead
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import DealAccessPolicy, get_deal
+from app.services.deal_business_readiness import awaits_business
 from app.services.deal_expiry_service import deal_clock_now
 from app.services.notification_service import NotificationService
 
@@ -59,7 +59,7 @@ class DealReviewService:
 
     def publish(self, deal_id: UUID, actor: User) -> DealRead:
         deal = self._get_in_review(deal_id, actor)
-        if self._is_awaiting_business(deal):
+        if awaits_business(self._offers, deal.id, deal.business_id, deal.participating_business_id):
             raise ConflictError(DealMessages.AWAITING_BUSINESS)
         now = deal_clock_now()
         if deal.valid_until is not None and deal.valid_until <= now:
@@ -78,13 +78,6 @@ class DealReviewService:
         if deal.status != DealStatus.IN_REVIEW:
             raise ConflictError(DealMessages.NOT_IN_REVIEW)
         return deal
-
-    def _is_awaiting_business(self, deal: Deal) -> bool:
-        return (
-            deal.business_id is None
-            and deal.participating_business_id is None
-            and self._offers.exists_for_subject(OfferKind.DEAL_PARTICIPATION, deal.id)
-        )
 
     def _ensure_reviewer(self, deal: Deal, actor: User) -> None:
         is_promoter = any(role.slug == RoleSlug.PROMOTER for role in actor.approved_roles)

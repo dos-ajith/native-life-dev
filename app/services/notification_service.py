@@ -170,6 +170,7 @@ NOTIFICATION_MESSAGE_TEMPLATES = {
     ),
     NotificationType.DEAL_STOCK_RECEIVED: NotificationMessages.DEAL_STOCK_RECEIVED,
     NotificationType.DEAL_READY_TO_PUBLISH: NotificationMessages.DEAL_READY_TO_PUBLISH,
+    NotificationType.DEAL_AUTO_PUBLISHED: NotificationMessages.DEAL_AUTO_PUBLISHED,
     NotificationType.DEAL_ACCEPTANCE_CANCELLED: NotificationMessages.DEAL_ACCEPTANCE_CANCELLED,
     NotificationType.DEAL_PUBLISHED: NotificationMessages.DEAL_PUBLISHED,
     NotificationType.DEAL_EXPIRED: NotificationMessages.DEAL_EXPIRED,

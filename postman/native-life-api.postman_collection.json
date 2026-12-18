@@ -12332,7 +12332,7 @@
                         "accept"
                       ]
                     },
-                    "description": "No body. Accepting a publication request moves the deal to `in_review`, held by you, until you publish it (404 if it is offered to someone else, 409 once your turn is over). Deals still on the old invite-all flow publish at once."
+                    "description": "No body. Accepting a publication request publishes the deal at once when no business still has to agree; otherwise it waits as `in_review` and publishes itself when the business accepts (404 if it is offered to someone else, 409 once your turn is over, 422 if its end date has passed). Deals still on the old invite-all flow publish at once."
                   }
                 },
                 {
@@ -12393,7 +12393,7 @@
                         "publish"
                       ]
                     },
-                    "description": "Only the Promoter reviewing the deal. Publishes an `in_review` deal (409 otherwise, 422 if its end date has passed). A deal without a business gives 409 until a business has agreed to take part."
+                    "description": "Only for deals already `in_review` before automatic publishing; new deals publish themselves. Only the Promoter reviewing the deal (409 otherwise, 422 if its end date has passed). A deal without a business gives 409 until a business has agreed to take part."
                   }
                 },
                 {

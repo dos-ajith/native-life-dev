@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -5,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.activity_actions import ActivityAction
 from app.core.exceptions import (
     AuthorizationError,
+    BusinessRuleError,
     ConflictError,
     NotFoundError,
 )
@@ -22,6 +24,7 @@ from app.schemas.deal import DealInvitationRead, DealRead
 from app.schemas.pagination import PaginationParams
 from app.services.activity_log_service import ActivityLogService
 from app.services.deal_access_policy import get_deal
+from app.services.deal_business_readiness import awaits_business
 from app.services.deal_expiry_service import DealExpiryService, deal_clock_now
 from app.services.deal_publication_search import DealPublicationSearch
 from app.services.notification_service import NotificationService
@@ -95,12 +98,30 @@ class DealAcceptanceService:
 
     def _accept_offer(self, deal: Deal, viewer: User) -> None:
         role_id = self._promoter_role_id(viewer)
-        if not self._deals.start_review(deal.id):
+        started = self._deals.start_review(deal.id)
+        if started is None:
             self._db.rollback()
             raise ConflictError(DealMessages.NOT_PENDING)
-        self._invitations.add_accepted(deal.id, viewer.id, role_id, deal_clock_now())
+        now = deal_clock_now()
+        self._invitations.add_accepted(deal.id, viewer.id, role_id, now)
+        publishes = not awaits_business(
+            self._offer_records, deal.id, started.business_id, started.participating_business_id
+        )
+        if publishes:
+            self._publish_reviewed(deal, now)
         self._offers.accept(KIND, deal.id, viewer)
         self._log(viewer, ActivityAction.DEAL_ACCEPTED, deal.id)
+        if publishes:
+            self._log(viewer, ActivityAction.DEAL_PUBLISHED, deal.id)
+            self._notifications.notify_deal_published(deal.created_by, viewer, deal.id, deal.name)
+
+    def _publish_reviewed(self, deal: Deal, now: datetime) -> None:
+        if deal.valid_until is not None and deal.valid_until <= now:
+            self._db.rollback()
+            raise BusinessRuleError(DealMessages.VALID_UNTIL_IN_PAST)
+        if not self._deals.publish_reviewed(deal.id, now):
+            self._db.rollback()
+            raise ConflictError(DealMessages.NOT_PENDING)
 
     def _accept_invitation(self, deal: Deal, viewer: User) -> None:
         self._ensure_invited(deal, viewer)

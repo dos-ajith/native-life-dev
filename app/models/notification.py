@@ -43,6 +43,7 @@ class NotificationType(enum.StrEnum):
     DEAL_PARTICIPATION_ACCEPTED = "deal_participation_accepted"
     DEAL_STOCK_RECEIVED = "deal_stock_received"
     DEAL_READY_TO_PUBLISH = "deal_ready_to_publish"
+    DEAL_AUTO_PUBLISHED = "deal_auto_published"
     DEAL_ACCEPTANCE_CANCELLED = "deal_acceptance_cancelled"
     DEAL_PUBLISHED = "deal_published"
     DEAL_EXPIRED = "deal_expired"

@@ -31,6 +31,12 @@ CANCELLABLE_STATUSES = (
 
 
 @dataclass(frozen=True)
+class ReviewStart:
+    business_id: UUID | None
+    participating_business_id: UUID | None
+
+
+@dataclass(frozen=True)
 class DealExploreFilter:
     now: datetime
     village_id: UUID
@@ -282,8 +288,8 @@ class DealRepository:
         status = result.scalar_one_or_none()
         return DealStatus(status) if status is not None else None
 
-    def start_review(self, deal_id: UUID) -> bool:
-        result = self._db.execute(
+    def start_review(self, deal_id: UUID) -> ReviewStart | None:
+        row = self._db.execute(
             update(Deal)
             .where(
                 Deal.id == deal_id,
@@ -291,10 +297,10 @@ class DealRepository:
                 Deal.deleted_at.is_(None),
             )
             .values(status=DealStatus.IN_REVIEW, accepted_count=Deal.accepted_count + 1)
-            .returning(Deal.id)
+            .returning(Deal.business_id, Deal.participating_business_id)
             .execution_options(synchronize_session=False)
-        )
-        return result.first() is not None
+        ).first()
+        return ReviewStart(*row) if row is not None else None
 
     def lock_awaiting_business(self, deal_id: UUID) -> bool:
         statement = (

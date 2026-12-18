@@ -3068,7 +3068,7 @@ const OWNER_REVIEW_CHIPS = [
 const DEAL_STATUS_LABELS = {
   pending_acceptance: 'Pending acceptance',
   held_for_review: 'Held for admin review (low ratings)',
-  in_review: 'In Promoter review',
+  in_review: 'Accepted by the Promoter · waiting for the business',
   pending_owner_approval: 'Awaiting business owner approval',
   blocked: 'Blocked by business owner',
   on_hold: 'On hold',
@@ -6299,7 +6299,9 @@ function dealReviewControls(deal, run) {
         textContent: hasRoute ? 'Turn route delivery off' : 'Turn route delivery on',
         onclick: () => run(() => api('PUT', `/deals/${deal.id}/route-delivery`, { json: { enabled: !hasRoute } })),
       }),
-      h('button', { className: 'primary', type: 'button', textContent: 'Publish', onclick: () => run(() => api('POST', `/deals/${deal.id}/publish`)) })));
+      deal.business || deal.participating_business
+        ? h('button', { className: 'primary', type: 'button', textContent: 'Publish (accepted before automatic publishing)', onclick: () => run(() => api('POST', `/deals/${deal.id}/publish`)) })
+        : h('div', { className: 'hint', textContent: 'It is published automatically as soon as the business agrees to take part.' })));
 }
 
 function acceptedDealCard(deal, reload, onBack) {
@@ -6336,7 +6338,7 @@ function acceptedDealsScreen(onBack = () => homeScreen('profile')) {
     state.status = status;
     load();
   });
-  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. A deal in review is not live until you publish it, and a deal without a business can be published only after one agrees to take part. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
+  screenOf(backBar('Accepted deals', onBack), h('div', { className: 'hint', textContent: 'Deals you accepted. A deal goes live by itself once both you and the business have accepted; until the business agrees it waits here. You can put a published deal on hold with a reason; joins and orders stop until you release it. You cannot release a hold an admin placed.' }), row, list);
   select('');
 }
 

@@ -350,6 +350,7 @@ Enum notification_type {
   "deal_held_for_review"
   "deal_review_published"
   "deal_review_rejected"
+  "deal_auto_published"
   "deal_order_cancelled"
   "deal_order_refund_due"
   "deal_order_placed"

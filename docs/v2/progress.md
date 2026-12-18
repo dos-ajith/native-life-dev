@@ -4,17 +4,17 @@ Last updated: 2026-12-18
 
 Status values: Not started, In progress, Blocked, Done. Task status is recorded only here.
 
-**Done:** 12 of 23 tasks.
+**Done:** 14 of 23 tasks.
 
-**Next:** V2-SA-2, Held deals. Blocked by V2-Q10 until it is answered. Release it together with V2-DC-8.
+**Next:** V2-PR-2, Confirm route delivery. Blocked by V2-Q11 until it is answered.
 
 ## By role
 
 | Role | Tasks | Done | State |
 |---|---|---|---|
 | [Deal creator](tasks/01-deal-creator.md) | 11 | 9 | In progress |
-| [Super Admin](tasks/02-super-admin.md) | 4 | 2 | In progress |
-| [Promoter](tasks/03-promoter.md) | 2 | 0 | Not started |
+| [Super Admin](tasks/02-super-admin.md) | 4 | 3 | In progress |
+| [Promoter](tasks/03-promoter.md) | 2 | 1 | In progress |
 | [Business Partner](tasks/04-business.md) | 1 | 0 | Not started |
 | [Buyer](tasks/05-buyer.md) | 3 | 1 | In progress |
 | [Delivery Partner](tasks/06-delivery-partner.md) | 2 | 0 | Not started |
@@ -37,8 +37,8 @@ Tasks are grouped by role but built in this order, because the roles depend on e
 | 10 | V2-BU-1 | Seller rating | Buyer | Done |
 | 11 | V2-DC-7 | Seller history check | Deal creator | Done |
 | 12 | V2-DC-8 | Publish without Promoter and Business | Deal creator | Done |
-| 13 | V2-SA-2 | Held deals | Super Admin | In progress |
-| 14 | V2-PR-1 | Automatic publishing | Promoter | Not started |
+| 13 | V2-SA-2 | Held deals | Super Admin | Done |
+| 14 | V2-PR-1 | Automatic publishing | Promoter | Done |
 | 15 | V2-PR-2 | Confirm route delivery | Promoter | Not started |
 | 16 | V2-BU-2 | Options at checkout | Buyer | Not started |
 | 17 | V2-DC-9 | Deliver instant orders yourself | Deal creator | Not started |
@@ -52,7 +52,7 @@ Tasks are grouped by role but built in this order, because the roles depend on e
 ## Release notes
 
 - Release V2-DC-4 to V2-SA-3 together: once a seller can choose who delivers, checkout, delivery and payouts must support it.
-- Since V2-DC-8, deals delivered by the creator or directly by a Delivery Partner are published on submit. Until V2-SA-2, a seller with a negative history is refused and keeps the draft.
+- Since V2-DC-8, deals delivered by the creator or directly by a Delivery Partner are published on submit. Since V2-SA-2, a seller with a negative history is held for a Super Admin, who publishes or rejects it with a reason.
 - V2-DC-3 locks out unverified sellers, and sellers and businesses without a payout account; release it with the app's verification screens.
 
 ## Log
@@ -70,3 +70,5 @@ Tasks are grouped by role but built in this order, because the roles depend on e
 - 2026-12-17: V2-BU-1 done: new `seller` rating subject for the creator of an individual deal, business deals keep the Business rating, migration `c4e8a2f6d1b9` applied locally, task tests and browser check passed.
 - 2026-12-17: V2-DC-7 done: every submit checks the seller's ratings of the last 90 days and records `first_deal`, `clear` or `negative` in the activity log; nothing is held until V2-DC-8 and V2-SA-2; no migration, task tests and browser check passed.
 - 2026-12-18: V2-DC-8 done: creator and direct Delivery Partner deals publish on submit with no Promoter or Business; a negative history is refused until V2-SA-2; the AI assistant asks who delivers; no migration, task tests and browser check passed.
+- 2026-12-18: V2-SA-2 done: low-rated creator and direct deals go to `held_for_review`; `/admin/deals/{deal_id}/review/publish` and `/review/reject` with permission `deal.review_held`; V2-Q10 answered; migration `d6b2f8a4c1e7` applied locally; task tests and browser check passed.
+- 2026-12-18: V2-PR-1 done: a deal publishes itself once both the Promoter and the Business accepted, in either order; `/publish` kept for deals already in review; new notification `deal_auto_published`, migration `e1c5a9d3f7b2` applied locally; task tests and browser check passed.
